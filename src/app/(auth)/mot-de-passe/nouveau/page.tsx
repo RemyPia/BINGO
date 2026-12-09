@@ -1,0 +1,13 @@
+import { AuthForm, Field } from "../../auth-form";
+import { updatePassword } from "../../actions";
+
+export default function NouveauMotDePassePage() {
+  return (
+    <>
+      <h2 className="titre">Nouveau mot de passe</h2>
+      <AuthForm action={updatePassword} submit="Enregistrer">
+        <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" />
+      </AuthForm>
+    </>
+  );
+}

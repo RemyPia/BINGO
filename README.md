@@ -1,0 +1,80 @@
+# Bingo de la Mort — v2
+
+Appli web privée, pensée pour mobile : listes de 20 candidats, décès, jokers, vote Cheh, classement.
+Next.js 16 (App Router) + Supabase (Postgres, Auth, RLS).
+
+Cette branche `v2` ne touche pas au site v1 en ligne.
+
+## État du lot 1
+
+| Fait | À venir |
+|---|---|
+| Schéma complet de la base, RLS, journal d'audit | Ma liste (ajout, soumission), Ajouter un candidat |
+| Inscription par code d'accès (vérifié par la base), connexion, mot de passe oublié | Validation des listes, saisie des décès, vote Cheh |
+| Moteur de calcul paramétrable + tests | Jokers, Stats, Hall of Fame, profils, notifications |
+| Accueil (rang, points, carton), Classement, Plus, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
+| Barème admin : modification, activation, versions, recalcul | Déploiement |
+
+## Installation
+
+1. Créer un projet Supabase (région UE : Francfort ou Paris).
+2. Appliquer les migrations de `supabase/migrations`, dans l'ordre :
+   - avec la CLI : `npx supabase link --project-ref <ref>` puis `npx supabase db push` ;
+   - ou en collant chaque fichier dans le SQL Editor du tableau de bord.
+3. Copier `.env.example` en `.env.local` et remplir l'URL et la clé publishable du projet.
+4. Dans Supabase > Authentication > URL Configuration, ajouter `http://localhost:3000/auth/confirm` (et l'URL de prod plus tard) aux Redirect URLs.
+5. `npm install` puis `npm run dev`.
+
+### Premier compte et code d'accès
+
+- Le **tout premier compte créé devient chef du jeu** (admin), sans code d'accès.
+- Ensuite, chaque inscription exige le code de la saison. En attendant l'écran admin, le régler dans le SQL Editor (code en majuscules) :
+  ```sql
+  update seasons
+  set registrations_open = true,
+      access_code_hash = extensions.crypt('MORT-2027', extensions.gen_salt('bf'))
+  where year = 2027;
+  ```
+  Le code est stocké haché, insensible à la casse et aux espaces autour.
+
+### Polices
+
+Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dépôt. Déposer les `.woff2` dans `public/fonts/` (noms dans `public/fonts/LISEZMOI.txt`). Sans eux, Anton prend le relais.
+
+## Barème : tout se change sans toucher au code
+
+Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`). La saison 2027 est créée avec le barème 2026 **en brouillon**. Les points encore ouverts sont des réglages de l'écran Barème :
+
+| Point ouvert | Réglage | Valeur par défaut |
+|---|---|---|
+| Combinaison des multiplicateurs | Multiplier / Additionner | Multiplier |
+| Malus 90-99 ans | Tranche « À définir » | vide : ×1 et alerte au calcul |
+| Plafond des points de sélection | Plafond (vide = aucun) | 24 |
+| Compte à rebours | S'ajoute au décès / Remplace le décès | S'ajoute |
+| Cheh | Seuil, % des joueurs ou des votants, +1 pour tous ou sauf titulaires | > 50 % des joueurs, +1 pour tous |
+
+« Additionner » suit une hypothèse provisoire (chaque multiplicateur ajoute son écart à 1 : ×3 et ×5 donnent ×7). Elle est isolée dans `combine()` (`src/lib/scoring/engine.ts`) et se change en une ligne quand la règle sera tranchée.
+
+Un barème **activé** est verrouillé par la base. Pour le changer : « Nouvelle version », qui crée un brouillon copié. Chaque recalcul est archivé (`score_runs`) : l'historique n'est jamais écrasé.
+
+## Tests
+
+```bash
+npm test          # moteur de calcul + base de données (PGlite, sans Docker)
+npm run typecheck
+npm run lint
+```
+
+Les tests de base rejouent toutes les migrations dans un Postgres embarqué (PGlite) avec un faux schéma `auth`, puis vérifient : inscription par code, 21e candidat refusé, doublon refusé, listes cachées avant la révélation, Complicité sur sa propre liste refusée, décès en double refusé, journal d'audit non modifiable, barème verrouillé après activation.
+
+## Arborescence
+
+```
+supabase/migrations/   schéma, sécurité (RLS), barème par défaut
+src/lib/scoring/       moteur de calcul (fonction pure) et ses tests
+src/lib/data.ts        accès aux données côté serveur
+src/app/(auth)/        connexion, inscription, mot de passe
+src/app/(jeu)/         écrans du jeu et administration
+src/components/        ciel de nuit, logo, carton, barre d'onglets, barème
+tests/db/              tests de la base
+```

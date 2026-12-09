@@ -1,0 +1,31 @@
+import type { Metadata, Viewport } from "next";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
+import "@fontsource/kaushan-script/400.css";
+import "@fontsource/anton/400.css";
+import "./globals.css";
+import { SkyBackground } from "@/components/sky-background";
+
+export const metadata: Metadata = {
+  title: "Bingo de la Mort",
+  description: "Le jeu privé de la ligue.",
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#060920",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="fr" className="h-full antialiased">
+      <body className="min-h-full">
+        <SkyBackground />
+        <div className="relative z-10 mx-auto min-h-dvh w-full max-w-[480px]">{children}</div>
+      </body>
+    </html>
+  );
+}

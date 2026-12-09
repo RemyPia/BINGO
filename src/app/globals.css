@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+/* Tusker Grotesk : fichiers sous licence, à déposer dans public/fonts (non versionnés). Anton prend le relais. */
+@font-face {
+  font-family: "Tusker 5500";
+  src: url("/fonts/TuskerGrotesk-5500Medium.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Tusker 7700";
+  src: url("/fonts/TuskerGrotesk-7700Bold.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Tusker 9800";
+  src: url("/fonts/TuskerGrotesk-9800Super.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Direction artistique validée : « Loto de minuit » */
+@theme {
+  --color-nuit: #060920;
+  --color-nuit-2: #1d2b6e;
+  --color-os: #ece6d6;
+  --color-gris: #a39e92;
+  --color-rose: #ff3fa4;
+  --color-acide: #6cff4f;
+  --color-jaune: #ffc94d;
+  --color-creme: #efe7d2;
+  --color-anthracite: #3b3b3e;
+  --color-parti: #b5aea2;
+  --color-ardoise: #3c4266;
+
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-titre: "Tusker 7700", "Anton", sans-serif;
+  --font-label: "Tusker 5500", "Anton", sans-serif;
+  --font-logo: "Tusker 9800", "Anton", sans-serif;
+  --font-script: "Kaushan Script", cursive;
+
+  --radius-stele: 999px 999px 3px 3px;
+}
+
+html,
+body {
+  background: var(--color-nuit);
+  color: var(--color-os);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .glass {
+    background: rgba(8, 11, 32, 0.62);
+    border: 1px solid rgba(120, 140, 220, 0.25);
+  }
+  .titre {
+    font-family: var(--font-titre);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  .label {
+    font-family: var(--font-label);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 12px;
+    color: var(--color-gris);
+  }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 0 16px;
+    font-family: var(--font-titre);
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-rose {
+    background: var(--color-rose);
+    color: #160611;
+  }
+  .btn-contour {
+    border: 2px solid var(--color-os);
+    color: var(--color-os);
+  }
+  .btn-acide {
+    background: var(--color-acide);
+    color: #0b1405;
+  }
+  .champ {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    background: rgba(8, 11, 32, 0.75);
+    border: 1px solid rgba(120, 140, 220, 0.4);
+    color: var(--color-os);
+    font-size: 16px;
+  }
+  .champ::placeholder {
+    color: #8f8a9e;
+  }
+  .champ:focus-visible,
+  .btn:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 2px;
+  }
+  .ligne {
+    border-bottom: 1px solid rgba(120, 140, 220, 0.18);
+  }
+  .ligne:last-child {
+    border-bottom: none;
+  }
+  .tag {
+    font-family: var(--font-label);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+}
+
+.nuage-1 {
+  animation: derive1 70s ease-in-out infinite alternate;
+}
+.nuage-2 {
+  animation: derive2 42s ease-in-out infinite alternate;
+}
+@keyframes derive1 {
+  from { transform: translateX(-40px); }
+  to { transform: translateX(40px); }
+}
+@keyframes derive2 {
+  from { transform: translateX(60px); }
+  to { transform: translateX(-60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nuage-1,
+  .nuage-2 {
+    animation: none;
+  }
+}

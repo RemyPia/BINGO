@@ -1,0 +1,311 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "./supabase/server";
+import type {
+  AgeBracket,
+  DeathEvent,
+  Modifier,
+  Personality,
+  RuleSet,
+  ScoringInput,
+  SelectionCriterion,
+} from "./scoring/types";
+
+export interface Profile {
+  id: string;
+  pseudo: string;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_path: string | null;
+  role: "user" | "admin";
+}
+
+export interface Season {
+  id: string;
+  year: number;
+  status: string;
+  rule_set_id: string | null;
+  reveal_at: string | null;
+  submission_deadline: string | null;
+  complicite_deadline: string | null;
+  jeando_deadline: string | null;
+  cheh_mode: "vote" | "admin";
+  registrations_open: boolean;
+}
+
+export interface RuleSetRow {
+  id: string;
+  season_id: string;
+  version: number;
+  status: "draft" | "active" | "archived";
+  base_points: number;
+  combine_mode: "multiply" | "add";
+  selection_cap: number | null;
+  countdown_points: number;
+  countdown_adds_to_death: boolean;
+  cheh_threshold: number;
+  cheh_base: "players" | "voters";
+  cheh_bonus_includes_holder: boolean;
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** Joueur connecté. Redirige vers la connexion sinon. */
+export const getCurrentProfile = cache(async (): Promise<Profile> => {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) redirect("/connexion");
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, pseudo, first_name, last_name, avatar_path, role")
+    .eq("id", userId)
+    .single();
+  if (!data) redirect("/connexion");
+  return data as Profile;
+});
+
+export const getCurrentSeason = cache(async (): Promise<Season | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("seasons")
+    .select(
+      "id, year, status, rule_set_id, reveal_at, submission_deadline, complicite_deadline, jeando_deadline, cheh_mode, registrations_open",
+    )
+    .neq("status", "archived")
+    .order("year", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as Season | null) ?? null;
+});
+
+export async function getRuleSet(ruleSetId: string) {
+  const supabase = await createClient();
+  const [rs, brackets, modifiers, criteria] = await Promise.all([
+    supabase.from("rule_sets").select("*").eq("id", ruleSetId).single(),
+    supabase.from("age_brackets").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
+    supabase.from("modifiers").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
+    supabase.from("selection_criteria").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
+  ]);
+  if (!rs.data) return null;
+  const row = rs.data as RuleSetRow;
+  const rules: RuleSet = {
+    basePoints: Number(row.base_points),
+    combineMode: row.combine_mode,
+    selectionCap: num(row.selection_cap),
+    countdownPoints: Number(row.countdown_points),
+    countdownAddsToDeath: row.countdown_adds_to_death,
+    chehThreshold: Number(row.cheh_threshold),
+    chehBase: row.cheh_base,
+    chehBonusIncludesHolder: row.cheh_bonus_includes_holder,
+    ageBrackets: (brackets.data ?? []).map(
+      (b): AgeBracket & { id: string } => ({
+        id: b.id,
+        code: b.code,
+        label: b.label,
+        minAge: b.min_age,
+        maxAge: b.max_age,
+        multiplier: num(b.multiplier),
+        stackGroup: b.stack_group,
+      }),
+    ),
+    modifiers: (modifiers.data ?? []).map(
+      (m): Modifier & { id: string; description: string | null } => ({
+        id: m.id,
+        code: m.code,
+        label: m.label,
+        description: m.description,
+        multiplier: num(m.multiplier),
+        bonusPointsAll: Number(m.bonus_points_all),
+        source: m.source,
+        stackGroup: m.stack_group,
+        stackPolicy: m.stack_policy,
+      }),
+    ),
+    criteria: (criteria.data ?? []).map(
+      (c): SelectionCriterion & { id: string; description: string | null } => ({
+        id: c.id,
+        code: c.code,
+        label: c.label,
+        description: c.description,
+        points: Number(c.points),
+        evaluation: c.evaluation,
+        params: c.params ?? {},
+      }),
+    ),
+  };
+  return { row, rules };
+}
+
+export interface ListItem {
+  slot: number;
+  selectionId: string;
+  personalityId: string;
+  name: string;
+  birthDate: string;
+  photoPath: string | null;
+  deathDate: string | null;
+}
+
+/** Liste d'un joueur pour la saison, avec les décès confirmés. */
+export async function getList(seasonId: string, userId: string): Promise<ListItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("selections")
+    .select("id, slot, personality_id, personalities (display_name, birth_date, photo_path)")
+    .eq("season_id", seasonId)
+    .eq("user_id", userId)
+    .order("slot");
+  const rows = (data ?? []) as unknown as {
+    id: string;
+    slot: number;
+    personality_id: string;
+    personalities: { display_name: string; birth_date: string; photo_path: string | null };
+  }[];
+  const ids = rows.map((r) => r.personality_id);
+  const deaths = new Map<string, string>();
+  if (ids.length) {
+    const { data: events } = await supabase
+      .from("events")
+      .select("personality_id, death_date")
+      .eq("status", "confirmed")
+      .in("personality_id", ids);
+    for (const e of events ?? []) deaths.set(e.personality_id, e.death_date);
+  }
+  return rows.map((r) => ({
+    slot: r.slot,
+    selectionId: r.id,
+    personalityId: r.personality_id,
+    name: r.personalities.display_name,
+    birthDate: r.personalities.birth_date,
+    photoPath: r.personalities.photo_path,
+    deathDate: deaths.get(r.personality_id) ?? null,
+  }));
+}
+
+export interface RankingEntry {
+  user_id: string;
+  rank: number;
+  total_points: number;
+  death_points: number;
+  deaths_count: number;
+  pseudo: string;
+  avatar_path: string | null;
+}
+
+export async function getRanking(seasonId: string): Promise<RankingEntry[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("current_ranking")
+    .select("user_id, rank, total_points, death_points, deaths_count, pseudo, avatar_path")
+    .eq("season_id", seasonId)
+    .order("rank");
+  if (data && data.length) return data as RankingEntry[];
+  // Avant le premier calcul : tous les joueurs à 0
+  const { data: players } = await supabase
+    .from("season_participants")
+    .select("user_id, profiles (pseudo, avatar_path)")
+    .eq("season_id", seasonId);
+  return ((players ?? []) as unknown as { user_id: string; profiles: { pseudo: string; avatar_path: string | null } }[])
+    .map((p) => ({
+      user_id: p.user_id,
+      rank: 1,
+      total_points: 0,
+      death_points: 0,
+      deaths_count: 0,
+      pseudo: p.profiles.pseudo,
+      avatar_path: p.profiles.avatar_path,
+    }))
+    .sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
+}
+
+/** Toutes les données d'une saison, dans le format attendu par le moteur. (Admin : lit toutes les listes.) */
+export async function loadScoringInput(season: Season): Promise<{ input: ScoringInput; ruleSetId: string } | null> {
+  if (!season.rule_set_id) return null;
+  const supabase = await createClient();
+  const ruleSet = await getRuleSet(season.rule_set_id);
+  if (!ruleSet) return null;
+
+  const [participants, selections, jokers, events, awards, categories] = await Promise.all([
+    supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id),
+    supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider").eq("season_id", season.id),
+    supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
+    supabase
+      .from("events")
+      .select("id, personality_id, death_date, cheh_admin_checked, event_modifiers (modifier_code)")
+      .eq("season_id", season.id)
+      .eq("status", "confirmed"),
+    supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded").eq("season_id", season.id),
+    supabase.from("categories").select("id").eq("is_active", true),
+  ]);
+
+  // Seules les listes validées ou verrouillées comptent
+  const counted = (participants.data ?? [])
+    .filter((p) => p.list_status === "validated" || p.list_status === "locked")
+    .map((p) => p.user_id as string);
+
+  const personalityIds = [...new Set((selections.data ?? []).map((s) => s.personality_id as string))];
+  const people: Personality[] = [];
+  if (personalityIds.length) {
+    const { data } = await supabase
+      .from("personalities")
+      .select("id, display_name, last_name, birth_date, sex, category_id, personality_nationalities (country_code)")
+      .in("id", personalityIds);
+    for (const p of data ?? []) {
+      people.push({
+        id: p.id,
+        displayName: p.display_name,
+        lastName: p.last_name,
+        birthDate: p.birth_date,
+        sex: p.sex,
+        categoryId: p.category_id,
+        nationalities: (p.personality_nationalities ?? []).map((n: { country_code: string }) => n.country_code),
+      });
+    }
+  }
+
+  const deathEvents: DeathEvent[] = [];
+  for (const e of events.data ?? []) {
+    const { data: tally } = await supabase.rpc("cheh_tally", { p_event_id: e.id });
+    const t = (tally as { yes: number; no: number }[] | null)?.[0];
+    deathEvents.push({
+      id: e.id,
+      personalityId: e.personality_id,
+      deathDate: e.death_date,
+      modifierCodes: (e.event_modifiers ?? []).map((m: { modifier_code: string }) => m.modifier_code),
+      cheh: t ? { yes: t.yes, no: t.no } : null,
+      chehAdminChecked: e.cheh_admin_checked,
+    });
+  }
+
+  return {
+    ruleSetId: season.rule_set_id,
+    input: {
+      ruleSet: ruleSet.rules,
+      chehMode: season.cheh_mode,
+      participants: counted,
+      personalities: people,
+      selections: (selections.data ?? []).map((s) => ({
+        id: s.id,
+        userId: s.user_id,
+        personalityId: s.personality_id,
+        categoryId: s.category_id,
+        isInsider: s.is_insider,
+      })),
+      jokers: (jokers.data ?? []).map((j) => ({
+        userId: j.user_id,
+        type: j.type,
+        targetSelectionId: j.target_selection_id,
+        predictedDate: j.predicted_date,
+      })),
+      events: deathEvents,
+      adminAwards: (awards.data ?? []).map((a) => ({
+        userId: a.user_id,
+        criterionCode: a.criterion_code,
+        awarded: a.awarded,
+      })),
+      categoriesCount: (categories.data ?? []).length,
+    },
+  };
+}

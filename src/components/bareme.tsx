@@ -1,0 +1,305 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import type { ActionState } from "@/app/(jeu)/admin/actions";
+
+export interface BaremeData {
+  ruleSetId: string;
+  status: "draft" | "active" | "archived";
+  basePoints: number;
+  combineMode: "multiply" | "add";
+  selectionCap: number | null;
+  countdownPoints: number;
+  countdownAddsToDeath: boolean;
+  chehThreshold: number;
+  chehBase: "players" | "voters";
+  chehBonusIncludesHolder: boolean;
+  brackets: { id: string; label: string; minAge: number | null; maxAge: number | null; multiplier: number | null }[];
+  modifiers: { id: string; code: string; label: string; description: string | null; multiplier: number | null; source: string }[];
+  criteria: { id: string; label: string; description: string | null; points: number; evaluation: string }[];
+}
+
+const TABS = ["Âge", "Circonst.", "Sélection", "Jokers"] as const;
+const fr = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
+const ageLabel = (min: number | null, max: number | null) =>
+  min === null ? `Moins de ${(max ?? 0) + 1} ans` : max === null ? `${min} ans et plus` : `${min} à ${max} ans`;
+
+function Row({
+  label,
+  hint,
+  name,
+  value,
+  prefix = "×",
+  editable,
+}: {
+  label: string;
+  hint?: string | null;
+  name: string;
+  value: number | null;
+  prefix?: string;
+  editable: boolean;
+}) {
+  return (
+    <div className="ligne flex min-h-12 items-center gap-2.5 px-3 py-1.5">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">{label}</span>
+        {hint && <span className="text-xs leading-tight text-gris">{hint}</span>}
+      </span>
+      {editable ? (
+        <label className="flex items-center gap-1 font-titre text-lg">
+          <span aria-hidden="true">{prefix}</span>
+          <span className="sr-only">{label}</span>
+          <input
+            name={name}
+            defaultValue={fr(value)}
+            inputMode="decimal"
+            placeholder="?"
+            className="champ h-10 min-h-0 w-16 px-2 text-center font-titre text-lg"
+          />
+        </label>
+      ) : (
+        <span className="whitespace-nowrap font-titre text-lg">
+          {prefix}
+          {value === null ? "[?]" : fr(value)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Choice({
+  name,
+  value,
+  options,
+  editable,
+}: {
+  name: string;
+  value: string;
+  options: [string, string][];
+  editable: boolean;
+}) {
+  const [current, setCurrent] = useState(value);
+  return (
+    <div className="flex gap-1.5" role="radiogroup">
+      {options.map(([v, label]) => (
+        <label
+          key={v}
+          className={`flex h-[38px] flex-1 items-center justify-center border font-label text-[13px] uppercase tracking-[.06em] ${
+            current === v ? "border-acide bg-acide text-[#0B1405]" : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)]"
+          } ${editable ? "cursor-pointer" : ""}`}
+        >
+          <input
+            type="radio"
+            name={name}
+            value={v}
+            checked={current === v}
+            disabled={!editable && current !== v}
+            onChange={() => setCurrent(v)}
+            className="sr-only"
+          />
+          {label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="titre">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function Bareme({
+  data,
+  editable,
+  save,
+}: {
+  data: BaremeData;
+  editable: boolean;
+  save?: (state: ActionState, form: FormData) => Promise<ActionState>;
+}) {
+  const [tab, setTab] = useState(0);
+  const [state, action, pending] = useActionState(save ?? (async () => undefined), undefined);
+
+  const content = (
+    <div className="flex flex-col gap-4">
+      <nav aria-label="Barème" className="flex gap-1.5">
+        {TABS.map((t, i) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={tab === i}
+            onClick={() => setTab(i)}
+            className={`h-[34px] flex-1 border font-label text-[13px] uppercase tracking-[.06em] ${
+              tab === i ? "border-rose bg-rose text-[#0B0E26]" : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)]"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+
+      <div hidden={tab !== 0} className="flex flex-col gap-4">
+        <Section title="Points par décès">
+          <div className="glass">
+            <Row label="Base" hint="Avant multiplicateurs" name="base_points" value={data.basePoints} prefix="" editable={editable} />
+          </div>
+        </Section>
+        <Section title="Combinaison des multiplicateurs">
+          <Choice
+            name="combine_mode"
+            value={data.combineMode}
+            options={[
+              ["multiply", "Multiplier"],
+              ["add", "Additionner"],
+            ]}
+            editable={editable}
+          />
+        </Section>
+        <Section title="Tranches d'âge au décès">
+          <div className="glass">
+            {data.brackets.map((b) => (
+              <Row
+                key={b.id}
+                label={b.label}
+                hint={ageLabel(b.minAge, b.maxAge)}
+                name={`bracket:${b.id}`}
+                value={b.multiplier}
+                editable={editable}
+              />
+            ))}
+          </div>
+        </Section>
+      </div>
+
+      <div hidden={tab !== 1} className="flex flex-col gap-4">
+        <Section title="Circonstances">
+          <div className="glass">
+            {data.modifiers
+              .filter((m) => m.code !== "cheh")
+              .map((m) => (
+                <Row key={m.id} label={m.label} hint={m.description} name={`modifier:${m.id}`} value={m.multiplier} editable={editable} />
+              ))}
+          </div>
+        </Section>
+        <Section title="Cheh">
+          <div className="glass">
+            {data.modifiers
+              .filter((m) => m.code === "cheh")
+              .map((m) => (
+                <Row key={m.id} label={m.label} hint={m.description} name={`modifier:${m.id}`} value={m.multiplier} editable={editable} />
+              ))}
+            <Row
+              label="Seuil de oui"
+              hint="Le Cheh passe strictement au-dessus"
+              name="cheh_threshold"
+              value={data.chehThreshold}
+              prefix=""
+              editable={editable}
+            />
+          </div>
+          <Choice
+            name="cheh_base"
+            value={data.chehBase}
+            options={[
+              ["players", "% des joueurs"],
+              ["voters", "% des votants"],
+            ]}
+            editable={editable}
+          />
+          <Choice
+            name="cheh_bonus_includes_holder"
+            value={String(data.chehBonusIncludesHolder)}
+            options={[
+              ["true", "+1 pour tous"],
+              ["false", "Sauf titulaires"],
+            ]}
+            editable={editable}
+          />
+        </Section>
+      </div>
+
+      <div hidden={tab !== 2} className="flex flex-col gap-4">
+        <Section title="Points de sélection">
+          <div className="glass">
+            {data.criteria.map((c) => (
+              <Row
+                key={c.id}
+                label={c.label}
+                hint={c.description}
+                name={`criterion:${c.id}`}
+                value={c.points}
+                prefix=""
+                editable={editable}
+              />
+            ))}
+          </div>
+        </Section>
+        <Section title="Plafond">
+          <div className="glass">
+            <Row
+              label="Plafond des points de sélection"
+              hint={editable ? "Vide = pas de plafond" : null}
+              name="selection_cap"
+              value={data.selectionCap}
+              prefix=""
+              editable={editable}
+            />
+          </div>
+        </Section>
+      </div>
+
+      <div hidden={tab !== 3} className="flex flex-col gap-4">
+        <Section title="Compte à rebours">
+          <div className="glass">
+            <Row
+              label="Date exacte"
+              hint="Sur un candidat de sa liste"
+              name="countdown_points"
+              value={data.countdownPoints}
+              prefix=""
+              editable={editable}
+            />
+          </div>
+          <Choice
+            name="countdown_adds_to_death"
+            value={String(data.countdownAddsToDeath)}
+            options={[
+              ["true", "S'ajoute au décès"],
+              ["false", "Remplace le décès"],
+            ]}
+            editable={editable}
+          />
+        </Section>
+      </div>
+
+      {state?.error && (
+        <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
+          {state.error}
+        </p>
+      )}
+      {state?.ok && (
+        <p role="status" className="border border-acide bg-[rgba(108,255,79,.1)] px-3 py-2 text-sm">
+          {state.ok}
+        </p>
+      )}
+      {editable && (
+        <button type="submit" className="btn btn-acide" disabled={pending}>
+          {pending ? "…" : "Enregistrer"}
+        </button>
+      )}
+    </div>
+  );
+
+  if (!editable) return content;
+  return (
+    <form action={action}>
+      <input type="hidden" name="rule_set_id" value={data.ruleSetId} />
+      {content}
+    </form>
+  );
+}
