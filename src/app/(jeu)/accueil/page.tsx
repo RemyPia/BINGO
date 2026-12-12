@@ -38,7 +38,7 @@ export default async function AccueilPage() {
             <Carton items={list} />
           )}
           {profile.role === "admin" && (
-            <Link href="/admin/bareme" className="btn btn-acide">
+            <Link href="/admin" className="btn btn-acide">
               Administration
             </Link>
           )}

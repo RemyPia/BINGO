@@ -37,7 +37,10 @@ export default async function PlusPage() {
           <section className="flex flex-col gap-2">
             <h2 className="titre text-acide">Administration</h2>
             <div className="glass border-acide">
+              <Row href="/admin/listes">Valider les listes</Row>
               <Row href="/admin/bareme">Barème de la saison</Row>
+              <Row href="/admin/import">Base de personnalités</Row>
+              <Row href="/admin">Données de démo</Row>
             </div>
           </section>
         )}

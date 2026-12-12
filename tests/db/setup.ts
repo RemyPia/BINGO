@@ -11,8 +11,15 @@ create schema if not exists auth;
 create schema if not exists extensions;
 create table auth.users (
   id uuid primary key,
+  instance_id uuid,
+  aud text,
+  role text,
   email text,
-  raw_user_meta_data jsonb
+  raw_user_meta_data jsonb,
+  raw_app_meta_data jsonb,
+  is_anonymous boolean default false,
+  created_at timestamptz,
+  updated_at timestamptz
 );
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid

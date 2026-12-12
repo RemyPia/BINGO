@@ -31,6 +31,8 @@ On entre avec un pseudo et on choisit **Joueur** ou **Admin** : pas d'email, pas
 
 - Prérequis : Supabase > Authentication > Sign In / Providers > **Allow anonymous sign-ins** activé.
 - Pour revenir aux vrais comptes : `update app_settings set demo_mode = false;`
+- Admin › **Base de personnalités** : import Wikidata (personnalités vivantes avec photo, par paquets, depuis le navigateur de l'admin). Relançable sans doublons.
+- Admin › **Démo** : `seed_demo()` crée 8 faux joueurs (listes en cours, soumises, refusée, validée) et 4 faux décès ; `clear_demo()` les efface.
 
 ### Premier compte et code d'accès
 

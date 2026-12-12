@@ -25,6 +25,8 @@ export interface Season {
   id: string;
   year: number;
   status: string;
+  starts_at: string;
+  ends_at: string;
   rule_set_id: string | null;
   reveal_at: string | null;
   submission_deadline: string | null;
@@ -71,7 +73,7 @@ export const getCurrentSeason = cache(async (): Promise<Season | null> => {
   const { data } = await supabase
     .from("seasons")
     .select(
-      "id, year, status, rule_set_id, reveal_at, submission_deadline, complicite_deadline, jeando_deadline, cheh_mode, registrations_open",
+      "id, year, status, starts_at, ends_at, rule_set_id, reveal_at, submission_deadline, complicite_deadline, jeando_deadline, cheh_mode, registrations_open",
     )
     .neq("status", "archived")
     .order("year", { ascending: false })

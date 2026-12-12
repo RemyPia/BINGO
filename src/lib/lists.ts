@@ -1,0 +1,223 @@
+import "server-only";
+import { createClient } from "./supabase/server";
+import { getRuleSet, type Season } from "./data";
+import { ageAt, findAgeBracket } from "./scoring/engine";
+import { evaluateCriteria, type ListEntry } from "./scoring/criteria";
+import type { AdminAward, RuleSet } from "./scoring/types";
+
+export type ListStatus = "draft" | "submitted" | "refused" | "validated" | "locked";
+
+export interface Category {
+  id: string;
+  name: string;
+}
+
+export interface Candidate {
+  selectionId: string | null;
+  slot: number | null;
+  personalityId: string;
+  name: string;
+  lastName: string | null;
+  birthDate: string;
+  age: number;
+  sex: "F" | "M" | "X" | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  nationalities: string[];
+  photo: string | null;
+  description: string | null;
+  isInsider: boolean;
+  isPrivate: boolean;
+  deathDate: string | null;
+  createdByPlayer: boolean;
+  multiplier: number | null;
+  points: number;
+}
+
+export interface Participant {
+  status: ListStatus;
+  submittedAt: string | null;
+  validatedAt: string | null;
+  rejectionReason: string | null;
+}
+
+/** Date de référence pour l'âge des candidats : début de la saison. */
+export function seasonRefDate(season: Season) {
+  return season.starts_at.slice(0, 10);
+}
+
+/** Multiplicateur d'âge et points potentiels d'un candidat (base × tranche d'âge). */
+export function potential(rules: RuleSet | null, birthDate: string, refDate: string) {
+  const age = ageAt(birthDate, refDate);
+  if (!rules) return { age, multiplier: null, points: 0 };
+  const bracket = findAgeBracket(rules.ageBrackets, age);
+  const multiplier = bracket?.multiplier ?? null;
+  return { age, multiplier, points: Math.round(rules.basePoints * (multiplier ?? 1) * 10) / 10 };
+}
+
+export async function getCategories(): Promise<Category[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order");
+  return (data ?? []) as Category[];
+}
+
+const PERSON_FIELDS =
+  "id, display_name, last_name, birth_date, sex, category_id, photo_path, description, is_private, created_by, personality_nationalities (country_code)";
+
+interface PersonRow {
+  id: string;
+  display_name: string;
+  last_name: string | null;
+  birth_date: string;
+  sex: "F" | "M" | "X" | null;
+  category_id: string | null;
+  photo_path: string | null;
+  description: string | null;
+  is_private: boolean;
+  created_by: string | null;
+  personality_nationalities: { country_code: string }[];
+}
+
+async function confirmedDeaths(ids: string[]) {
+  const deaths = new Map<string, string>();
+  if (!ids.length) return deaths;
+  const supabase = await createClient();
+  const { data } = await supabase.from("events").select("personality_id, death_date").eq("status", "confirmed").in("personality_id", ids);
+  for (const e of data ?? []) deaths.set(e.personality_id, e.death_date);
+  return deaths;
+}
+
+function toCandidate(
+  p: PersonRow,
+  ctx: { rules: RuleSet | null; refDate: string; categories: Map<string, string>; deaths: Map<string, string> },
+  sel?: { id: string; slot: number; category_id: string | null; is_insider: boolean },
+): Candidate {
+  const pot = potential(ctx.rules, p.birth_date, ctx.refDate);
+  const categoryId = sel?.category_id ?? p.category_id;
+  return {
+    selectionId: sel?.id ?? null,
+    slot: sel?.slot ?? null,
+    personalityId: p.id,
+    name: p.display_name,
+    lastName: p.last_name,
+    birthDate: p.birth_date,
+    age: pot.age,
+    sex: p.sex,
+    categoryId,
+    categoryName: categoryId ? (ctx.categories.get(categoryId) ?? null) : null,
+    nationalities: (p.personality_nationalities ?? []).map((n) => n.country_code),
+    photo: p.photo_path,
+    description: p.description,
+    isInsider: sel?.is_insider ?? false,
+    isPrivate: p.is_private,
+    deathDate: ctx.deaths.get(p.id) ?? null,
+    createdByPlayer: p.created_by !== null,
+    multiplier: pot.multiplier,
+    points: pot.points,
+  };
+}
+
+/** Liste complète d'un joueur (lue avec ses droits : la sienne, ou toutes pour un admin). */
+export async function getFullList(season: Season, userId: string) {
+  const supabase = await createClient();
+  const [ruleSet, cats, part, sels] = await Promise.all([
+    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+    getCategories(),
+    supabase
+      .from("season_participants")
+      .select("list_status, submitted_at, validated_at, rejection_reason")
+      .eq("season_id", season.id)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("selections")
+      .select(`id, slot, category_id, is_insider, personalities (${PERSON_FIELDS})`)
+      .eq("season_id", season.id)
+      .eq("user_id", userId)
+      .order("slot"),
+  ]);
+  const rows = (sels.data ?? []) as unknown as {
+    id: string;
+    slot: number;
+    category_id: string | null;
+    is_insider: boolean;
+    personalities: PersonRow;
+  }[];
+  const rules = ruleSet?.rules ?? null;
+  const categories = new Map(cats.map((c) => [c.id, c.name]));
+  const deaths = await confirmedDeaths(rows.map((r) => r.personalities.id));
+  const ctx = { rules, refDate: seasonRefDate(season), categories, deaths };
+  const candidates = rows.map((r) => toCandidate(r.personalities, ctx, r));
+  const participant: Participant = {
+    status: (part.data?.list_status as ListStatus) ?? "draft",
+    submittedAt: part.data?.submitted_at ?? null,
+    validatedAt: part.data?.validated_at ?? null,
+    rejectionReason: part.data?.rejection_reason ?? null,
+  };
+  return { candidates, participant, rules, categories: cats };
+}
+
+/** Points de sélection d'une liste, avec le détail des critères obtenus. */
+export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], categoriesCount: number, awards: AdminAward[] = []) {
+  if (!rules) return { total: 0, awarded: [] as { code: string; label: string; points: number }[] };
+  const entries: ListEntry[] = candidates.map((c) => ({
+    selection: { id: c.selectionId ?? c.personalityId, userId: "", personalityId: c.personalityId, categoryId: c.categoryId, isInsider: c.isInsider },
+    person: {
+      id: c.personalityId,
+      displayName: c.name,
+      lastName: c.lastName,
+      birthDate: c.birthDate,
+      sex: c.sex,
+      categoryId: c.categoryId,
+      nationalities: c.nationalities,
+    },
+  }));
+  const { awarded } = evaluateCriteria(rules, entries, categoriesCount, awards);
+  const raw = awarded.reduce((s, c) => s + c.points, 0);
+  const total = rules.selectionCap === null ? raw : Math.min(raw, rules.selectionCap);
+  return { total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.points })) };
+}
+
+/** Recherche de personnalités pour « Ajouter un candidat ». */
+export async function searchPersonalities(season: Season, opts: { q?: string; categoryId?: string; limit?: number }) {
+  const supabase = await createClient();
+  const [ruleSet, cats] = await Promise.all([
+    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+    getCategories(),
+  ]);
+  let query = supabase.from("personalities").select(PERSON_FIELDS).eq("is_active", true);
+  const q = opts.q?.trim();
+  if (q) {
+    const norm = q
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .trim();
+    query = query.ilike("name_normalized", `%${norm.replace(/\s+/g, "%")}%`);
+  }
+  if (opts.categoryId) query = query.eq("category_id", opts.categoryId);
+  const { data } = await query.order("display_name").limit(opts.limit ?? 40);
+  const rows = (data ?? []) as unknown as PersonRow[];
+  const deaths = await confirmedDeaths(rows.map((r) => r.id));
+  const ctx = { rules: ruleSet?.rules ?? null, refDate: seasonRefDate(season), categories: new Map(cats.map((c) => [c.id, c.name])), deaths };
+  return { results: rows.map((r) => toCandidate(r, ctx)), categories: cats };
+}
+
+/** Nombre de joueurs ayant choisi chaque personnalité (listes visibles par le lecteur). */
+export async function pickCounts(seasonId: string, personalityIds: string[]) {
+  const counts = new Map<string, number>();
+  if (!personalityIds.length) return counts;
+  const supabase = await createClient();
+  const { data } = await supabase.from("selections").select("personality_id").eq("season_id", seasonId).in("personality_id", personalityIds);
+  for (const s of data ?? []) counts.set(s.personality_id, (counts.get(s.personality_id) ?? 0) + 1);
+  return counts;
+}
+
+export function formatMult(m: number | null) {
+  return m === null ? "×?" : `×${String(m).replace(".", ",")}`;
+}
+
+export function formatPts(n: number) {
+  return String(n).replace(".", ",");
+}

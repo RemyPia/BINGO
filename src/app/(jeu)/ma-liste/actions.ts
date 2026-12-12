@@ -1,0 +1,170 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { normalizeName } from "@/lib/names";
+import { createClient } from "@/lib/supabase/server";
+
+export type ListActionState = { error?: string; ok?: string } | undefined;
+
+async function context() {
+  const profile = await getCurrentProfile();
+  const season = await getCurrentSeason();
+  if (!season) throw new Error("no_season");
+  const supabase = await createClient();
+  const { data: part } = await supabase
+    .from("season_participants")
+    .select("list_status")
+    .eq("season_id", season.id)
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  if (!part) {
+    await supabase.from("season_participants").insert({ season_id: season.id, user_id: profile.id });
+  }
+  const editable = !part || part.list_status === "draft" || part.list_status === "refused";
+  return { profile, season, supabase, editable };
+}
+
+function done() {
+  revalidatePath("/ma-liste");
+  revalidatePath("/accueil");
+}
+
+/** Ajoute une personnalité à la première case libre, ou à la place d'un candidat (Remplacer). */
+export async function addCandidate(personalityId: string, replaceSelectionId?: string) {
+  const { profile, season, supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+
+  const { data: sels } = await supabase
+    .from("selections")
+    .select("id, slot, personality_id")
+    .eq("season_id", season.id)
+    .eq("user_id", profile.id);
+  const list = sels ?? [];
+  if (list.some((s) => s.personality_id === personalityId)) return { error: "Déjà dans ta liste." };
+
+  let slot: number | undefined;
+  if (replaceSelectionId) {
+    const old = list.find((s) => s.id === replaceSelectionId);
+    if (old) {
+      slot = old.slot;
+      await supabase.from("selections").delete().eq("id", old.id);
+    }
+  }
+  if (!slot) {
+    const used = new Set(list.map((s) => s.slot));
+    slot = Array.from({ length: 20 }, (_, i) => i + 1).find((n) => !used.has(n));
+  }
+  if (!slot) return { error: "Ta liste est complète (20 / 20)." };
+
+  const { data: person } = await supabase.from("personalities").select("category_id").eq("id", personalityId).single();
+  const { error } = await supabase.from("selections").insert({
+    season_id: season.id,
+    user_id: profile.id,
+    personality_id: personalityId,
+    slot,
+    category_id: person?.category_id ?? null,
+  });
+  if (error) return { error: "Ajout impossible. Réessaie." };
+  done();
+  return { ok: "added" };
+}
+
+export async function removeCandidate(selectionId: string) {
+  const { supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+  await supabase.from("selections").delete().eq("id", selectionId);
+  done();
+  return { ok: "removed" };
+}
+
+export async function setCategory(selectionId: string, categoryId: string) {
+  const { supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise." };
+  await supabase.from("selections").update({ category_id: categoryId }).eq("id", selectionId);
+  done();
+  return { ok: "saved" };
+}
+
+/** Délit d'initié : un seul candidat par liste. */
+export async function toggleInsider(selectionId: string) {
+  const { profile, season, supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise." };
+  const { data: sel } = await supabase.from("selections").select("is_insider").eq("id", selectionId).single();
+  const next = !sel?.is_insider;
+  if (next) {
+    await supabase.from("selections").update({ is_insider: false }).eq("season_id", season.id).eq("user_id", profile.id).eq("is_insider", true);
+  }
+  await supabase.from("selections").update({ is_insider: next }).eq("id", selectionId);
+  done();
+  return { ok: "saved" };
+}
+
+export async function submitList() {
+  const { profile, season, supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est déjà soumise." };
+  const { count } = await supabase
+    .from("selections")
+    .select("id", { count: "exact", head: true })
+    .eq("season_id", season.id)
+    .eq("user_id", profile.id);
+  if ((count ?? 0) < 20) return { error: "Il faut 20 candidats pour soumettre." };
+  const { error } = await supabase
+    .from("season_participants")
+    .update({ list_status: "submitted", submitted_at: new Date().toISOString(), rejection_reason: null })
+    .eq("season_id", season.id)
+    .eq("user_id", profile.id);
+  if (error) return { error: "Soumission impossible. Réessaie." };
+  done();
+  return { ok: "submitted" };
+}
+
+const createSchema = z.object({
+  first_name: z.string().trim().max(60),
+  last_name: z.string().trim().min(1, "Nom requis").max(60),
+  birth_date: z.iso.date("Date de naissance invalide"),
+  sex: z.enum(["F", "M", "X"]),
+  category_id: z.uuid("Catégorie requise"),
+  country: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "Pays : code à 2 lettres (FR, BE…)"),
+  is_private: z.enum(["on"]).optional(),
+  replace: z.string().optional(),
+});
+
+/** « Créer un candidat » : nouvelle fiche, vérifiée par un admin à la validation de la liste. */
+export async function createCandidate(_: ListActionState, form: FormData): Promise<ListActionState> {
+  const parsed = createSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const { profile, supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+
+  const display = [d.first_name, d.last_name].filter(Boolean).join(" ");
+  const { data: person, error } = await supabase
+    .from("personalities")
+    .insert({
+      first_name: d.first_name || null,
+      last_name: d.last_name,
+      display_name: display,
+      name_normalized: normalizeName(display),
+      birth_date: d.birth_date,
+      sex: d.sex,
+      category_id: d.category_id,
+      is_private: d.is_private === "on",
+      created_by: profile.id,
+    })
+    .select("id")
+    .single();
+  if (error || !person) {
+    return { error: error?.code === "23505" ? "Cette personnalité existe déjà : cherche-la." : "Création impossible." };
+  }
+  await supabase.from("personality_nationalities").insert({ personality_id: person.id, country_code: d.country });
+  const res = await addCandidate(person.id, d.replace || undefined);
+  if (res.error) return res;
+  redirect("/ma-liste");
+}
