@@ -11,42 +11,53 @@ export interface WikidataBatch {
   to: number;
 }
 
-const decades = (label: string, country: string, iso: string, minSitelinks: number, cuts: number[]): WikidataBatch[] =>
-  cuts.slice(0, -1).map((from, i) => ({ label: `${label} ${from}–${cuts[i + 1] - 1}`, country, iso, minSitelinks, from, to: cuts[i + 1] - 1 }));
-
-/** Personnalités vivantes, avec photo et date de naissance, triées par notoriété (nombre de pages Wikipédia). */
+/** Personnalités vivantes, avec photo et date de naissance, filtrées par notoriété (nombre de pages Wikipédia). */
 export const BATCHES: WikidataBatch[] = [
-  ...decades("France", "Q142", "FR", 22, [1915, 1940, 1950, 1960, 1970, 1980, 2006]),
-  ...decades("Belgique", "Q31", "BE", 18, [1915, 1960, 2006]),
-  { label: "Suisse", country: "Q39", iso: "CH", minSitelinks: 25, from: 1915, to: 2005 },
-  { label: "Canada", country: "Q16", iso: "CA", minSitelinks: 45, from: 1915, to: 2005 },
-  ...decades("États-Unis", "Q30", "US", 75, [1915, 1945, 1960, 1975, 2006]),
-  ...decades("Royaume-Uni", "Q145", "GB", 60, [1915, 1950, 2006]),
-  { label: "Allemagne", country: "Q183", iso: "DE", minSitelinks: 60, from: 1915, to: 2005 },
-  { label: "Italie", country: "Q38", iso: "IT", minSitelinks: 60, from: 1915, to: 2005 },
-  { label: "Espagne", country: "Q29", iso: "ES", minSitelinks: 60, from: 1915, to: 2005 },
-  { label: "Portugal", country: "Q45", iso: "PT", minSitelinks: 60, from: 1915, to: 2005 },
-  { label: "Brésil", country: "Q155", iso: "BR", minSitelinks: 70, from: 1915, to: 2005 },
-  { label: "Argentine", country: "Q414", iso: "AR", minSitelinks: 70, from: 1915, to: 2005 },
-  { label: "Maroc", country: "Q1028", iso: "MA", minSitelinks: 35, from: 1915, to: 2005 },
-  { label: "Algérie", country: "Q262", iso: "DZ", minSitelinks: 35, from: 1915, to: 2005 },
-  { label: "Sénégal", country: "Q1041", iso: "SN", minSitelinks: 35, from: 1915, to: 2005 },
-  { label: "Russie", country: "Q159", iso: "RU", minSitelinks: 80, from: 1915, to: 2005 },
-  { label: "Japon", country: "Q17", iso: "JP", minSitelinks: 80, from: 1915, to: 2005 },
-  { label: "Monde (très connus)", minSitelinks: 150, from: 1915, to: 2005 },
+  { label: "France", country: "Q142", iso: "FR", minSitelinks: 22, from: 1915, to: 2006 },
+  { label: "Belgique", country: "Q31", iso: "BE", minSitelinks: 18, from: 1915, to: 2006 },
+  { label: "Suisse", country: "Q39", iso: "CH", minSitelinks: 25, from: 1915, to: 2006 },
+  { label: "Canada", country: "Q16", iso: "CA", minSitelinks: 45, from: 1915, to: 2006 },
+  { label: "États-Unis", country: "Q30", iso: "US", minSitelinks: 75, from: 1915, to: 2006 },
+  { label: "Royaume-Uni", country: "Q145", iso: "GB", minSitelinks: 60, from: 1915, to: 2006 },
+  { label: "Allemagne", country: "Q183", iso: "DE", minSitelinks: 60, from: 1915, to: 2006 },
+  { label: "Italie", country: "Q38", iso: "IT", minSitelinks: 60, from: 1915, to: 2006 },
+  { label: "Espagne", country: "Q29", iso: "ES", minSitelinks: 60, from: 1915, to: 2006 },
+  { label: "Portugal", country: "Q45", iso: "PT", minSitelinks: 60, from: 1915, to: 2006 },
+  { label: "Brésil", country: "Q155", iso: "BR", minSitelinks: 70, from: 1915, to: 2006 },
+  { label: "Argentine", country: "Q414", iso: "AR", minSitelinks: 70, from: 1915, to: 2006 },
+  { label: "Maroc", country: "Q1028", iso: "MA", minSitelinks: 35, from: 1915, to: 2006 },
+  { label: "Algérie", country: "Q262", iso: "DZ", minSitelinks: 35, from: 1915, to: 2006 },
+  { label: "Sénégal", country: "Q1041", iso: "SN", minSitelinks: 35, from: 1915, to: 2006 },
+  { label: "Russie", country: "Q159", iso: "RU", minSitelinks: 80, from: 1915, to: 2006 },
+  { label: "Japon", country: "Q17", iso: "JP", minSitelinks: 80, from: 1915, to: 2006 },
+  { label: "Monde (très connus)", minSitelinks: 100, from: 1915, to: 2006 },
 ];
+
+// QLever (miroir Wikidata de l'université de Fribourg) : quelques secondes par pays,
+// là où le service officiel de Wikidata dépasse son délai de 60 s.
+export const ENDPOINTS = ["https://qlever.dev/api/wikidata", "https://query.wikidata.org/sparql"];
+
+const PREFIXES = `PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+`;
 
 export function buildQuery(b: WikidataBatch) {
   const country = b.country ? `?p wdt:P27 wd:${b.country} .` : "";
-  return `SELECT ?p ?label ?labelEn ?birth ?gender ?image ?sl ?desc
+  return `${PREFIXES}SELECT ?p ?birth ?image ?sl ?gender ?label ?labelEn ?desc
   (GROUP_CONCAT(DISTINCT ?iso; separator=",") AS ?isos)
   (GROUP_CONCAT(DISTINCT ?occLabel; separator="|") AS ?occs)
 WHERE {
-  ${country}
-  ?p wdt:P31 wd:Q5 ; wdt:P569 ?birth ; wdt:P18 ?image ; wikibase:sitelinks ?sl .
-  FILTER(?sl >= ${b.minSitelinks})
-  FILTER(?birth >= "${b.from}-01-01T00:00:00Z"^^xsd:dateTime && ?birth <= "${b.to}-12-31T23:59:59Z"^^xsd:dateTime)
-  FILTER NOT EXISTS { ?p wdt:P570 [] }
+  { SELECT ?p (MIN(?b) AS ?birth) (SAMPLE(?img) AS ?image) (MAX(?s) AS ?sl) WHERE {
+      ${country}
+      ?p wdt:P31 wd:Q5 ; wdt:P569 ?b ; wdt:P18 ?img .
+      ?p wikibase:sitelinks ?s . FILTER(?s >= ${b.minSitelinks})
+      FILTER(?b >= "${b.from}-01-01T00:00:00Z"^^xsd:dateTime && ?b <= "${b.to}-12-31T23:59:59Z"^^xsd:dateTime)
+      FILTER NOT EXISTS { ?p wdt:P570 ?d }
+    } GROUP BY ?p }
   OPTIONAL { ?p wdt:P21 ?gender }
   OPTIONAL { ?p wdt:P27 ?c . ?c wdt:P297 ?iso }
   OPTIONAL { ?p wdt:P106 ?occ . ?occ rdfs:label ?occLabel FILTER(lang(?occLabel) = "fr") }
@@ -54,7 +65,7 @@ WHERE {
   OPTIONAL { ?p rdfs:label ?labelEn FILTER(lang(?labelEn) = "en") }
   OPTIONAL { ?p schema:description ?desc FILTER(lang(?desc) = "fr") }
 }
-GROUP BY ?p ?label ?labelEn ?birth ?gender ?image ?sl ?desc`;
+GROUP BY ?p ?birth ?image ?sl ?gender ?label ?labelEn ?desc`;
 }
 
 export interface ImportRow {

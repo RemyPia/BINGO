@@ -2,11 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BATCHES, buildQuery, parseResults } from "@/lib/wikidata";
+import { BATCHES, ENDPOINTS, buildQuery, parseResults } from "@/lib/wikidata";
 import { importRows } from "./actions";
 
-const ENDPOINT = "https://query.wikidata.org/sparql";
 const CHUNK = 150;
+
+async function fetchBatch(query: string) {
+  let last = "";
+  for (const endpoint of ENDPOINTS) {
+    try {
+      const res = await fetch(`${endpoint}?format=json&query=${encodeURIComponent(query)}`, {
+        headers: { Accept: "application/sparql-results+json" },
+      });
+      if (res.ok) return await res.json();
+      last = `${new URL(endpoint).host} ${res.status}`;
+    } catch (e) {
+      last = `${new URL(endpoint).host} : ${(e as Error).message}`;
+    }
+  }
+  throw new Error(last);
+}
 
 export function Importer() {
   const router = useRouter();
@@ -23,11 +38,7 @@ export function Importer() {
     let total = 0;
     for (const [i, batch] of BATCHES.entries()) {
       try {
-        const res = await fetch(`${ENDPOINT}?format=json&query=${encodeURIComponent(buildQuery(batch))}`, {
-          headers: { Accept: "application/sparql-results+json" },
-        });
-        if (!res.ok) throw new Error(`Wikidata ${res.status}`);
-        const json = await res.json();
+        const json = await fetchBatch(buildQuery(batch));
         const rows = parseResults(json.results.bindings);
         let batchSaved = 0;
         for (let k = 0; k < rows.length; k += CHUNK) {
