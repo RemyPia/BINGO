@@ -1,10 +1,10 @@
 import type { ListItem } from "@/lib/data";
 
 /** Carton de bingo : 4 × 5 cases, photos en stèle, candidat parti grisé avec jeton tête de mort. */
-export function Carton({ items }: { items: ListItem[] }) {
+export function Carton({ items, label = "Mon carton" }: { items: ListItem[]; label?: string }) {
   const slots = Array.from({ length: 20 }, (_, i) => items.find((it) => it.slot === i + 1) ?? null);
   return (
-    <div className="grid grid-cols-4 gap-px bg-anthracite shadow-[0_8px_24px_rgba(0,0,0,.45)]" role="list" aria-label="Mon carton">
+    <div className="grid grid-cols-4 gap-px bg-anthracite shadow-[0_8px_24px_rgba(0,0,0,.45)]" role="list" aria-label={label}>
       {slots.map((item, i) => (
         <div
           key={i}

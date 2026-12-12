@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { ScreenHeader } from "@/components/screen-header";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
@@ -25,10 +26,11 @@ export default async function ClassementPage() {
             {ranking.map((r) => {
               const me = r.user_id === profile.id;
               return (
-                <li
-                  key={r.user_id}
-                  className={`ligne flex min-h-12 items-center gap-3 px-3 ${me ? "bg-[rgba(255,63,164,.32)] shadow-[inset_4px_0_0_#FF3FA4]" : ""}`}
-                >
+                <li key={r.user_id} className="ligne">
+                  <Link
+                    href={`/joueur/${r.user_id}`}
+                    className={`flex min-h-12 items-center gap-3 px-3 transition-colors hover:bg-[rgba(255,255,255,.06)] ${me ? "bg-[rgba(255,63,164,.32)] shadow-[inset_4px_0_0_#FF3FA4]" : ""}`}
+                  >
                   <span
                     aria-label={`Rang ${r.rank}`}
                     className="flex h-9 w-[30px] shrink-0 items-center justify-center rounded-t-[16px] rounded-b-[3px] pt-1 font-titre text-base"
@@ -48,6 +50,8 @@ export default async function ClassementPage() {
                     <span className="text-xs text-gris">{r.deaths_count} décès</span>
                   </span>
                   <span className="font-titre text-base">{Number(r.total_points)}</span>
+                  <span aria-hidden="true" className="text-gris">›</span>
+                  </Link>
                 </li>
               );
             })}
