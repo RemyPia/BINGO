@@ -3,6 +3,7 @@ import { RulesButton } from "@/components/rules-button";
 import { ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { getBaremeData } from "@/lib/bareme";
+import { birthShort, countries } from "@/lib/identity";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { formatPts, getFullList, searchPersonalities } from "@/lib/lists";
 import { AddButton } from "./add-button";
@@ -74,8 +75,9 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
               <Stele photo={r.photo} name={r.name} dead={!!r.deathDate} w={44} h={52} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold">{r.name}</p>
+                {r.categoryName && <p className="truncate text-xs text-gris">{r.categoryName}</p>}
                 <p className="truncate text-xs text-gris">
-                  {[r.categoryName, `${r.age} ans`].filter(Boolean).join(" · ")}
+                  {[`${birthShort(r.birthDate)} (${r.age} ans)`, countries(r.nationalities)].filter(Boolean).join(" · ")}
                 </p>
                 <p className="font-label text-xs text-rose">{formatPts(r.points)} PTS POTENTIELS</p>
               </div>

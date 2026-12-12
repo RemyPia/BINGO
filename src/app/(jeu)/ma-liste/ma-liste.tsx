@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Sheet } from "@/components/sheet";
 import { Stele } from "@/components/stele";
+import { birthLong, birthShort, countries } from "@/lib/identity";
 import type { Candidate, Category, ListStatus } from "@/lib/lists";
 import { removeCandidate, setCategory, submitList, toggleInsider } from "./actions";
 
@@ -76,6 +77,9 @@ export function MaListe({
               <span className="text-[9px] leading-tight text-[#5f5a50]">
                 {c.age} ans · {mult(c.multiplier)}
               </span>
+              <span className="text-[9px] leading-tight text-[#5f5a50]">
+                {[birthShort(c.birthDate), c.nationalities[0]].filter(Boolean).join(" · ")}
+              </span>
               <span className="font-label text-[10px] leading-tight text-anthracite">{fmt(c.points)} PTS</span>
             </button>
           ) : editable ? (
@@ -84,12 +88,12 @@ export function MaListe({
               href="/ma-liste/ajouter"
               role="listitem"
               aria-label={`Case ${i + 1} : ajouter un candidat`}
-              className="flex min-h-[118px] items-center justify-center bg-creme text-3xl font-light text-[#9C9483]"
+              className="flex min-h-[130px] items-center justify-center bg-creme text-3xl font-light text-[#9C9483]"
             >
               +
             </Link>
           ) : (
-            <div key={i} role="listitem" className="min-h-[118px] bg-creme" />
+            <div key={i} role="listitem" className="min-h-[130px] bg-creme" />
           ),
         )}
       </div>
@@ -123,8 +127,9 @@ export function MaListe({
               <Stele photo={open.photo} name={open.name} dead={!!open.deathDate} w={84} h={100} />
               <div className="min-w-0 pb-1">
                 <h2 className="font-titre text-2xl uppercase leading-none">{open.name}</h2>
-                <p className="mt-1 text-sm text-gris">
-                  {[open.categoryName, open.nationalities.join(" / ")].filter(Boolean).join(" · ")}
+                {open.categoryName && <p className="mt-1 text-sm text-gris">{open.categoryName}</p>}
+                <p className="mt-0.5 text-sm text-gris">
+                  {[birthLong(open.birthDate, open.sex), countries(open.nationalities)].filter(Boolean).join(" · ")}
                 </p>
               </div>
             </div>
