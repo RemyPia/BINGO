@@ -5,7 +5,7 @@ import { demoLogin } from "./actions";
 
 const ROLES = [
   { value: "user", label: "Joueur" },
-  { value: "admin", label: "Chef du jeu" },
+  { value: "admin", label: "Admin" },
 ] as const;
 
 /** Entrée du mode démo : un pseudo, un rôle, et on joue. */

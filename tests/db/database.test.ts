@@ -20,7 +20,7 @@ beforeAll(async () => {
   db = await createDb();
   seasonId = (await one<{ id: string }>(`select id from seasons where year = 2027`)).id;
 
-  // Le premier compte devient chef du jeu, sans code
+  // Le premier compte devient admin, sans code
   await signUp(db, ADMIN, { pseudo: "Zombie Zoé Admin" });
   await asUser(db, ADMIN);
   await db.query(`update seasons set registrations_open = true where id = $1`, [seasonId]);

@@ -34,7 +34,7 @@ export function findAgeBracket(brackets: AgeBracket[], age: number): AgeBracket 
 /**
  * Combine les multiplicateurs retenus.
  * - multiply : 10 × 3 × 5 = 150
- * - add : hypothèse provisoire, en attendant la décision des chefs du jeu :
+ * - add : hypothèse provisoire, en attendant la décision des admins :
  *   chaque multiplicateur ajoute son écart à 1 (×3 et ×5 → 1 + 2 + 4 = ×7).
  */
 export function combine(multipliers: number[], mode: CombineMode): number {
