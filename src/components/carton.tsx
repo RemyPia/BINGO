@@ -1,59 +1,176 @@
-import type { ListItem } from "@/lib/data";
+"use client";
 
-/** Carton de bingo : 4 × 5 cases, photos en stèle, candidat parti grisé avec jeton tête de mort. */
-export function Carton({ items, label = "Mon carton" }: { items: ListItem[]; label?: string }) {
+import { useState, type ReactNode } from "react";
+import { fmtPts, JOKER_EMOJI, JOKER_LABEL, type CandidateView, type JokerType } from "@/lib/carton-types";
+import { CandidatePanelContent } from "./candidate-panel";
+import { Icon } from "./icons";
+import { Jeton } from "./jeton";
+import { Sheet } from "./sheet";
+import { Stele } from "./stele";
+
+/** Emoji joker en haut à droite d'une photo (¿ dessiné en Tusker avec contour). */
+export function JokerBadge({ type, className = "", size = 18 }: { type: JokerType; className?: string; size?: number }) {
+  const jeando = type === "jeando";
+  return (
+    <span
+      role="img"
+      aria-label={JOKER_LABEL[type]}
+      title={JOKER_LABEL[type]}
+      className={`inline-flex items-center justify-center leading-none ${className}`}
+      style={{
+        fontSize: jeando ? Math.round(size * 1.28) : size,
+        filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.6))",
+        ...(jeando
+          ? {
+              fontFamily: "var(--font-titre)",
+              color: "#ECE6D6",
+              textShadow: "1px 1px 0 #0B0A14, -1px -1px 0 #0B0A14, 1px -1px 0 #0B0A14, -1px 1px 0 #0B0A14",
+            }
+          : {}),
+      }}
+    >
+      {JOKER_EMOJI[type]}
+    </span>
+  );
+}
+
+function CellPhoto({ c }: { c: CandidateView }) {
+  return (
+    <>
+      {c.photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={c.photo}
+          alt=""
+          loading="lazy"
+          className={`block h-[58px] w-[50px] shrink-0 object-cover object-top d:h-[92px] d:w-[78px] ${c.dead ? "grayscale contrast-[1.05]" : ""}`}
+          style={{ borderRadius: "28px 28px 3px 3px" }}
+        />
+      ) : (
+        <span
+          className="flex h-[58px] w-[50px] items-center justify-center bg-[#D9CFB6] px-1 text-center text-[9px] font-bold leading-tight text-anthracite d:h-[92px] d:w-[78px] d:text-[11px]"
+          style={{ borderRadius: "28px 28px 3px 3px" }}
+        >
+          {c.name}
+        </span>
+      )}
+      {c.dead && <Jeton index={c.deathIndex} className="h-[68px] w-[64px] d:h-[100px] d:w-[92px]" />}
+      {c.jokers.map((j, i) => (
+        <span key={j} className="absolute right-[5px] z-[3] d:right-2" style={{ top: 3 + i * 22 }}>
+          <JokerBadge type={j} size={18} />
+        </span>
+      ))}
+      {c.isInsider && <span className="tag absolute left-0.5 top-0.5 z-[3] bg-acide text-[9px] text-[#0b1405] d:text-[11px]">Initié</span>}
+    </>
+  );
+}
+
+/** Carton de bingo : 4 × 5 cases. Toucher une case ouvre le panneau candidat. */
+export function CartonGrid({
+  items,
+  onOpen,
+  label = "Carton",
+  emptyCell,
+}: {
+  items: CandidateView[];
+  onOpen: (c: CandidateView) => void;
+  label?: string;
+  emptyCell?: (slot: number) => ReactNode;
+}) {
   const slots = Array.from({ length: 20 }, (_, i) => items.find((it) => it.slot === i + 1) ?? null);
   return (
-    <div className="grid grid-cols-4 gap-px bg-anthracite shadow-[0_8px_24px_rgba(0,0,0,.45)]" role="list" aria-label={label}>
-      {slots.map((item, i) => (
-        <div
-          key={i}
-          role="listitem"
-          aria-label={item ? `${item.name}${item.deathDate ? ", décédé" : ""}` : "Case vide"}
-          className={`relative flex h-[84px] items-end justify-center ${item?.deathDate ? "bg-parti" : "bg-creme"}`}
-        >
-          {item ? (
-            <>
-              {item.photoPath ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.photoPath}
-                  alt=""
-                  className={`h-[66px] w-[56px] rounded-stele object-cover ${item.deathDate ? "grayscale" : ""}`}
-                />
-              ) : (
-                <span className="mb-1 flex h-[66px] w-[56px] items-center justify-center rounded-stele bg-[#D9CFB6] px-1 text-center text-[9px] font-bold leading-tight text-anthracite">
-                  {item.name}
-                </span>
-              )}
-              {item.deathDate && <Jeton />}
-            </>
+    <section aria-label={label} className="bg-creme shadow-[0_6px_0_rgba(0,0,0,.6),0_16px_26px_rgba(0,0,0,.55)] d:shadow-[0_8px_0_rgba(0,0,0,.6),0_22px_36px_rgba(0,0,0,.55)]">
+      <div className="grid grid-cols-4 gap-px bg-anthracite">
+        {slots.map((c, i) =>
+          c ? (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onOpen(c)}
+              aria-label={`${c.name}${c.dead ? ", parti" : ""}`}
+              className={`relative flex h-[72px] cursor-pointer items-center justify-center transition-colors d:h-[112px] ${c.dead ? "bg-parti hover:bg-[#BEB7AB]" : "bg-creme hover:bg-[#F7F1E2]"}`}
+            >
+              <CellPhoto c={c} />
+            </button>
           ) : (
-            <span className="mb-2 font-label text-[11px] text-[#9C9483]">{i + 1}</span>
+            <div key={i} className="flex h-[72px] items-center justify-center bg-creme d:h-[112px]">
+              {emptyCell ? emptyCell(i + 1) : <span className="font-label text-[11px] text-[#9C9483]">{i + 1}</span>}
+            </div>
+          ),
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Vue liste : même hauteur que le carton, défilement interne. */
+export function CandidateList({ items, onOpen, potentialLabel = "PTS POT." }: { items: CandidateView[]; onOpen: (c: CandidateView) => void; potentialLabel?: string }) {
+  const sorted = [...items].sort((a, b) => a.slot - b.slot);
+  return (
+    <div className="glass h-[366px] overflow-y-auto [scrollbar-color:#3C4266_transparent] [scrollbar-width:thin] d:h-[565px]">
+      {sorted.map((c) => (
+        <button
+          key={c.selectionId}
+          type="button"
+          onClick={() => onOpen(c)}
+          className={`ligne ligne-lien flex min-h-11 w-full items-center gap-3 px-3 text-left d:min-h-[52px] d:px-4 ${c.dead ? "text-gris" : "text-os"}`}
+        >
+          <span className="relative shrink-0">
+            <Stele photo={c.photo} name={c.name} dead={!!c.dead} w={30} h={35} />
+            {c.jokers[0] && <JokerBadge type={c.jokers[0]} size={12} className="absolute -right-1.5 -top-1" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold">{c.name}</span>
+            <span className="block truncate text-xs text-gris">
+              {[c.categoryName, `${c.age} ans`, c.dead ? "décédé" : null].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          {c.dead ? (
+            c.dead.points !== null && <span className="whitespace-nowrap font-titre text-base text-acide">+{fmtPts(c.dead.points)} PTS</span>
+          ) : (
+            <span className="whitespace-nowrap font-label text-[13px] tracking-[.06em] text-rose">
+              {fmtPts(c.potential)} {potentialLabel}
+            </span>
           )}
-        </div>
+        </button>
       ))}
     </div>
   );
 }
 
-function Jeton() {
+/** Deux boutons carrés (grille / lignes), centrés sous le carton ; l'actif en rose. */
+export function VueToggle({ list, setList }: { list: boolean; setList: (v: boolean) => void }) {
+  const btn = (active: boolean, label: string, icon: "grille" | "lignes", onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex h-[30px] w-9 items-center justify-center border d:h-9 d:w-11 ${active ? "border-rose bg-rose text-[#0B0E26]" : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)] text-os hover:bg-[rgba(40,50,110,.7)]"}`}
+    >
+      <Icon name={icon} size={16} />
+    </button>
+  );
   return (
-    <svg aria-hidden="true" viewBox="0 0 64 64" className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_4px_4px_rgba(0,0,0,.45)]">
-      <defs>
-        <radialGradient id="jeton" cx=".35" cy=".3" r=".8">
-          <stop offset="0" stopColor="#ffffff" stopOpacity=".75" />
-          <stop offset=".45" stopColor="#d9d2c4" stopOpacity=".55" />
-          <stop offset="1" stopColor="#6b665d" stopOpacity=".6" />
-        </radialGradient>
-      </defs>
-      <circle cx="32" cy="32" r="28" fill="url(#jeton)" stroke="rgba(255,255,255,.6)" strokeWidth="1.5" />
-      <path
-        d="M32 14c-10 0-17 7-17 16 0 6 3 10 7 13v6h20v-6c4-3 7-7 7-13 0-9-7-16-17-16zm-7 13a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm14 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"
-        fill="#2B2A2E"
-        fillOpacity=".8"
-        fillRule="evenodd"
-      />
-    </svg>
+    <div className="flex justify-center gap-1">
+      {btn(!list, "Vue carton", "grille", () => setList(false))}
+      {btn(list, "Vue liste", "lignes", () => setList(true))}
+    </div>
   );
 }
+
+/** Carton + bascule carton / liste + panneau candidat. */
+export function CartonView({ items, label, panelActions }: { items: CandidateView[]; label?: string; panelActions?: (c: CandidateView) => ReactNode }) {
+  const [list, setList] = useState(false);
+  const [open, setOpen] = useState<CandidateView | null>(null);
+  return (
+    <div className="flex flex-col gap-2.5 d:gap-3.5">
+      {list ? <CandidateList items={items} onOpen={setOpen} /> : <CartonGrid items={items} onOpen={setOpen} label={label} />}
+      <VueToggle list={list} setList={setList} />
+      <Sheet open={!!open} onClose={() => setOpen(null)} label={open?.name ?? "Candidat"}>
+        {open && <CandidatePanelContent c={open} actions={panelActions?.(open)} />}
+      </Sheet>
+    </div>
+  );
+}
+

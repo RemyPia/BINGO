@@ -1,3 +1,5 @@
+import { CIEL_DESKTOP, SAPINS_DESKTOP } from "./svg/ciel-desktop";
+
 // Ciel de nuit : dégradé, nuages en coups de pinceau qui dérivent, étoiles, corbeaux, sapins.
 // Les positions sont calculées une fois (pseudo-aléatoire déterministe) pour éviter les écarts serveur/navigateur.
 
@@ -36,11 +38,44 @@ const CROW = "M0 8c6-2 10-6 14-8 2 3 4 5 6 5s4-2 6-5c4 2 8 6 14 8-6 0-10-1-14-3l
 
 export function SkyBackground() {
   return (
+    <>
+      <MobileSky />
+      <DesktopSky />
+    </>
+  );
+}
+
+/** Desktop (≥ 960 px) : ciel 1440 px en haut, sapins en bas de l'écran. */
+function DesktopSky() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 hidden d:block"
+      style={{ background: "linear-gradient(180deg, #060920 0px, #121A4E 320px, #1D2B6E 560px, #18256A 760px, #101A4A 100%)" }}
+    >
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMin slice"
+        className="absolute left-0 top-0 h-[900px] w-full"
+        dangerouslySetInnerHTML={{ __html: CIEL_DESKTOP }}
+      />
+      <svg
+        viewBox="0 0 1440 200"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute bottom-0 left-0 h-[200px] w-full"
+        dangerouslySetInnerHTML={{ __html: SAPINS_DESKTOP }}
+      />
+    </div>
+  );
+}
+
+function MobileSky() {
+  return (
     <svg
       aria-hidden="true"
       viewBox="0 0 390 844"
       preserveAspectRatio="xMidYMax slice"
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full d:hidden"
     >
       <defs>
         <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">

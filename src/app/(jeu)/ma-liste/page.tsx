@@ -1,8 +1,9 @@
 import { RulesButton } from "@/components/rules-button";
-import { ScreenHeader } from "@/components/screen-header";
+import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getBaremeData } from "@/lib/bareme";
+import { getCarton } from "@/lib/carton";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
-import { getFullList, selectionPoints } from "@/lib/lists";
+import { selectionPoints } from "@/lib/lists";
 import { MaListe } from "./ma-liste";
 
 export default async function MaListePage() {
@@ -10,36 +11,29 @@ export default async function MaListePage() {
   const season = await getCurrentSeason();
   if (!season) {
     return (
-      <main>
+      <Page>
         <ScreenHeader title="Ma liste" />
-        <p className="glass mx-5 p-4 text-sm">Aucune saison n&apos;est ouverte pour le moment.</p>
-      </main>
+        <Body>
+          <p className="glass p-4 text-sm">Aucune saison n&apos;est ouverte pour le moment.</p>
+        </Body>
+      </Page>
     );
   }
-  const { candidates, participant, rules, categories } = await getFullList(season, profile.id);
+  const { items, candidates, participant, rules, categories } = await getCarton(season, profile.id);
   const points = selectionPoints(rules, candidates, categories.length);
   const bareme = season.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
+  const categoryOf = Object.fromEntries(candidates.map((c) => [c.selectionId!, c.categoryId ?? ""]));
   return (
-    <main>
-      <ScreenHeader
-        title="Ma liste"
-        right={
-          <div className="flex items-center gap-3">
-            <span className="font-titre text-2xl">
-              {candidates.length}
-              <span className="font-label text-sm text-gris"> / 20</span>
-            </span>
-            <RulesButton data={bareme} />
-          </div>
-        }
-      />
+    <Page>
+      <ScreenHeader title="Ma liste" right={<RulesButton data={bareme} />} />
       <MaListe
-        candidates={candidates}
+        items={items}
+        categoryOf={categoryOf}
         status={participant.status}
         rejectionReason={participant.rejectionReason}
         categories={categories}
         selectionPoints={points.total}
       />
-    </main>
+    </Page>
   );
 }

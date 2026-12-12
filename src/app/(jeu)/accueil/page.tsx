@@ -1,49 +1,118 @@
 import Link from "next/link";
-import { Carton } from "@/components/carton";
+import { CartonView } from "@/components/carton";
+import { ChehBanner } from "@/components/cheh-banner";
 import { Logo } from "@/components/logo";
-import { getCurrentProfile, getCurrentSeason, getList, getRanking } from "@/lib/data";
+import { RankRow } from "@/components/ranking";
+import { getCarton } from "@/lib/carton";
+import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { evolutionLabel, getJokerDeadline, getOpenCheh, getRankEvolution } from "@/lib/game";
 
 export default async function AccueilPage() {
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
-  const [list, ranking] = season ? await Promise.all([getList(season.id, profile.id), getRanking(season.id)]) : [[], []];
+  if (!season) {
+    return (
+      <main className="flex flex-col gap-5 px-5 pt-8 d:px-12">
+        <Logo />
+        <p className="glass p-4 text-sm">Aucune saison n&apos;est ouverte pour le moment.</p>
+      </main>
+    );
+  }
+  const [{ items }, ranking, cheh, deadline, evo] = await Promise.all([
+    getCarton(season, profile.id),
+    getRanking(season.id),
+    getOpenCheh(season, profile.id),
+    getJokerDeadline(season, profile.id),
+    getRankEvolution(season.id),
+  ]);
   const me = ranking.find((r) => r.user_id === profile.id);
-  const deaths = list.filter((i) => i.deathDate).length;
+  const isAdmin = profile.role === "admin";
+
+  const rankCard = (
+    <Link href="/classement" className="glass ligne-lien flex min-h-[52px] items-center gap-3.5 px-3.5 py-1.5 d:min-h-[92px] d:gap-5 d:px-6">
+      <span className="font-titre text-[32px] leading-none d:text-[80px] d:leading-[.9]">{me ? `${me.rank}e` : "—"}</span>
+      <span className="flex-1">
+        <span className="block text-[15px] font-bold d:text-lg">{me ? Number(me.total_points) : 0} points</span>
+        <span className="text-[13px] text-gris d:text-sm">{evolutionLabel(evo.get(profile.id))}</span>
+      </span>
+      <span className="text-[13px] text-gris">
+        <span className="d:hidden">Classement </span>›
+      </span>
+    </Link>
+  );
+  const deadlineCard = deadline && (
+    <Link href="/jokers" aria-label="Échéances jokers" className="glass ligne-lien flex min-h-11 items-center gap-2.5 px-3.5 py-1.5 d:min-h-[70px] d:px-6">
+      <span className="min-w-0 flex-1">
+        <span className="block font-label text-[13px] uppercase tracking-[.06em] text-gris">Échéances jokers</span>
+        <span className="block text-sm font-bold d:text-[15px]">{deadline}</span>
+      </span>
+      <span className="text-[13px] text-gris">›</span>
+    </Link>
+  );
+  const top = ranking.slice(0, 4);
+  const meOutside = me && me.rank > 4 ? me : null;
 
   return (
-    <main className="flex flex-col gap-5 px-5 pt-8">
-      <Logo />
-      {!season ? (
-        <p className="glass p-4 text-sm">Aucune saison n&apos;est ouverte pour le moment.</p>
-      ) : (
-        <>
-          <section className="glass flex items-center justify-between px-4 py-3" aria-label="Mon rang">
-            <div>
-              <p className="label">Saison {season.year}</p>
-              <p className="font-titre text-[34px] leading-none">
-                {me ? `${me.rank}e` : "—"}
-                <span className="ml-2 align-middle font-label text-sm text-gris">/ {ranking.length}</span>
-              </p>
+    <main className="d:px-12 d:pt-8">
+      <div className="mx-auto flex w-full flex-col d:max-w-[1120px] d:gap-6">
+        <header className="px-5 pt-4 d:hidden">
+          <Logo />
+        </header>
+        <h1 className="titre-ecran hidden min-h-[54px] items-end d:flex">Accueil</h1>
+
+        <div className="flex flex-col gap-[7px] px-5 pt-2.5 d:gap-6 d:px-0 d:pt-0">
+          {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} closesAt={cheh.closesAt} />}
+          <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
+            {/* Mobile : échéances et rang au-dessus du carton */}
+            <div className="flex flex-col gap-[7px] d:hidden">
+              {deadlineCard}
+              {rankCard}
             </div>
-            <div className="text-right">
-              <p className="font-titre text-[34px] leading-none">{me ? Number(me.total_points) : 0} PTS</p>
-              <p className="label">{deaths} décès</p>
-            </div>
-          </section>
-          {list.length === 0 ? (
-            <Link href="/ma-liste" className="btn btn-rose">
-              Composer ma liste
+            {items.length === 0 ? (
+              <Link href="/ma-liste" className="btn btn-rose">
+                Composer ma liste
+              </Link>
+            ) : (
+              <CartonView items={items} label="Mon carton" />
+            )}
+            <aside className="hidden flex-col gap-4 d:sticky d:top-6 d:flex">
+              {rankCard}
+              {deadlineCard}
+              {ranking.length > 0 && (
+                <section className="glass">
+                  <div className="flex items-baseline justify-between px-3.5 pb-1.5 pt-3.5">
+                    <h2 className="titre">Classement</h2>
+                    <Link href="/classement" className="text-[13px] text-gris hover:text-os">
+                      Tout voir ›
+                    </Link>
+                  </div>
+                  {top.map((r) => (
+                    <RankRow key={r.user_id} r={r} me={r.user_id === profile.id} />
+                  ))}
+                  {meOutside && (
+                    <>
+                      <p aria-hidden="true" className="ligne pb-1 text-center text-xs leading-none text-gris">
+                        …
+                      </p>
+                      <RankRow r={meOutside} me />
+                    </>
+                  )}
+                </section>
+              )}
+              {isAdmin && (
+                <Link href="/admin/deces/nouveau" className="btn btn-acide">
+                  + Ajouter un décès
+                </Link>
+              )}
+            </aside>
+          </div>
+          {isAdmin && (
+            <Link href="/admin/deces/nouveau" className="mt-1 flex min-h-11 items-center justify-center bg-acide text-[15px] font-bold text-[#0B1405] d:hidden">
+              + Ajouter un décès<span className="ml-1.5 font-normal text-[#1E3A12]">· admin</span>
             </Link>
-          ) : (
-            <Carton items={list} />
           )}
-          {profile.role === "admin" && (
-            <Link href="/admin" className="btn btn-acide">
-              Administration
-            </Link>
-          )}
-        </>
-      )}
+        </div>
+      </div>
     </main>
   );
 }

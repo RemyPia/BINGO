@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className="h-full antialiased">
       <body className="min-h-full">
         <SkyBackground />
-        <div className="relative z-10 mx-auto min-h-dvh w-full max-w-[480px]">{children}</div>
+        <div className="relative z-10 mx-auto min-h-dvh w-full max-w-[480px] d:max-w-none">{children}</div>
       </body>
     </html>
   );

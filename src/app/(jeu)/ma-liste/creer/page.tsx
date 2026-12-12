@@ -1,4 +1,4 @@
-import { ScreenHeader } from "@/components/screen-header";
+import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCategories } from "@/lib/lists";
 import { CreerForm } from "./creer-form";
 
@@ -7,11 +7,11 @@ export default async function CreerPage(props: PageProps<"/ma-liste/creer">) {
   const replace = typeof sp.remplacer === "string" ? sp.remplacer : "";
   const categories = await getCategories();
   return (
-    <main>
-      <ScreenHeader title="Créer un candidat" back={replace ? `/ma-liste/ajouter?remplacer=${replace}` : "/ma-liste/ajouter"} />
-      <div className="px-5">
+    <Page>
+      <ScreenHeader title="Créer un candidat" back={replace ? `/ma-liste/ajouter?remplacer=${replace}` : "/ma-liste/ajouter"} backLabel="Ajouter un candidat" />
+      <Body className="d:max-w-[560px]">
         <CreerForm categories={categories} replace={replace} />
-      </div>
-    </main>
+      </Body>
+    </Page>
   );
 }

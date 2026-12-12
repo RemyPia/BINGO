@@ -179,29 +179,46 @@ export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], 
 }
 
 /** Recherche de personnalités pour « Ajouter un candidat ». */
-export async function searchPersonalities(season: Season, opts: { q?: string; categoryId?: string; limit?: number }) {
+export async function searchPersonalities(
+  season: Season,
+  opts: { q?: string; categoryId?: string; age?: string; nat?: string; sort?: string; limit?: number },
+) {
   const supabase = await createClient();
   const [ruleSet, cats] = await Promise.all([
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     getCategories(),
   ]);
-  let query = supabase.from("personalities").select(PERSON_FIELDS).eq("is_active", true);
+  const fields = opts.nat === "FR" ? PERSON_FIELDS.replace("personality_nationalities (", "personality_nationalities!inner (") : PERSON_FIELDS;
+  let query = supabase.from("personalities").select(fields).eq("is_active", true);
   const q = opts.q?.trim();
   if (q) {
     const norm = q
       .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9 ]+/g, " ")
       .trim();
     query = query.ilike("name_normalized", `%${norm.replace(/\s+/g, "%")}%`);
   }
   if (opts.categoryId) query = query.eq("category_id", opts.categoryId);
-  const { data } = await query.order("display_name").limit(opts.limit ?? 40);
-  const rows = (data ?? []) as unknown as PersonRow[];
+  if (opts.nat === "FR") query = query.eq("personality_nationalities.country_code", "FR");
+  // Tranches d'âge au début de la saison
+  const ref = new Date(seasonRefDate(season));
+  const born = (years: number) => new Date(ref.getFullYear() - years, ref.getMonth(), ref.getDate()).toISOString().slice(0, 10);
+  const AGES: Record<string, [number, number]> = { "0-39": [0, 39], "40-59": [40, 59], "60-79": [60, 79], "80-89": [80, 89], "90+": [90, 130] };
+  const range = opts.age ? AGES[opts.age] : undefined;
+  if (range) query = query.lte("birth_date", born(range[0])).gt("birth_date", born(range[1] + 1));
+  if (opts.sort === "age") query = query.order("birth_date", { ascending: true });
+  else if (opts.sort === "jeunes") query = query.order("birth_date", { ascending: false });
+  else query = query.order("display_name");
+  const { data } = await query.limit(opts.nat === "etranger" ? 200 : (opts.limit ?? 40));
+  let rows = (data ?? []) as unknown as PersonRow[];
+  if (opts.nat === "etranger") rows = rows.filter((r) => !r.personality_nationalities.some((n) => n.country_code === "FR")).slice(0, opts.limit ?? 40);
   const deaths = await confirmedDeaths(rows.map((r) => r.id));
   const ctx = { rules: ruleSet?.rules ?? null, refDate: seasonRefDate(season), categories: new Map(cats.map((c) => [c.id, c.name])), deaths };
-  return { results: rows.map((r) => toCandidate(r, ctx)), categories: cats };
+  let results = rows.map((r) => toCandidate(r, ctx));
+  if (opts.sort === "points") results = results.sort((a, b) => b.points - a.points);
+  return { results, categories: cats };
 }
 
 /** Nombre de joueurs ayant choisi chaque personnalité (listes visibles par le lecteur). */
