@@ -2,9 +2,10 @@
 export function Logo() {
   return (
     <h1 className="relative select-none pb-3 text-center leading-none" aria-label="Bingo de la Mort">
-      <span aria-hidden="true" className="flex items-center justify-center font-logo text-[92px] text-os">
+      <span aria-hidden="true" className="flex items-baseline justify-center font-logo text-[min(92px,19vw)] text-os">
         BING
-        <svg viewBox="0 0 100 120" className="ml-1 h-[74px] w-[62px]" fill="currentColor">
+        {/* Tête de mort à la hauteur des capitales Tusker (945/1000 em), posée sur la ligne de base comme le O. */}
+        <svg viewBox="6 4 88 104" className="ml-[0.03em] h-[0.945em] w-[0.8em] shrink-0" fill="currentColor">
           <path d="M50 4C24 4 6 22 6 48c0 16 7 28 18 35v19a6 6 0 0 0 6 6h8v-12h8v12h8v-12h8v12h8a6 6 0 0 0 6-6V83c11-7 18-19 18-35C94 22 76 4 50 4zM31 44a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm38 0a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM50 70l7 12H43z" fillRule="evenodd" />
         </svg>
       </span>
