@@ -42,5 +42,4 @@ next-env.d.ts
 !.env.example
 
 # polices sous licence
-/public/fonts/*.woff2
 /public/fonts/*.ttf

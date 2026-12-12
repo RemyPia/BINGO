@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tusker Grotesk : fichiers sous licence, à déposer dans public/fonts (non versionnés). Anton prend le relais. */
+/* Tusker Grotesk : fichiers WOFF2 dans public/fonts. Anton prend le relais si absents. */
 @font-face {
   font-family: "Tusker 5500";
   src: url("/fonts/TuskerGrotesk-5500Medium.woff2") format("woff2");
