@@ -15,7 +15,7 @@ export function DemoButtons() {
     });
   return (
     <div className="glass flex flex-col gap-2.5 p-3.5">
-      <p className="text-sm text-gris">8 faux joueurs avec leurs listes (en cours, soumises, refusée, validée) et quelques faux décès.</p>
+      <p className="text-sm text-gris">8 faux joueurs aux listes verrouillées, 11 décès déjà tombés dans leurs listes et le classement calculé.</p>
       <button type="button" className="btn btn-acide" disabled={pending} onClick={() => go(seedDemo)}>
         {pending ? "…" : "Créer les données de démo"}
       </button>

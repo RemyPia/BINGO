@@ -50,23 +50,38 @@ describe("mode démo", () => {
     const out = await db.query<{ seed_demo: string }>(`select seed_demo()`);
     expect(out.rows[0].seed_demo).toMatch(/8 faux joueurs/);
 
-    const status = await db.query<{ list_status: string; n: number }>(
+    const lists = await db.query<{ list_status: string; n: number }>(
       `select sp.list_status, count(s.id)::int n from season_participants sp
-       join profiles p on p.id = sp.user_id
+       join auth.users u on u.id = sp.user_id and u.raw_user_meta_data ->> 'demo' = 'true'
        left join selections s on s.season_id = sp.season_id and s.user_id = sp.user_id
-       where p.pseudo in ('La Faucheuse', 'Zombie Zoé', 'Croque-Mort', 'Mamie Requiem')
-       group by p.pseudo, sp.list_status order by p.pseudo`,
+       group by sp.user_id, sp.list_status`,
     );
-    expect(status.rows).toEqual([
-      { list_status: "refused", n: 20 },
-      { list_status: "submitted", n: 20 },
-      { list_status: "draft", n: 7 },
-      { list_status: "submitted", n: 20 },
+    expect(lists.rows).toHaveLength(8);
+    expect(lists.rows.every((r) => r.list_status === "locked" && r.n === 20)).toBe(true);
+
+    // 10 décès + la grand-tante de Zoé, tous dans des listes
+    const events = await db.query<{ n: number; orphans: number }>(
+      `select count(*)::int n,
+              count(*) filter (where not exists (select 1 from selections s where s.personality_id = e.personality_id))::int orphans
+       from events e where notes = 'DÉMO'`,
+    );
+    expect(events.rows[0]).toEqual({ n: 11, orphans: 0 });
+    const holders = await db.query<{ pseudo: string; n: number }>(
+      `select p.pseudo, count(e.id)::int n from profiles p
+       join selections s on s.user_id = p.id
+       left join events e on e.personality_id = s.personality_id and e.notes = 'DÉMO'
+       where p.pseudo in ('Corbeau Noir', 'Zombie Zoé', 'Mamie Requiem')
+       group by p.pseudo order by p.pseudo`,
+    );
+    expect(holders.rows).toEqual([
+      { pseudo: "Corbeau Noir", n: 4 },
+      { pseudo: "Mamie Requiem", n: 0 },
+      { pseudo: "Zombie Zoé", n: 2 },
     ]);
-    const events = await db.query<{ n: number }>(`select count(*)::int n from events where notes = 'DÉMO'`);
-    expect(events.rows[0].n).toBe(4);
+    const jokers = await db.query<{ type: string }>(`select type::text from jokers order by type`);
+    expect(jokers.rows.map((j) => j.type)).toEqual(["complicite", "jeando"]);
     const season = await db.query<{ status: string }>(`select status from seasons where year = 2027`);
-    expect(season.rows[0].status).toBe("registrations");
+    expect(season.rows[0].status).toBe("running");
 
     // Relancer ne duplique rien
     await db.query(`select seed_demo()`);
@@ -76,5 +91,7 @@ describe("mode démo", () => {
     await db.query(`select clear_demo()`);
     const left = await db.query<{ n: number }>(`select count(*)::int n from profiles`);
     expect(left.rows[0].n).toBe(3);
+    const after = await db.query<{ status: string }>(`select status from seasons where year = 2027`);
+    expect(after.rows[0].status).toBe("registrations");
   });
 });

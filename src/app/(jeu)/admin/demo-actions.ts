@@ -3,18 +3,24 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { recalculate } from "./actions";
 
 async function rpc(name: "seed_demo" | "clear_demo") {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") return "Réservé aux admins.";
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(name);
-  revalidatePath("/", "layout");
   if (error) {
+    revalidatePath("/", "layout");
     if (error.message.includes("not_enough_personalities")) return "Importe d'abord la base de personnalités.";
     return `Erreur : ${error.message}`;
   }
-  return String(data ?? "OK");
+  // Classement à jour tout de suite : le moteur de calcul tourne côté serveur
+  const calc = await recalculate();
+  revalidatePath("/", "layout");
+  const done = String(data ?? "OK");
+  if (calc?.error) return `${done} Calcul des points impossible : ${calc.error}`;
+  return name === "seed_demo" ? `${done} Classement calculé.` : done;
 }
 
 export async function seedDemo() {

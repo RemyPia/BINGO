@@ -32,7 +32,7 @@ On entre avec un pseudo et on choisit **Joueur** ou **Admin** : pas d'email, pas
 - Prérequis : Supabase > Authentication > Sign In / Providers > **Allow anonymous sign-ins** activé.
 - Pour revenir aux vrais comptes : `update app_settings set demo_mode = false;`
 - Admin › **Base de personnalités** : import Wikidata (personnalités vivantes avec photo, par paquets, depuis le navigateur de l'admin). Relançable sans doublons.
-- Admin › **Démo** : `seed_demo()` crée 8 faux joueurs (listes en cours, soumises, refusée, validée) et 4 faux décès ; `clear_demo()` les efface.
+- Admin › **Démo** : `seed_demo()` crée 8 faux joueurs aux listes verrouillées et 11 décès dans leurs listes (âges variés, candidats partagés, Pas naturel, Cheh, Délit d'initié, Complicité, Jeando), passe la saison en cours, puis l'appli calcule le classement ; `clear_demo()` efface tout.
 
 ### Premier compte et code d'accès
 
