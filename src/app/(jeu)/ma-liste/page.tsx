@@ -1,4 +1,6 @@
+import { RulesButton } from "@/components/rules-button";
 import { ScreenHeader } from "@/components/screen-header";
+import { getBaremeData } from "@/lib/bareme";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { getFullList, selectionPoints } from "@/lib/lists";
 import { MaListe } from "./ma-liste";
@@ -16,15 +18,19 @@ export default async function MaListePage() {
   }
   const { candidates, participant, rules, categories } = await getFullList(season, profile.id);
   const points = selectionPoints(rules, candidates, categories.length);
+  const bareme = season.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
   return (
     <main>
       <ScreenHeader
         title="Ma liste"
         right={
-          <span className="font-titre text-2xl">
-            {candidates.length}
-            <span className="font-label text-sm text-gris"> / 20</span>
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-titre text-2xl">
+              {candidates.length}
+              <span className="font-label text-sm text-gris"> / 20</span>
+            </span>
+            <RulesButton data={bareme} />
+          </div>
         }
       />
       <MaListe

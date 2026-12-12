@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { RulesButton } from "@/components/rules-button";
 import { ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
+import { getBaremeData } from "@/lib/bareme";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { formatPts, getFullList, searchPersonalities } from "@/lib/lists";
 import { AddButton } from "./add-button";
@@ -14,9 +16,10 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
   if (!season) return null;
-  const [{ candidates }, { results, categories }] = await Promise.all([
+  const [{ candidates }, { results, categories }, bareme] = await Promise.all([
     getFullList(season, profile.id),
     searchPersonalities(season, { q, categoryId: cat || undefined, limit: 40 }),
+    season.rule_set_id ? getBaremeData(season.rule_set_id) : null,
   ]);
   const inList = new Set(candidates.map((c) => c.personalityId));
   const replaced = replace ? candidates.find((c) => c.selectionId === replace) : undefined;
@@ -26,7 +29,12 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
       <ScreenHeader
         title={replaced ? "Remplacer" : "Ajouter un candidat"}
         back="/ma-liste"
-        right={<span className="font-label text-sm text-gris">{candidates.length}/20</span>}
+        right={
+          <div className="flex items-center gap-3">
+            <span className="font-label text-sm text-gris">{candidates.length}/20</span>
+            <RulesButton data={bareme} />
+          </div>
+        }
       />
       <div className="flex flex-col gap-3 px-5">
         {replaced && (
