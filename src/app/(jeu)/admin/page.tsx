@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ScreenHeader } from "@/components/screen-header";
+import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { DemoButtons } from "./demo-buttons";
@@ -27,21 +27,21 @@ export default async function AdminPage() {
     supabase.from("personalities").select("id", { count: "exact", head: true }),
   ]);
   return (
-    <main>
-      <ScreenHeader title="Administration" back="/plus" />
-      <div className="flex flex-col gap-[18px] px-5">
+    <Page>
+      <ScreenHeader title="Données de démo" back="/plus" backLabel="Plus" />
+      <Body className="d:max-w-[560px]">
         <div className="glass border-acide">
           <Row href="/admin/listes" badge={toValidate ?? 0}>
             Valider les listes
           </Row>
           <Row href="/admin/bareme">Barème de la saison</Row>
-          <Row href="/admin/import">Base de personnalités ({people ?? 0})</Row>
+          <Row href="/admin/import">Import Wikidata ({people ?? 0} personnalités)</Row>
         </div>
         <section className="flex flex-col gap-2">
           <h2 className="titre text-jaune">Démo</h2>
           <DemoButtons />
         </section>
-      </div>
-    </main>
+      </Body>
+    </Page>
   );
 }

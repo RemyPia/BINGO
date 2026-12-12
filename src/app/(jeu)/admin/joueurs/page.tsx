@@ -1,0 +1,145 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Avatar } from "@/components/avatar";
+import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { shortName } from "@/lib/names";
+import { createClient } from "@/lib/supabase/server";
+import { DemoButtons } from "../demo-buttons";
+import { AccessCode, ArchiveButton, CreateSeason, DateRow, PlayerMenu } from "./controls";
+
+const LIST: Record<string, { label: string; cls: string }> = {
+  validated: { label: "Validée", cls: "border border-acide text-acide" },
+  locked: { label: "Validée", cls: "border border-acide text-acide" },
+  submitted: { label: "À valider", cls: "bg-jaune text-[#1a1405]" },
+  refused: { label: "Refusée", cls: "border border-rose text-rose" },
+  draft: { label: "En cours", cls: "border border-[rgba(236,230,214,.3)] text-gris" },
+  none: { label: "Pas de liste", cls: "border border-rose text-rose" },
+};
+
+const isPast = (d: string | null) => !!d && new Date(d).getTime() < Date.now();
+
+export default async function AdminJoueursPage() {
+  const profile = await getCurrentProfile();
+  if (profile.role !== "admin") redirect("/accueil");
+  const season = await getCurrentSeason();
+  const supabase = await createClient();
+  const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }] = await Promise.all([
+    supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, role").order("pseudo"),
+    season ? supabase.from("seasons").select("access_code_hash").eq("id", season.id).single() : Promise.resolve({ data: null }),
+    season ? supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id) : Promise.resolve({ data: [] }),
+    supabase.from("seasons").select("year").order("year", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const status = new Map((parts ?? []).map((p) => [p.user_id, p.list_status as string]));
+  const list = (players ?? []).sort((a, b) => (a.role === b.role ? a.pseudo.localeCompare(b.pseudo, "fr") : a.role === "admin" ? -1 : 1));
+  const admins = list.filter((p) => p.role === "admin").length;
+
+  const calendar = season && (
+    <section className="flex flex-col gap-2 d:glass d:gap-1 d:px-6 d:pb-4 d:pt-[22px]">
+      <h2 className="titre d:mb-1 d:text-[22px]">Calendrier · saison {season.year}</h2>
+      <div className="glass d:border-0 d:bg-transparent">
+        <DateRow field="submission_deadline" label="Clôture des listes" value={season.submission_deadline} past={isPast(season.submission_deadline)} />
+        <DateRow field="reveal_at" label="Révélation des listes" value={season.reveal_at} past={isPast(season.reveal_at)} />
+        <DateRow field="starts_at" label="Début de la saison" value={season.starts_at} past={false} />
+        <DateRow field="jokers" label="Échéance des jokers" value={season.complicite_deadline} past={isPast(season.complicite_deadline)} />
+        <DateRow field="ends_at" label="Fin de la saison" value={season.ends_at} past={false} />
+      </div>
+    </section>
+  );
+
+  return (
+    <Page>
+      <ScreenHeader title="Saison, joueurs et accès" back="/plus" backLabel="Plus" />
+      <Body>
+        <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[420px_minmax(0,1fr)] d:items-start d:gap-7">
+          <div className="flex flex-col gap-[18px] d:gap-6">
+            {season ? (
+              <>
+                <section className="flex flex-col gap-2 d:glass d:gap-4 d:px-6 d:pb-5 d:pt-[22px]">
+                  <h2 className="titre d:text-[22px]">Code d&apos;accès</h2>
+                  <AccessCode registrationsOpen={season.registrations_open} hasCode={!!seasonRow?.access_code_hash} />
+                </section>
+                {calendar}
+                <section className="flex flex-col gap-3 border-rose d:glass d:border d:px-6 d:pb-6 d:pt-[22px]">
+                  <h2 className="titre hidden d:block d:text-[22px]">Fin de saison</h2>
+                  <ArchiveButton year={season.year} />
+                </section>
+              </>
+            ) : (
+              <section className="glass flex flex-col gap-3 p-4">
+                <p className="text-sm">Aucune saison en cours.</p>
+                <CreateSeason year={(last?.year ?? new Date().getFullYear()) + 1} />
+              </section>
+            )}
+            <section className="flex flex-col gap-2 d:glass d:gap-3 d:px-6 d:pb-6 d:pt-[22px]">
+              <h2 className="titre text-jaune d:text-[22px]">Données de démo</h2>
+              <DemoButtons />
+            </section>
+          </div>
+
+          <section className="flex flex-col gap-2 d:glass d:gap-0">
+            <div className="flex items-baseline justify-between d:px-4 d:pb-2 d:pt-[18px]">
+              <h2 className="titre d:text-[22px]">Joueurs</h2>
+              <span className="label d:font-sans d:text-[13px] d:normal-case d:tracking-normal">
+                {list.length} joueurs · {admins} admin{admins > 1 ? "s" : ""}
+              </span>
+            </div>
+            {/* Mobile */}
+            <div className="glass d:hidden">
+              {list.map((p) => {
+                const st = LIST[status.get(p.id) ?? "none"];
+                return (
+                  <div key={p.id} className="ligne flex min-h-14 items-center gap-3 px-3.5 py-1.5">
+                    <Avatar pseudo={p.pseudo} url={p.avatar_path} size={32} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{p.pseudo}</span>
+                      <span className="block text-xs text-gris">{shortName(p.first_name, p.last_name, "—")}</span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1">
+                      {p.role === "admin" && <span className="tag bg-acide text-[#0B1405]">Admin</span>}
+                      {season && <span className={`tag ${st.cls}`}>{st.label}</span>}
+                    </span>
+                    <PlayerMenu userId={p.id} pseudo={p.pseudo} role={p.role} me={p.id === profile.id} />
+                  </div>
+                );
+              })}
+            </div>
+            {/* Desktop */}
+            <table className="hidden w-full border-collapse text-sm d:table">
+              <thead>
+                <tr className="border-b border-[rgba(120,140,220,.3)] text-left font-label text-xs uppercase tracking-[.08em] text-gris">
+                  <th className="px-4 py-3 font-normal">Pseudo</th>
+                  <th className="px-4 py-3 font-normal">Nom</th>
+                  <th className="px-4 py-3 font-normal">Rôle</th>
+                  <th className="px-4 py-3 font-normal">Liste</th>
+                  <th className="w-16 px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((p) => {
+                  const st = LIST[status.get(p.id) ?? "none"];
+                  return (
+                    <tr key={p.id} className="border-b border-[rgba(120,140,220,.14)] last:border-b-0 hover:bg-[rgba(120,140,220,.08)]">
+                      <td className="h-[53px] px-4">
+                        <Link href={`/joueur/${p.id}`} className="flex items-center gap-3 font-bold hover:underline">
+                          <Avatar pseudo={p.pseudo} url={p.avatar_path} size={32} />
+                          {p.pseudo}
+                        </Link>
+                      </td>
+                      <td className="px-4 text-[#C9C3B6]">{shortName(p.first_name, p.last_name, "—")}</td>
+                      <td className="px-4">{p.role === "admin" && <span className="tag bg-acide text-[#0B1405]">Admin</span>}</td>
+                      <td className="px-4">{season && <span className={`tag ${st.cls}`}>{st.label}</span>}</td>
+                      <td className="px-4">
+                        <PlayerMenu userId={p.id} pseudo={p.pseudo} role={p.role} me={p.id === profile.id} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </Body>
+    </Page>
+  );
+}

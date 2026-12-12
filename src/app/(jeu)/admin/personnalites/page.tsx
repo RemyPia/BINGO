@@ -1,0 +1,185 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Icon } from "@/components/icons";
+import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { Stele } from "@/components/stele";
+import { ageAt } from "@/lib/carton-types";
+import { getCurrentProfile } from "@/lib/data";
+import { countries } from "@/lib/identity";
+import { normalizeName } from "@/lib/names";
+import { createClient } from "@/lib/supabase/server";
+import { Categories } from "./categories";
+
+const FILTERS = [
+  ["", "Toutes"],
+  ["verifier", "À vérifier"],
+  ["photo", "Sans photo"],
+  ["decedees", "Décédées"],
+] as const;
+
+export default async function AdminPersonnalitesPage(props: PageProps<"/admin/personnalites">) {
+  const profile = await getCurrentProfile();
+  if (profile.role !== "admin") redirect("/accueil");
+  const sp = await props.searchParams;
+  const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const tab = str("onglet") === "categories" ? "categories" : "personnalites";
+  const filter = str("filtre");
+  const q = str("q");
+  const supabase = await createClient();
+
+  const [{ data: cats }, { count: toCheck }, { count: noPhoto }, { data: deadRows }] = await Promise.all([
+    supabase.from("categories").select("id, name, is_active, sort_order").order("sort_order"),
+    supabase.from("personalities").select("id", { count: "exact", head: true }).eq("is_active", true).or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)"),
+    supabase.from("personalities").select("id", { count: "exact", head: true }).eq("is_active", true).is("photo_path", null),
+    supabase.from("events").select("personality_id, death_date").in("status", ["confirmed", "corrected"]),
+  ]);
+  const deaths = new Map((deadRows ?? []).map((e) => [e.personality_id, e.death_date]));
+  const catName = new Map((cats ?? []).map((c) => [c.id, c.name]));
+
+  let query = supabase
+    .from("personalities")
+    .select("id, display_name, birth_date, photo_path, category_id, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
+    .eq("is_active", true);
+  if (q) query = query.ilike("name_normalized", `%${normalizeName(q).replace(/\s+/g, "%")}%`);
+  if (filter === "verifier") query = query.or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)");
+  if (filter === "photo") query = query.is("photo_path", null);
+  if (filter === "decedees") query = query.in("id", [...deaths.keys()].slice(0, 300));
+  const { data: people, count } = tab === "personnalites" ? await query.order("display_name").limit(100) : { data: [], count: 0 };
+  const rows = (people ?? []) as unknown as {
+    id: string;
+    display_name: string;
+    birth_date: string;
+    photo_path: string | null;
+    category_id: string | null;
+    created_by: string | null;
+    last_verified_at: string | null;
+    photo_needs_review: boolean;
+    personality_nationalities: { country_code: string }[];
+  }[];
+  const today = new Date().toISOString().slice(0, 10);
+  const href = (patch: Record<string, string>) => {
+    const p = new URLSearchParams({ ...(q ? { q } : {}), ...(filter ? { filtre: filter } : {}), ...patch });
+    for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
+    return `/admin/personnalites${p.size ? `?${p}` : ""}`;
+  };
+  const etat = (r: (typeof rows)[number]) =>
+    r.created_by && !r.last_verified_at ? (
+      <span className="tag bg-jaune text-[#1a1405]">Créé par un joueur</span>
+    ) : r.photo_needs_review ? (
+      <span className="tag bg-jaune text-[#1a1405]">Photo à vérifier</span>
+    ) : !r.photo_path ? (
+      <span className="tag border border-rose text-rose">Sans photo</span>
+    ) : null;
+  const age = (r: (typeof rows)[number]) => {
+    const d = deaths.get(r.id);
+    return d ? `${r.birth_date.slice(0, 4)} – ${d.slice(0, 4)}` : `${ageAt(r.birth_date, today)} ans`;
+  };
+
+  return (
+    <Page>
+      <ScreenHeader
+        title="Personnalités et catégories"
+        back="/plus"
+        backLabel="Plus"
+        right={
+          tab === "personnalites" && (
+            <Link href="/admin/personnalites/nouvelle" className="btn btn-acide min-h-9 px-3 text-sm d:min-h-[46px] d:px-[22px] d:text-base">
+              + Créer
+              <span className="hidden d:inline">&nbsp;une personnalité</span>
+            </Link>
+          )
+        }
+      />
+      <Body className="gap-3.5 d:gap-6">
+        <nav className="flex" aria-label="Onglets">
+          <Link href="/admin/personnalites" aria-current={tab === "personnalites" ? "page" : undefined} className="onglet flex-1 d:flex-none d:px-[18px]">
+            Personnalités
+          </Link>
+          <Link href="/admin/personnalites?onglet=categories" aria-current={tab === "categories" ? "page" : undefined} className="onglet flex-1 d:flex-none d:px-[18px]">
+            Catégories
+          </Link>
+        </nav>
+        {tab === "categories" ? (
+          <Categories categories={cats ?? []} />
+        ) : (
+          <>
+            <div className="flex flex-col gap-2.5 d:flex-row d:items-center d:gap-3">
+              <form role="search" className="relative flex-1">
+                {filter && <input type="hidden" name="filtre" value={filter} />}
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gris">
+                  <Icon name="recherche" size={18} />
+                </span>
+                <input name="q" type="search" defaultValue={q} placeholder="Rechercher une personnalité" className="champ pl-11 d:min-h-[46px]" />
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                {FILTERS.map(([v, label]) => (
+                  <Link key={v} href={href({ filtre: v })} aria-current={filter === v ? "page" : undefined} className="onglet h-[34px] px-3 d:h-[34px]">
+                    {label}
+                    {v === "verifier" && toCheck ? ` · ${toCheck}` : ""}
+                    {v === "photo" && noPhoto ? ` · ${noPhoto}` : ""}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <section className="glass">
+              <div className="flex items-baseline justify-between px-4 pb-1 pt-3 text-[13px] text-gris">
+                <span>
+                  {count ?? 0} personnalité{(count ?? 0) > 1 ? "s" : ""}
+                  {(count ?? 0) > rows.length ? ` · ${rows.length} affichées` : ""}
+                </span>
+                <span>Tri : A → Z</span>
+              </div>
+              {/* Mobile */}
+              <div className="d:hidden">
+                {rows.map((r) => (
+                  <Link key={r.id} href={`/admin/personnalites/${r.id}`} className="ligne ligne-lien flex min-h-14 items-center gap-3 px-3.5 py-2">
+                    <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={30} h={35} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{r.display_name}</span>
+                      <span className="block truncate text-xs text-gris">{[r.category_id ? catName.get(r.category_id) : null, age(r), countries(r.personality_nationalities.map((n) => n.country_code))].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {etat(r)}
+                  </Link>
+                ))}
+              </div>
+              {/* Desktop */}
+              <table className="hidden w-full border-collapse text-sm d:table">
+                <thead>
+                  <tr className="border-b border-[rgba(120,140,220,.3)] text-left font-label text-xs uppercase tracking-[.08em] text-gris">
+                    <th className="w-20 px-4 py-3" />
+                    <th className="px-4 py-3 font-normal">Nom</th>
+                    <th className="px-4 py-3 font-normal">Catégorie</th>
+                    <th className="px-4 py-3 font-normal">Âge</th>
+                    <th className="px-4 py-3 font-normal">Pays</th>
+                    <th className="px-4 py-3 font-normal">État</th>
+                    <th className="w-16 px-4 py-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-b border-[rgba(120,140,220,.14)] last:border-b-0 hover:bg-[rgba(120,140,220,.08)]">
+                      <td className="h-[53px] px-4">
+                        <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={34} h={40} />
+                      </td>
+                      <td className="px-4 font-bold">{r.display_name}</td>
+                      <td className="px-4 text-[#C9C3B6]">{r.category_id ? catName.get(r.category_id) : "—"}</td>
+                      <td className="px-4 text-[#C9C3B6]">{age(r)}</td>
+                      <td className="px-4 text-[#C9C3B6]">{countries(r.personality_nationalities.map((n) => n.country_code)) || "—"}</td>
+                      <td className="px-4">{etat(r)}</td>
+                      <td className="px-4">
+                        <Link href={`/admin/personnalites/${r.id}`} aria-label={`Modifier ${r.display_name}`} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
+                          ✎
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {rows.length === 0 && <p className="px-4 py-4 text-sm text-gris">Aucune personnalité.</p>}
+            </section>
+          </>
+        )}
+      </Body>
+    </Page>
+  );
+}

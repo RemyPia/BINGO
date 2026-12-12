@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getCurrentProfile } from "@/lib/data";
+import { normalizeName } from "@/lib/names";
+import { createClient } from "@/lib/supabase/server";
+
+export type FicheState = { error?: string } | undefined;
+
+async function admin() {
+  const profile = await getCurrentProfile();
+  if (profile.role !== "admin") throw new Error("admin_only");
+  return { profile, supabase: await createClient() };
+}
+
+/** Création ou correction d'une fiche (nom, naissance, pays, catégorie, description, photo et cadrage). */
+export async function saveFiche(_: FicheState, form: FormData): Promise<FicheState> {
+  const { profile, supabase } = await admin();
+  const id = String(form.get("id") ?? "");
+  const name = String(form.get("display_name") ?? "").trim();
+  const birth = String(form.get("birth_date") ?? "");
+  if (name.length < 2) return { error: "Indique le nom." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return { error: "Indique la date de naissance." };
+  const codes = String(form.get("countries") ?? "")
+    .split(/[,/ ]+/)
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => /^[A-Z]{2}$/.test(c))
+    .slice(0, 2);
+  const row = {
+    display_name: name,
+    name_normalized: normalizeName(name),
+    birth_date: birth,
+    category_id: String(form.get("category_id") ?? "") || null,
+    description: String(form.get("description") ?? "").trim() || null,
+    photo_path: String(form.get("photo_path") ?? "").trim() || null,
+    photo_focus_x: Number(form.get("focus_x") ?? 0.5),
+    photo_focus_y: Number(form.get("focus_y") ?? 0.2),
+    photo_needs_review: false,
+    last_verified_at: new Date().toISOString(),
+  };
+  let pid = id;
+  if (id) {
+    const { error } = await supabase.from("personalities").update(row).eq("id", id);
+    if (error) return { error: "Enregistrement impossible." };
+  } else {
+    const { data, error } = await supabase.from("personalities").insert({ ...row, created_by: profile.id }).select("id").single();
+    if (error) return { error: "Création impossible (doublon ?)." };
+    pid = data.id;
+  }
+  await supabase.from("personality_nationalities").delete().eq("personality_id", pid);
+  for (const c of codes) await supabase.from("personality_nationalities").insert({ personality_id: pid, country_code: c });
+  revalidatePath("/admin/personnalites");
+  redirect("/admin/personnalites");
+}
+
+/** Fusion : les listes et décès de cette fiche passent sur le doublon gardé, puis la fiche est désactivée. */
+export async function mergeInto(fromId: string, intoId: string) {
+  const { supabase } = await admin();
+  if (!intoId || fromId === intoId) return { error: "Choisis la fiche à garder." };
+  const { data: sels } = await supabase.from("selections").select("id, season_id, user_id").eq("personality_id", fromId);
+  for (const s of sels ?? []) {
+    const { data: dup } = await supabase.from("selections").select("id").eq("season_id", s.season_id).eq("user_id", s.user_id).eq("personality_id", intoId).maybeSingle();
+    if (dup) await supabase.from("selections").delete().eq("id", s.id);
+    else await supabase.from("selections").update({ personality_id: intoId }).eq("id", s.id);
+  }
+  await supabase.from("events").update({ personality_id: intoId }).eq("personality_id", fromId);
+  const { error } = await supabase.from("personalities").update({ is_active: false }).eq("id", fromId);
+  if (error) return { error: "Fusion impossible." };
+  revalidatePath("/admin/personnalites");
+  redirect(`/admin/personnalites/${intoId}`);
+}
+
+export async function saveCategory(id: string | null, name: string, active: boolean) {
+  const { supabase } = await admin();
+  const n = name.trim();
+  if (n.length < 2) return { error: "Nom trop court." };
+  const { error } = id ? await supabase.from("categories").update({ name: n, is_active: active }).eq("id", id) : await supabase.from("categories").insert({ name: n, is_active: true, sort_order: 99 });
+  if (error) return { error: error.code === "23505" ? "Cette catégorie existe déjà." : "Enregistrement impossible." };
+  revalidatePath("/admin/personnalites");
+  return {};
+}

@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { archiveSeason, createNextSeason, newAccessCode, setRegistrations, setRole, setSeasonDate } from "./actions";
+
+export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: boolean; hasCode: boolean }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(registrationsOpen);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="glass flex flex-col gap-3 px-3.5 py-3.5 d:border-0 d:bg-transparent d:p-0">
+      <div className="flex gap-2.5">
+        <span className="champ flex flex-1 items-center font-titre text-[26px] tracking-[.04em] d:text-[30px]">{code ?? (hasCode ? "MORT-••••" : "Aucun code")}</span>
+        {code && (
+          <button
+            type="button"
+            aria-label="Copier le code"
+            onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true))}
+            className="flex w-12 items-center justify-center border border-[rgba(120,140,220,.4)] hover:bg-[rgba(120,140,220,.14)]"
+          >
+            {copied ? "✓" : "⧉"}
+          </button>
+        )}
+      </div>
+      {!code && hasCode && <p className="text-xs text-gris">Le code n&apos;est affiché qu&apos;au moment où tu le crées.</p>}
+      <button
+        type="button"
+        className="btn btn-contour"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const res = await newAccessCode();
+            if (res.error) setErr(res.error);
+            else {
+              setCode(res.code!);
+              setCopied(false);
+            }
+          })
+        }
+      >
+        Nouveau code
+      </button>
+      {err && <p className="text-sm text-rose">{err}</p>}
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px]">
+        Inscriptions ouvertes
+        <input type="checkbox" className="interrupteur" checked={open} onChange={(e) => (setOpen(e.target.checked), start(() => setRegistrations(e.target.checked)))} />
+      </label>
+    </div>
+  );
+}
+
+export function DateRow({ field, label, value, past }: { field: string; label: string; value: string | null; past: boolean }) {
+  const router = useRouter();
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(value?.slice(0, 10) ?? "");
+  const [pending, start] = useTransition();
+  const shown = value ? new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "[JJ/MM]";
+  return (
+    <div className="ligne flex min-h-[52px] items-center gap-2.5 px-3.5 d:min-h-[55px] d:px-0">
+      <span className="flex-1 text-[15px]">
+        {label}
+        {past && <span className="tag ml-2 border border-[rgba(236,230,214,.3)] text-gris">Passé</span>}
+      </span>
+      {edit ? (
+        <>
+          <input type="date" value={v} onChange={(e) => setV(e.target.value)} className="champ h-10 min-h-0 w-auto px-2" />
+          <button
+            type="button"
+            disabled={pending}
+            className="btn btn-acide min-h-10 px-3 text-sm"
+            onClick={() =>
+              start(async () => {
+                const res = await setSeasonDate(field, v);
+                if (!res.error) {
+                  setEdit(false);
+                  router.refresh();
+                }
+              })
+            }
+          >
+            OK
+          </button>
+        </>
+      ) : (
+        <>
+          <span className={`font-titre text-xl d:text-2xl ${value ? "" : "text-gris"}`}>{shown}</span>
+          <button type="button" aria-label={`Modifier ${label}`} onClick={() => setEdit(true)} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
+            ✎
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PlayerMenu({ userId, pseudo, role, me }: { userId: string; pseudo: string; role: string; me: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <span className="relative">
+      <button type="button" aria-label={`Gérer ${pseudo}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
+        ⋯
+      </button>
+      {open && (
+        <span className="absolute right-0 top-11 z-20 flex w-56 flex-col border border-[rgba(120,140,220,.35)] bg-[#0B0E26] py-1 shadow-[0_12px_30px_rgba(0,0,0,.5)]">
+          <Link href={`/joueur/${userId}`} className="ligne-lien px-3.5 py-2.5 text-sm">
+            Voir son profil
+          </Link>
+          <Link href={`/admin/listes/${userId}`} className="ligne-lien px-3.5 py-2.5 text-sm">
+            Voir sa liste
+          </Link>
+          {!me && (
+            <button
+              type="button"
+              disabled={pending}
+              className="ligne-lien px-3.5 py-2.5 text-left text-sm text-acide"
+              onClick={() =>
+                start(async () => {
+                  const res = await setRole(userId, role === "admin" ? "user" : "admin");
+                  if (res.error) setErr(res.error);
+                  else {
+                    setOpen(false);
+                    router.refresh();
+                  }
+                })
+              }
+            >
+              {role === "admin" ? "Retirer le rôle Admin" : "Passer Admin"}
+            </button>
+          )}
+          {err && <span className="px-3.5 py-2 text-xs text-rose">{err}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function ArchiveButton({ year }: { year: number }) {
+  const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return confirm ? (
+    <div className="flex flex-col gap-2.5">
+      <p className="text-sm">Archiver la saison {year} ? Le podium entre au palmarès et la saison passe en lecture seule.</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" className="btn btn-contour" onClick={() => setConfirm(false)}>
+          Annuler
+        </button>
+        <button
+          type="button"
+          className="btn btn-danger"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const res = await archiveSeason();
+              if (res.error) setErr(res.error);
+              else router.refresh();
+            })
+          }
+        >
+          Archiver
+        </button>
+      </div>
+      {err && <p className="text-sm text-rose">{err}</p>}
+    </div>
+  ) : (
+    <button type="button" className="btn btn-danger w-full" onClick={() => setConfirm(true)}>
+      Clôturer et archiver la saison
+    </button>
+  );
+}
+
+export function CreateSeason({ year }: { year: number }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" className="btn btn-acide" disabled={pending} onClick={() => start(async () => { const r = await createNextSeason(year); if (r.error) setErr(r.error); else router.refresh(); })}>
+        Créer la saison {year}
+      </button>
+      {err && <p className="text-sm text-rose">{err}</p>}
+    </div>
+  );
+}

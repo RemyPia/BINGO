@@ -51,11 +51,20 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-@layer components {
-  .glass {
-    background: rgba(8, 11, 32, 0.62);
-    border: 1px solid rgba(120, 140, 220, 0.25);
+/* Bloc bleu nuit translucide (utilitaire : s'emploie aussi avec d:glass) */
+@utility glass {
+  background: rgba(8, 11, 32, 0.62);
+  border: 1px solid rgba(120, 140, 220, 0.25);
+}
+/* Ligne de liste avec survol */
+@utility ligne-lien {
+  transition: background 0.12s;
+  &:hover {
+    background: rgba(120, 140, 220, 0.1);
   }
+}
+
+@layer components {
   .titre {
     font-family: var(--font-titre);
     text-transform: uppercase;
@@ -184,13 +193,6 @@ body {
   .nv[aria-current="page"] .pastille {
     background: #0b0e26;
     color: var(--color-rose);
-  }
-  /* Ligne de liste avec survol (desktop) */
-  .ligne-lien {
-    transition: background 0.12s;
-  }
-  .ligne-lien:hover {
-    background: rgba(120, 140, 220, 0.1);
   }
   /* Onglets */
   .onglet {
