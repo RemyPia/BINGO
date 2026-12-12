@@ -22,7 +22,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const season = await getCurrentSeason();
   const supabase = await createClient();
 
-  const { data: player } = await supabase.from("profiles").select("id, pseudo, avatar_path").eq("id", userId).maybeSingle();
+  const { data: player } = await supabase.from("profiles").select("id, pseudo, avatar_path, birth_date").eq("id", userId).maybeSingle();
   if (!player) notFound();
   const me = player.id === profile.id;
 
@@ -77,7 +77,13 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
           <Avatar pseudo={player.pseudo} url={player.avatar_path} size={56} />
           <div className="min-w-0 flex-1">
             <p className="font-titre text-xl uppercase leading-none">{player.pseudo}</p>
-            {me && <p className="mt-1 text-xs text-gris">C&apos;est toi</p>}
+            {(me || player.birth_date) && (
+              <p className="mt-1 text-xs text-gris">
+                {[me && "C'est toi", player.birth_date && `Anniversaire le ${formatBirthday(player.birth_date)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
           </div>
         </section>
 
@@ -150,4 +156,10 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
       </div>
     </main>
   );
+}
+
+/** « 14 mars » à partir d'une date AAAA-MM-JJ (l'année reste privée). */
+function formatBirthday(iso: string) {
+  const [, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 }

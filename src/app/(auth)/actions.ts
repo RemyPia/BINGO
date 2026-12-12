@@ -30,10 +30,16 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   redirect("/accueil");
 }
 
+/** Date d'anniversaire (AAAA-MM-JJ, champ date du navigateur), plausible et pas dans le futur. */
+const birthDate = z.iso
+  .date("Date d'anniversaire requise")
+  .refine((d) => d >= "1900-01-01" && d <= new Date().toISOString().slice(0, 10), "Date d'anniversaire invalide");
+
 const signupSchema = z.object({
   pseudo: z.string().trim().min(2, "Pseudo trop court").max(32, "Pseudo trop long"),
   first_name: z.string().trim().min(1, "Prénom requis").max(40),
   last_name: z.string().trim().min(1, "Nom requis").max(60),
+  birth_date: birthDate,
   email: z.email("Email invalide"),
   password: z.string().min(8, "8 caractères minimum"),
   access_code: z.string().trim().min(1, "Code d'accès requis"),
@@ -82,6 +88,7 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
 
 const demoSchema = z.object({
   pseudo: z.string().trim().min(2, "Pseudo trop court").max(28, "Pseudo trop long"),
+  birth_date: birthDate,
   role: z.enum(["user", "admin"]),
 });
 
@@ -93,7 +100,9 @@ export async function demoLogin(_: FormState, form: FormData): Promise<FormState
   const { data: demo } = await supabase.rpc("is_demo_mode");
   if (demo !== true) return { error: "Le mode démo est désactivé." };
   const { error } = await supabase.auth.signInAnonymously({
-    options: { data: { pseudo: parsed.data.pseudo, demo_role: parsed.data.role } },
+    options: {
+      data: { pseudo: parsed.data.pseudo, birth_date: parsed.data.birth_date, demo_role: parsed.data.role },
+    },
   });
   if (error) {
     return {

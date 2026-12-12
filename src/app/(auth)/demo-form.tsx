@@ -25,6 +25,18 @@ export function DemoForm() {
           className="champ normal-case tracking-normal"
         />
       </label>
+      <label className="flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
+        Date d&apos;anniversaire
+        <input
+          name="birth_date"
+          type="date"
+          autoComplete="bday"
+          required
+          min="1900-01-01"
+          max={new Date().toISOString().slice(0, 10)}
+          className="champ normal-case tracking-normal"
+        />
+      </label>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 font-label text-sm uppercase tracking-[.08em]">Rôle</legend>
         <div className="grid grid-cols-2 gap-2.5">

@@ -40,17 +40,19 @@ export function Field({
   type = "text",
   autoComplete,
   placeholder,
+  max,
 }: {
   label: string;
   name: string;
   type?: string;
   autoComplete?: string;
   placeholder?: string;
+  max?: string;
 }) {
   return (
     <label className="flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
       {label}
-      <input name={name} type={type} autoComplete={autoComplete} placeholder={placeholder} required className="champ normal-case tracking-normal" />
+      <input name={name} type={type} autoComplete={autoComplete} placeholder={placeholder} max={max} required className="champ normal-case tracking-normal" />
     </label>
   );
 }
