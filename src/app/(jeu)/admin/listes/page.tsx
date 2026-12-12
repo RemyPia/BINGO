@@ -23,7 +23,7 @@ export default async function AdminListesPage() {
   const [{ data: parts }, { data: sels }] = await Promise.all([
     supabase
       .from("season_participants")
-      .select("user_id, list_status, submitted_at, profiles (pseudo, first_name, last_name, avatar_path)")
+      .select("user_id, list_status, submitted_at, profiles!season_participants_user_id_fkey (pseudo, first_name, last_name, avatar_path)")
       .eq("season_id", season.id),
     supabase.from("selections").select("user_id").eq("season_id", season.id),
   ]);

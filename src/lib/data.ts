@@ -207,7 +207,7 @@ export async function getRanking(seasonId: string): Promise<RankingEntry[]> {
   // Avant le premier calcul : tous les joueurs à 0
   const { data: players } = await supabase
     .from("season_participants")
-    .select("user_id, profiles (pseudo, avatar_path)")
+    .select("user_id, profiles!season_participants_user_id_fkey (pseudo, avatar_path)")
     .eq("season_id", seasonId);
   return ((players ?? []) as unknown as { user_id: string; profiles: { pseudo: string; avatar_path: string | null } }[])
     .map((p) => ({
