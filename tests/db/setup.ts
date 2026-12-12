@@ -31,7 +31,7 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 `;
 
-export async function createDb() {
+export async function createDb({ demo = false }: { demo?: boolean } = {}) {
   const db = await PGlite.create({ extensions: { pg_trgm, pgcrypto } });
   await db.exec(SUPABASE_STUB);
   const dir = join(process.cwd(), "supabase", "migrations");
@@ -43,6 +43,7 @@ export async function createDb() {
     }
   }
   await db.exec(GRANTS);
+  if (!demo) await db.exec(`update public.app_settings set demo_mode = false`);
   return db;
 }
 

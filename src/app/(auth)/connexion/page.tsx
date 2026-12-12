@@ -1,8 +1,18 @@
 import Link from "next/link";
 import { AuthForm, Field } from "../auth-form";
+import { DemoForm } from "../demo-form";
 import { login } from "../actions";
+import { isDemoMode } from "@/lib/demo";
 
-export default function ConnexionPage() {
+export default async function ConnexionPage() {
+  if (await isDemoMode()) {
+    return (
+      <>
+        <h2 className="titre">Entrer dans le jeu</h2>
+        <DemoForm />
+      </>
+    );
+  }
   return (
     <>
       <h2 className="titre">Connexion</h2>

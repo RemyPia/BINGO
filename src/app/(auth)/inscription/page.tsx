@@ -1,8 +1,11 @@
+import { redirect } from "next/navigation";
+import { isDemoMode } from "@/lib/demo";
 import Link from "next/link";
 import { AuthForm, Field } from "../auth-form";
 import { signup } from "../actions";
 
-export default function InscriptionPage() {
+export default async function InscriptionPage() {
+  if (await isDemoMode()) redirect("/connexion");
   return (
     <>
       <h2 className="titre">Inscription</h2>

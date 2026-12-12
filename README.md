@@ -25,6 +25,13 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 4. Dans Supabase > Authentication > URL Configuration, ajouter `http://localhost:3000/auth/confirm` (et l'URL de prod plus tard) aux Redirect URLs.
 5. `npm install` puis `npm run dev`.
 
+### Mode démo (phase de retours, actif par défaut)
+
+On entre avec un pseudo et on choisit **Joueur** ou **Chef du jeu** : pas d'email, pas de mot de passe, pas de code. Ce sont des comptes anonymes Supabase, la RLS s'applique normalement. Un pseudo déjà pris est numéroté (« Rémy 2 »).
+
+- Prérequis : Supabase > Authentication > Sign In / Providers > **Allow anonymous sign-ins** activé.
+- Pour revenir aux vrais comptes : `update app_settings set demo_mode = false;`
+
 ### Premier compte et code d'accès
 
 - Le **tout premier compte créé devient chef du jeu** (admin), sans code d'accès.

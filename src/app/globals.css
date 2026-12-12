@@ -102,6 +102,7 @@ body {
     background: rgba(8, 11, 32, 0.75);
     border: 1px solid rgba(120, 140, 220, 0.4);
     color: var(--color-os);
+    font-family: var(--font-sans);
     font-size: 16px;
   }
   .champ::placeholder {

@@ -80,6 +80,31 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   redirect("/accueil");
 }
 
+const demoSchema = z.object({
+  pseudo: z.string().trim().min(2, "Pseudo trop court").max(28, "Pseudo trop long"),
+  role: z.enum(["user", "admin"]),
+});
+
+/** Mode démo : compte anonyme Supabase avec pseudo et rôle choisis (vérifié par la base). */
+export async function demoLogin(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = demoSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data: demo } = await supabase.rpc("is_demo_mode");
+  if (demo !== true) return { error: "Le mode démo est désactivé." };
+  const { error } = await supabase.auth.signInAnonymously({
+    options: { data: { pseudo: parsed.data.pseudo, demo_role: parsed.data.role } },
+  });
+  if (error) {
+    return {
+      error: error.code === "anonymous_provider_disabled"
+        ? "Connexion anonyme désactivée dans Supabase."
+        : "Impossible d'entrer pour l'instant. Réessaie.",
+    };
+  }
+  redirect("/accueil");
+}
+
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();

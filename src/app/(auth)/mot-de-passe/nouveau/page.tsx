@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
+import { isDemoMode } from "@/lib/demo";
 import { AuthForm, Field } from "../../auth-form";
 import { updatePassword } from "../../actions";
 
-export default function NouveauMotDePassePage() {
+export default async function NouveauMotDePassePage() {
+  if (await isDemoMode()) redirect("/connexion");
   return (
     <>
       <h2 className="titre">Nouveau mot de passe</h2>
