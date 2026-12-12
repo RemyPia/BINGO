@@ -11,7 +11,7 @@ export function Logo() {
       </span>
       <span
         aria-hidden="true"
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[7deg] whitespace-nowrap font-script text-[min(42px,9vw)] text-rose"
+        className="absolute bottom-0 right-6 -rotate-[7deg] font-script text-[30px] text-rose"
       >
         de la mort
       </span>
