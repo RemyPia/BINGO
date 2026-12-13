@@ -34,42 +34,44 @@ export async function latestRunId(seasonId: string) {
  */
 export async function getCarton(season: Season, userId: string) {
   const supabase = await createClient();
-  const { candidates, participant, rules, categories } = await getFullList(season, userId);
-  const personIds = candidates.map((c) => c.personalityId);
-  const selIds = candidates.map((c) => c.selectionId!).filter(Boolean);
-
-  const [events, pickRows, jokerRows, runId] = await Promise.all([
-    personIds.length
-      ? supabase.from("events").select("id, personality_id, death_date").eq("status", "confirmed").in("personality_id", personIds)
-      : Promise.resolve({ data: [] as { id: string; personality_id: string; death_date: string }[] }),
-    personIds.length
-      ? supabase
-          .from("selections")
-          .select("user_id, personality_id")
-          .eq("season_id", season.id)
-          .in("personality_id", personIds)
-      : Promise.resolve({ data: [] }),
-    selIds.length
-      ? supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id).in("target_selection_id", selIds)
-      : Promise.resolve({ data: [] as { user_id: string; type: JokerType; target_selection_id: string; predicted_date: string | null }[] }),
-    latestRunId(season.id),
-  ]);
-
-  const deathPts = new Map<string, number>();
-  if (runId && selIds.length) {
+  // Points des décès du joueur : ne dépendent que du dernier calcul, lancés en parallèle de la liste.
+  const deathPtsPromise = latestRunId(season.id).then(async (runId) => {
+    const pts = new Map<string, number>();
+    if (!runId) return pts;
     const { data: scores } = await supabase
       .from("scores")
       .select("selection_id, points")
       .eq("score_run_id", runId)
       .eq("user_id", userId)
-      .eq("kind", "death")
-      .in("selection_id", selIds);
-    for (const s of scores ?? []) if (s.selection_id) deathPts.set(s.selection_id, (deathPts.get(s.selection_id) ?? 0) + Number(s.points));
-  }
+      .eq("kind", "death");
+    for (const s of scores ?? []) if (s.selection_id) pts.set(s.selection_id, (pts.get(s.selection_id) ?? 0) + Number(s.points));
+    return pts;
+  });
+  const { candidates, participant, rules, categories } = await getFullList(season, userId);
+  const personIds = candidates.map((c) => c.personalityId);
+  const selIds = candidates.map((c) => c.selectionId!).filter(Boolean);
+
+  const [events, pickRows, jokerRows, deathPts] = await Promise.all([
+    personIds.length
+      ? supabase.from("events").select("id, personality_id, death_date").eq("status", "confirmed").in("personality_id", personIds)
+      : Promise.resolve({ data: [] as { id: string; personality_id: string; death_date: string }[] }),
+    // Joueurs qui ont choisi les mêmes candidats, puis leurs profils (enchaînés, sans attendre le reste)
+    (async () => {
+      const { data } = personIds.length
+        ? await supabase.from("selections").select("user_id, personality_id").eq("season_id", season.id).in("personality_id", personIds)
+        : { data: [] };
+      const picks = (data ?? []) as { user_id: string; personality_id: string }[];
+      const profiles = await getProfiles([...new Set(picks.map((p) => p.user_id))]);
+      return { picks, profiles };
+    })(),
+    selIds.length
+      ? supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id).in("target_selection_id", selIds)
+      : Promise.resolve({ data: [] as { user_id: string; type: JokerType; target_selection_id: string; predicted_date: string | null }[] }),
+    deathPtsPromise,
+  ]);
 
   const eventByPerson = new Map((events.data ?? []).map((e) => [e.personality_id as string, e]));
-  const picks = (pickRows.data ?? []) as { user_id: string; personality_id: string }[];
-  const profiles = await getProfiles([...new Set(picks.map((p) => p.user_id))]);
+  const { picks, profiles } = pickRows;
   const pickers = new Map<string, PlayerChip[]>();
   for (const p of picks) {
     const prof = profiles.get(p.user_id);

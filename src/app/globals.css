@@ -354,7 +354,16 @@ body {
     animation: tiroir 0.22s ease-out;
   }
 }
+/* Squelette de chargement (loading.tsx) */
+.squelette {
+  background: rgb(221 230 255 / 0.07);
+  animation: pulse-squelette 1.2s ease-in-out infinite;
+}
+@keyframes pulse-squelette {
+  50% { opacity: 0.45; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .squelette,
   .nuage-1,
   .nuage-2,
   .nuage-d1,

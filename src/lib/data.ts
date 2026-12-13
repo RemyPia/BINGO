@@ -55,6 +55,9 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 /** Joueur connecté. Redirige vers la connexion sinon. */
 export const getCurrentProfile = cache(async (): Promise<Profile> => {
+  // Presque chaque écran lit ensuite la saison : on lance sa requête tout de suite, en parallèle
+  // (cache() renvoie la même promesse au prochain `await getCurrentSeason()`). Un aller-retour de gagné.
+  void getCurrentSeason().catch(() => {});
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
@@ -267,10 +270,11 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     }
   }
 
+  // Votes Cheh de tous les décès en parallèle (avant : un aller-retour par décès, l'un après l'autre)
+  const tallies = await Promise.all((events.data ?? []).map((e) => supabase.rpc("cheh_tally", { p_event_id: e.id })));
   const deathEvents: DeathEvent[] = [];
-  for (const e of events.data ?? []) {
-    const { data: tally } = await supabase.rpc("cheh_tally", { p_event_id: e.id });
-    const t = (tally as { yes: number; no: number }[] | null)?.[0];
+  for (const [i, e] of (events.data ?? []).entries()) {
+    const t = (tallies[i].data as { yes: number; no: number }[] | null)?.[0];
     deathEvents.push({
       id: e.id,
       personalityId: e.personality_id,
