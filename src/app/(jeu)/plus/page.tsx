@@ -36,7 +36,7 @@ export default async function PlusPage() {
           <Avatar pseudo={profile.pseudo} url={profile.avatar_path} size={48} />
           <span className="min-w-0 flex-1">
             <span className="block font-titre text-xl uppercase tracking-[.02em]">{profile.pseudo}</span>
-            <span className="text-xs text-gris">Mon profil, mot de passe, compte</span>
+            <span className="text-xs text-gris">Mon profil, mon code, compte</span>
           </span>
           <span aria-hidden="true" className="text-lg text-gris">
             ›

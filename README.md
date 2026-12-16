@@ -10,7 +10,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 | Fait | À venir |
 |---|---|
 | Schéma complet de la base, RLS, journal d'audit | Ma liste (ajout, soumission), Ajouter un candidat |
-| Inscription par code d'accès (vérifié par la base), connexion, mot de passe oublié | Validation des listes, saisie des décès, vote Cheh |
+| Inscription par code d'accès (vérifié par la base), connexion par pseudo + code à 4 chiffres | Validation des listes, saisie des décès, vote Cheh |
 | Moteur de calcul paramétrable + tests | Jokers, Stats, Hall of Fame, profils, notifications |
 | Accueil (rang, points, carton), Classement, Plus, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
 | Barème admin : modification, activation, versions, recalcul | Déploiement |
@@ -22,17 +22,23 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
    - avec la CLI : `npx supabase link --project-ref <ref>` puis `npx supabase db push` ;
    - ou en collant chaque fichier dans le SQL Editor du tableau de bord.
 3. Copier `.env.example` en `.env.local` et remplir l'URL et la clé publishable du projet.
-4. Dans Supabase > Authentication > URL Configuration, ajouter `http://localhost:3000/auth/confirm` (et l'URL de prod plus tard) aux Redirect URLs.
-5. `npm install` puis `npm run dev`.
+4. `npm install` puis `npm run dev`.
 
 ### Mode démo (phase de retours, actif par défaut)
 
-On entre avec un pseudo et on choisit **Joueur** ou **Admin** : pas d'email, pas de mot de passe, pas de code. Ce sont des comptes anonymes Supabase, la RLS s'applique normalement. Un pseudo déjà pris est numéroté (« Rémy 2 »).
+On s'inscrit sans le code du bingo et on choisit **Joueur** ou **Admin**. La connexion est la même que pour les vrais comptes.
 
-- Prérequis : Supabase > Authentication > Sign In / Providers > **Allow anonymous sign-ins** activé.
-- Pour revenir aux vrais comptes : `update app_settings set demo_mode = false;`
+- Pour passer en fonctionnement normal : `update app_settings set demo_mode = false;`
 - Admin › **Base de personnalités** : import Wikidata (personnalités vivantes avec photo, par paquets, depuis le navigateur de l'admin). Relançable sans doublons.
 - Admin › **Démo** : `seed_demo()` crée 8 faux joueurs aux listes verrouillées et 11 décès dans leurs listes (âges variés, candidats partagés, Pas naturel, Cheh, Délit d'initié, Complicité, Jeando), passe la saison en cours, puis l'appli calcule le classement ; `clear_demo()` efface tout.
+
+### Connexion : pseudo + code à 4 chiffres
+
+Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme dans Supabase (le fournisseur **Email** doit juste rester activé, comme par défaut).
+
+- La base crée le compte avec une adresse interne (`<id>@joueur.invalid`) et un mot de passe aléatoire renouvelé à chaque connexion : `create_player()`, `pin_login()` (migration `20261216000001_pseudo_pin.sql`).
+- Les codes sont hachés dans `player_pins`, illisible par l'API. 5 essais ratés bloquent le pseudo 5 min, puis 10, 20, 40 et 60 min.
+- Code oublié : Admin › Saison, joueurs et accès › ⋯ › **Donner un nouveau code**. Chacun peut changer le sien dans Mon compte.
 
 ### Premier compte et code d'accès
 
@@ -74,7 +80,7 @@ npm run typecheck
 npm run lint
 ```
 
-Les tests de base rejouent toutes les migrations dans un Postgres embarqué (PGlite) avec un faux schéma `auth`, puis vérifient : inscription par code, 21e candidat refusé, doublon refusé, listes cachées avant la révélation, Complicité sur sa propre liste refusée, décès en double refusé, journal d'audit non modifiable, barème verrouillé après activation.
+Les tests de base rejouent toutes les migrations dans un Postgres embarqué (PGlite) avec un faux schéma `auth`, puis vérifient : connexion par pseudo + code et blocage des essais, inscription par code, 21e candidat refusé, doublon refusé, listes cachées avant la révélation, Complicité sur sa propre liste refusée, décès en double refusé, journal d'audit non modifiable, barème verrouillé après activation.
 
 ## Arborescence
 
@@ -82,7 +88,7 @@ Les tests de base rejouent toutes les migrations dans un Postgres embarqué (PGl
 supabase/migrations/   schéma, sécurité (RLS), barème par défaut
 src/lib/scoring/       moteur de calcul (fonction pure) et ses tests
 src/lib/data.ts        accès aux données côté serveur
-src/app/(auth)/        connexion, inscription, mot de passe
+src/app/(auth)/        connexion, inscription
 src/app/(jeu)/         écrans du jeu et administration
 src/components/        ciel de nuit, logo, carton, barre d'onglets, barème
 tests/db/              tests de la base

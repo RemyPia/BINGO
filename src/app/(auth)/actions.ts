@@ -1,32 +1,45 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isDemoMode } from "@/lib/demo";
+import { lockedMessage, pinSchema, type PinResult } from "@/lib/pin";
 import { createClient } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; ok?: string } | undefined;
+/** values : saisie à remettre dans le formulaire après une erreur (jamais le code). */
+export type FormState = { error: string; values: Record<string, string> } | undefined;
 
-async function origin() {
-  const h = await headers();
-  return h.get("origin") ?? `https://${h.get("host")}`;
+const ENTRY_ERROR = "Impossible d'entrer pour l'instant. Réessaie.";
+
+function fail(form: FormData, error: string): FormState {
+  const values: Record<string, string> = {};
+  for (const [k, v] of form) if (typeof v === "string" && k !== "pin" && !k.startsWith("$")) values[k] = v;
+  return { error, values };
+}
+
+/** Ouvre la session avec l'identifiant interne à usage unique renvoyé par la base. */
+async function openSession(supabase: Awaited<ReturnType<typeof createClient>>, login: PinResult) {
+  if (!login.email || !login.secret) return false;
+  const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: login.secret });
+  if (error) console.error("Ouverture de session impossible :", error.code, error.message);
+  return !error;
 }
 
 const loginSchema = z.object({
-  email: z.email("Email invalide"),
-  password: z.string().min(1, "Mot de passe requis"),
+  pseudo: z.string().trim().min(1, "Pseudo requis"),
+  pin: pinSchema,
 });
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.success) return fail(form, parsed.error.issues[0].message);
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) {
-    return {
-      error: error.code === "email_not_confirmed" ? "Confirme d'abord ton email." : "Email ou mot de passe incorrect.",
-    };
-  }
+  const { data, error } = await supabase.rpc("pin_login", { p_pseudo: parsed.data.pseudo, p_pin: parsed.data.pin });
+  if (error) return fail(form, ENTRY_ERROR);
+  const result = data as PinResult;
+  if (result.status === "locked") return fail(form, lockedMessage(result));
+  if (result.status !== "ok") return fail(form, "Pseudo ou code incorrect.");
+  if (!(await openSession(supabase, result))) return fail(form, ENTRY_ERROR);
   redirect("/accueil");
 }
 
@@ -35,82 +48,40 @@ const birthDate = z.iso
   .date("Date d'anniversaire requise")
   .refine((d) => d >= "1900-01-01" && d <= new Date().toISOString().slice(0, 10), "Date d'anniversaire invalide");
 
-const signupSchema = z.object({
-  pseudo: z.string().trim().min(2, "Pseudo trop court").max(32, "Pseudo trop long"),
-  first_name: z.string().trim().min(1, "Prénom requis").max(40),
-  last_name: z.string().trim().min(1, "Nom requis").max(60),
-  birth_date: birthDate,
-  email: z.email("Email invalide"),
-  password: z.string().min(8, "8 caractères minimum"),
-  access_code: z.string().trim().min(1, "Code d'accès requis"),
-});
-
-export async function signup(_: FormState, form: FormData): Promise<FormState> {
-  const parsed = signupSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { email, password, ...meta } = parsed.data;
-  const supabase = await createClient();
-
-  const { data: codeOk } = await supabase.rpc("check_access_code", { p_code: meta.access_code });
-  if (!codeOk) return { error: "Code d'accès incorrect." };
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: meta, emailRedirectTo: `${await origin()}/auth/confirm?next=/accueil` },
-  });
-  if (error) {
-    if (error.message.includes("profiles_pseudo_unique")) return { error: "Ce pseudo est déjà pris." };
-    if (error.code === "user_already_exists") return { error: "Un compte existe déjà avec cet email." };
-    return { error: "Inscription impossible. Vérifie le code et réessaie." };
-  }
-  return { ok: "Compte créé. Ouvre le lien reçu par email pour l'activer." };
-}
-
-export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {
-  const email = z.email().safeParse(form.get("email"));
-  if (!email.success) return { error: "Email invalide" };
-  const supabase = await createClient();
-  await supabase.auth.resetPasswordForEmail(email.data, {
-    redirectTo: `${await origin()}/auth/confirm?next=/mot-de-passe/nouveau`,
-  });
-  return { ok: "Si un compte existe, un lien vient d'être envoyé." };
-}
-
-export async function updatePassword(_: FormState, form: FormData): Promise<FormState> {
-  const password = z.string().min(8, "8 caractères minimum").safeParse(form.get("password"));
-  if (!password.success) return { error: password.error.issues[0].message };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: password.data });
-  if (error) return { error: "Lien expiré. Redemande un nouveau mot de passe." };
-  redirect("/accueil");
-}
-
-const demoSchema = z.object({
+const baseSchema = z.object({
   pseudo: z.string().trim().min(2, "Pseudo trop court").max(28, "Pseudo trop long"),
   birth_date: birthDate,
-  role: z.enum(["user", "admin"]),
+  pin: pinSchema,
+});
+const demoSchema = baseSchema.extend({ role: z.enum(["user", "admin"]) });
+const signupSchema = baseSchema.extend({
+  first_name: z.string().trim().min(1, "Prénom requis").max(40),
+  last_name: z.string().trim().min(1, "Nom requis").max(60),
+  access_code: z.string().trim().min(1, "Code du bingo requis"),
 });
 
-/** Mode démo : compte anonyme Supabase avec pseudo et rôle choisis (vérifié par la base). */
-export async function demoLogin(_: FormState, form: FormData): Promise<FormState> {
-  const parsed = demoSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+const SIGNUP_ERRORS: Record<string, string> = {
+  pseudo_taken: "Ce pseudo est déjà pris.",
+  invalid_access_code: "Code du bingo incorrect.",
+};
+
+/** Inscription. En mode démo : pas de code du bingo, et le rôle est choisi par le joueur. */
+export async function signup(_: FormState, form: FormData): Promise<FormState> {
+  const demo = await isDemoMode();
+  const parsed = (demo ? demoSchema : signupSchema).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(form, parsed.error.issues[0].message);
+  const d = parsed.data;
   const supabase = await createClient();
-  const { data: demo } = await supabase.rpc("is_demo_mode");
-  if (demo !== true) return { error: "Le mode démo est désactivé." };
-  const { error } = await supabase.auth.signInAnonymously({
-    options: {
-      data: { pseudo: parsed.data.pseudo, birth_date: parsed.data.birth_date, demo_role: parsed.data.role },
-    },
+  const { data, error } = await supabase.rpc("create_player", {
+    p_pseudo: d.pseudo,
+    p_pin: d.pin,
+    p_birth_date: d.birth_date,
+    ...("role" in d
+      ? { p_demo_role: d.role }
+      : { p_first_name: d.first_name, p_last_name: d.last_name, p_access_code: d.access_code }),
   });
-  if (error) {
-    return {
-      error: error.code === "anonymous_provider_disabled"
-        ? "Connexion anonyme désactivée dans Supabase."
-        : "Impossible d'entrer pour l'instant. Réessaie.",
-    };
-  }
+  if (error) return fail(form, SIGNUP_ERRORS[error.message] ?? "Inscription impossible. Réessaie.");
+  if (!(await openSession(supabase, data as PinResult))) redirect("/connexion");
   redirect("/accueil");
 }
 

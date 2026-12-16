@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/data";
+import { lockedMessage, pinSchema, type PinResult } from "@/lib/pin";
 import { createClient } from "@/lib/supabase/server";
 
 export type CompteState = { error?: string; ok?: string } | undefined;
 
-/** Pseudo, prénom, nom (et email hors mode démo). */
+/** Pseudo, prénom, nom. */
 export async function saveIdentity(_: CompteState, form: FormData): Promise<CompteState> {
   const profile = await getCurrentProfile();
   const pseudo = String(form.get("pseudo") ?? "").trim();
@@ -22,18 +23,22 @@ export async function saveIdentity(_: CompteState, form: FormData): Promise<Comp
     })
     .eq("id", profile.id);
   if (error) return { error: error.code === "23505" ? "Ce pseudo est déjà pris." : "Enregistrement impossible." };
-  const email = String(form.get("email") ?? "").trim();
-  if (email) {
-    const { data } = await supabase.auth.getUser();
-    if (data.user?.email && data.user.email !== email) {
-      const { error: e } = await supabase.auth.updateUser({ email });
-      if (e) return { error: "Email non modifié : adresse invalide ou déjà utilisée." };
-      revalidatePath("/", "layout");
-      return { ok: "Enregistré. Confirme ton nouvel email avec le lien reçu." };
-    }
-  }
   revalidatePath("/", "layout");
   return { ok: "Enregistré." };
+}
+
+/** Nouveau code à 4 chiffres, en redonnant l'actuel. */
+export async function changePin(_: CompteState, form: FormData): Promise<CompteState> {
+  const current = pinSchema.safeParse(form.get("current"));
+  const next = pinSchema.safeParse(form.get("next"));
+  if (!current.success || !next.success) return { error: "Le code fait 4 chiffres." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("change_my_pin", { p_current: current.data, p_new: next.data });
+  if (error) return { error: "Enregistrement impossible." };
+  const result = data as PinResult;
+  if (result.status === "locked") return { error: lockedMessage(result) };
+  if (result.status !== "ok") return { error: "Code actuel incorrect." };
+  return { ok: "Code changé." };
 }
 
 /** Avatar : photo déjà recadrée et convertie en WebP par le navigateur (data URL), ou null pour les initiales. */

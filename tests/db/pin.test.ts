@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import { asSuperuser, asUser, createDb } from "./setup";
+
+type Result = { status: string; minutes?: number; email?: string; secret?: string };
+
+let db: PGlite;
+
+async function asAnon() {
+  await asSuperuser(db);
+  await db.exec(`set role anon`);
+}
+async function create(pseudo: string, pin: string, extra: { code?: string; role?: string } = {}) {
+  await asAnon();
+  const { rows } = await db.query<{ r: Result }>(
+    `select create_player(p_pseudo => $1, p_pin => $2, p_birth_date => '1988-03-14', p_access_code => $3, p_demo_role => $4) r`,
+    [pseudo, pin, extra.code ?? null, extra.role ?? null],
+  );
+  return rows[0].r;
+}
+async function login(pseudo: string, pin: string) {
+  await asAnon();
+  return (await db.query<{ r: Result }>(`select pin_login($1, $2) r`, [pseudo, pin])).rows[0].r;
+}
+async function idOf(pseudo: string) {
+  await asSuperuser(db);
+  return (await db.query<{ id: string }>(`select id from profiles where pseudo = $1`, [pseudo])).rows[0].id;
+}
+/** Le mot de passe interne renvoyé est bien celui du compte. */
+async function secretWorks(r: Result) {
+  await asSuperuser(db);
+  const { rows } = await db.query<{ ok: boolean }>(
+    `select encrypted_password = extensions.crypt($2, encrypted_password) ok from auth.users where email = $1`,
+    [r.email, r.secret],
+  );
+  return rows[0]?.ok;
+}
+
+describe("pseudo + code à 4 chiffres (mode démo)", () => {
+  beforeEach(async () => {
+    db = await createDb({ demo: true });
+  });
+
+  it("crée le compte puis reconnecte le même joueur", async () => {
+    const created = await create("Rémy", "0042", { role: "admin" });
+    expect(await secretWorks(created)).toBe(true);
+    const again = await login("  rémy ", "0042");
+    expect(again.status).toBe("ok");
+    expect(again.email).toBe(created.email);
+    expect(await secretWorks(again)).toBe(true);
+    expect(await secretWorks(created)).toBe(false); // usage unique
+    await asSuperuser(db);
+    const { rows } = await db.query(`select pseudo, role, to_char(birth_date, 'YYYY-MM-DD') b from profiles`);
+    expect(rows).toEqual([{ pseudo: "Rémy", role: "admin", b: "1988-03-14" }]);
+  });
+
+  it("refuse un pseudo déjà pris, un code ou un pseudo mal formé", async () => {
+    await create("Rémy", "1111");
+    await expect(create("RÉMY", "2222")).rejects.toThrow(/pseudo_taken/);
+    await expect(create("Agathe", "12a4")).rejects.toThrow(/invalid_pin/);
+    await expect(create("Agathe", "12345")).rejects.toThrow(/invalid_pin/);
+    await expect(create("A", "1234")).rejects.toThrow(/invalid_pseudo/);
+  });
+
+  it("bloque après 5 essais ratés, même avec le bon code, puis rouvre", async () => {
+    await create("Rémy", "1111");
+    for (let i = 0; i < 4; i++) expect((await login("Rémy", "9999")).status).toBe("invalid");
+    expect(await login("Rémy", "9999")).toEqual({ status: "locked", minutes: 5 });
+    expect((await login("Rémy", "1111")).status).toBe("locked");
+    await asSuperuser(db);
+    await db.query(`update player_pins set locked_until = now() - interval '1 second'`);
+    expect(await login("Rémy", "9999")).toEqual({ status: "locked", minutes: 10 });
+    await asSuperuser(db);
+    await db.query(`update player_pins set locked_until = now() - interval '1 second'`);
+    expect((await login("Rémy", "1111")).status).toBe("ok");
+    expect((await login("Rémy", "9999")).status).toBe("invalid"); // compteur remis à zéro
+    expect((await login("Inconnu", "1111")).status).toBe("invalid");
+  });
+
+  it("change son code avec l'ancien", async () => {
+    await create("Rémy", "1111");
+    await asUser(db, await idOf("Rémy"));
+    const change = async (a: string, b: string) => (await db.query<{ r: Result }>(`select change_my_pin($1, $2) r`, [a, b])).rows[0].r.status;
+    expect(await change("2222", "3333")).toBe("invalid");
+    expect(await change("1111", "3333")).toBe("ok");
+    expect((await login("Rémy", "1111")).status).toBe("invalid");
+    expect((await login("Rémy", "3333")).status).toBe("ok");
+  });
+
+  it("laisse un admin, et lui seul, redonner un code", async () => {
+    await create("Chef", "1111", { role: "admin" });
+    await create("Agathe", "2222");
+    const [chef, agathe] = [await idOf("Chef"), await idOf("Agathe")];
+    for (let i = 0; i < 5; i++) await login("Agathe", "9999");
+    await asUser(db, agathe);
+    await expect(db.query(`select reset_player_pin($1)`, [chef])).rejects.toThrow(/admin_only/);
+    await asUser(db, chef);
+    const pin = (await db.query<{ p: string }>(`select reset_player_pin($1) p`, [agathe])).rows[0].p;
+    expect(pin).toMatch(/^\d{4}$/);
+    const logs = await db.query<{ after: unknown }>(`select after from audit_logs where entity = 'player_pins'`);
+    expect(logs.rows).toEqual([{ after: { user_id: agathe } }]);
+    expect((await login("Agathe", pin)).status).toBe("ok");
+  });
+
+  it("ne montre ni les codes ni les fonctions internes", async () => {
+    await create("Rémy", "1111");
+    const id = await idOf("Rémy");
+    await asUser(db, id);
+    expect((await db.query(`select * from player_pins`)).rows).toEqual([]);
+    await expect(db.query(`select issue_login($1)`, [id])).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select verify_pin($1, '1111')`, [id])).rejects.toThrow(/permission denied/);
+    await asAnon();
+    await expect(db.query(`select issue_login($1)`, [id])).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select reset_player_pin($1)`, [id])).rejects.toThrow(/permission denied/);
+  });
+
+  it("efface le code avec le compte", async () => {
+    await create("Rémy", "1111");
+    await asUser(db, await idOf("Rémy"));
+    await db.query(`select delete_my_account()`);
+    await asSuperuser(db);
+    expect((await db.query(`select * from player_pins`)).rows).toEqual([]);
+    expect((await login("Rémy", "1111")).status).toBe("invalid");
+  });
+});
+
+describe("inscription avec le code du bingo (hors démo)", () => {
+  it("l'exige après le premier compte, qui devient admin, et ne le garde pas en clair", async () => {
+    db = await createDb();
+    await create("Chef", "1111");
+    await asSuperuser(db);
+    await db.query(
+      `update seasons set registrations_open = true, access_code_hash = extensions.crypt('MORT-2027', extensions.gen_salt('bf'))`,
+    );
+    await expect(create("Agathe", "2222", { code: "FAUX", role: "admin" })).rejects.toThrow(/invalid_access_code/);
+    await expect(create("Chef", "2222")).rejects.toThrow(/invalid_access_code/);
+    await create("Agathe", "2222", { code: "mort-2027", role: "admin" });
+    await asSuperuser(db);
+    const { rows } = await db.query(`select pseudo, role from profiles order by pseudo`);
+    expect(rows).toEqual([
+      { pseudo: "Agathe", role: "user" },
+      { pseudo: "Chef", role: "admin" },
+    ]);
+    const leaks = await db.query(`select id from auth.users where raw_user_meta_data ? 'access_code'`);
+    expect(leaks.rows).toEqual([]);
+  });
+});

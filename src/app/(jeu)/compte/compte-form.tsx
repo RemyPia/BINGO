@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
+import { PinInput } from "@/components/pin-input";
 import { Sheet } from "@/components/sheet";
-import { deleteAccount, saveAvatar, saveIdentity } from "./actions";
+import { changePin, deleteAccount, saveAvatar, saveIdentity } from "./actions";
 
 /** Recadre en carré et convertit en WebP (192 px) dans le navigateur. */
 async function toWebp(file: File): Promise<string> {
@@ -26,20 +26,18 @@ export function CompteForm({
   firstName,
   lastName,
   fullName,
-  email,
   avatar,
-  demo,
 }: {
   pseudo: string;
   firstName: string;
   lastName: string;
   fullName: string;
-  email: string;
   avatar: string | null;
-  demo: boolean;
 }) {
   const router = useRouter();
   const [state, action, saving] = useActionState(saveIdentity, undefined);
+  const [pinState, pinAction, pinSaving] = useActionState(changePin, undefined);
+  const [pinOpen, setPinOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(avatar);
   const [err, setErr] = useState<string | null>(null);
@@ -94,12 +92,6 @@ export function CompteForm({
               Pseudo
               <input name="pseudo" defaultValue={pseudo} required minLength={2} maxLength={28} className="champ normal-case tracking-normal" />
             </label>
-            {!demo && (
-              <label className={`${field} d:order-none`}>
-                Email
-                <input name="email" type="email" defaultValue={email} className="champ normal-case tracking-normal" />
-              </label>
-            )}
             <div className="grid grid-cols-2 gap-2.5 d:contents">
               <label className={field}>
                 Prénom
@@ -129,11 +121,9 @@ export function CompteForm({
         <section className="flex flex-col gap-3.5 d:glass d:gap-4 d:px-6 d:pb-6 d:pt-[22px]">
           <h2 className="titre hidden d:block d:text-[22px]">Sécurité</h2>
           <div className="flex flex-col items-center gap-5 d:flex-row d:justify-between">
-            {!demo && (
-              <Link href="/mot-de-passe/nouveau" className="btn btn-contour w-full d:w-auto">
-                Changer le mot de passe
-              </Link>
-            )}
+            <button type="button" className="btn btn-contour w-full d:w-auto" onClick={() => setPinOpen(true)}>
+              Changer mon code
+            </button>
             {confirmDelete ? (
               <span className="flex flex-wrap items-center justify-center gap-2 text-sm">
                 Supprimer définitivement ton compte ?
@@ -153,6 +143,33 @@ export function CompteForm({
           {err && !open && <p className="text-sm text-rose">{err}</p>}
         </section>
       </div>
+
+      <Sheet open={pinOpen} onClose={() => setPinOpen(false)} label="Changer mon code" centered>
+        <form action={pinAction} className="flex flex-col gap-4 d:gap-5">
+          <h2 className="titre pr-10 d:text-[22px]">Changer mon code</h2>
+          <label className={field}>
+            Code actuel
+            <PinInput name="current" />
+          </label>
+          <label className={field}>
+            Nouveau code
+            <PinInput name="next" visible />
+          </label>
+          {pinState?.error && (
+            <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
+              {pinState.error}
+            </p>
+          )}
+          {pinState?.ok && (
+            <p role="status" className="border border-acide bg-[rgba(108,255,79,.1)] px-3 py-2 text-sm">
+              {pinState.ok}
+            </p>
+          )}
+          <button type="submit" className="btn btn-rose" disabled={pinSaving}>
+            {pinSaving ? "…" : "Valider"}
+          </button>
+        </form>
+      </Sheet>
 
       <Sheet open={open} onClose={() => setOpen(false)} label="Changer d'avatar" centered>
         <div className="flex flex-col gap-4 d:gap-5">

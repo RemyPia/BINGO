@@ -22,7 +22,7 @@ const FILTERS: [string, string, string[]][] = [
   ["deces", "Décès", ["events", "event_modifiers"]],
   ["listes", "Listes", ["season_participants"]],
   ["bareme", "Barème", ["rule_sets", "age_brackets", "modifiers", "selection_criteria"]],
-  ["joueurs", "Joueurs", ["profiles", "seasons"]],
+  ["joueurs", "Joueurs", ["profiles", "player_pins", "seasons"]],
 ];
 const TAG: Record<string, string> = {
   events: "Décès",
@@ -33,6 +33,7 @@ const TAG: Record<string, string> = {
   modifiers: "Barème",
   selection_criteria: "Barème",
   profiles: "Joueurs",
+  player_pins: "Joueurs",
   seasons: "Saison",
   personalities: "Fiche",
 };
@@ -99,6 +100,8 @@ export default async function JournalPage(props: PageProps<"/admin/journal">) {
       case "profiles":
         if (a.role !== b.role) return a.role === "admin" ? `a nommé ${pseudo(String(a.id))} admin.` : `a retiré le rôle admin de ${pseudo(String(a.id))}.`;
         return `a modifié le profil de ${pseudo(String(a.id))}.`;
+      case "player_pins":
+        return `a donné un nouveau code à ${pseudo(String(a.user_id))}.`;
       case "personalities":
         if (a.photo_path !== b.photo_path) return `a modifié la photo de ${name(a.id)}.`;
         return `a modifié la fiche de ${name(a.id ?? b.id)}.`;
