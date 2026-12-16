@@ -42,15 +42,30 @@ export async function searchPersons(q: string): Promise<PersonHit[]> {
   return (data ?? []).map((p) => ({ id: p.id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: n.get(p.id) ?? 0 }));
 }
 
+export interface DeathOption {
+  id: string;
+  name: string;
+  date: string;
+}
+
 /** Enregistre (brouillon) ou confirme un décès, puis recalcule les points de tous les joueurs. */
-export async function saveDeath(input: { id?: string; personalityId: string; date: string; modifiers: string[]; confirm: boolean }) {
+export async function saveDeath(input: { id?: string; personalityId: string; date: string; announced: string; relativeId: string; modifiers: string[]; confirm: boolean }) {
   const { profile, season, supabase } = await admin();
   if (!input.personalityId) return { error: "Choisis la personnalité." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Indique la date du décès." };
+  if (input.announced && !/^\d{4}-\d{2}-\d{2}$/.test(input.announced)) return { error: "La date de l'annonce est invalide." };
+  if (input.announced && input.announced < input.date) return { error: "L'annonce ne peut pas précéder le décès." };
+  const family = input.modifiers.includes("en_famille");
+  if (family && !input.relativeId) return { error: "En famille : choisis le proche mort avant." };
   const { data: s } = await supabase.from("seasons").select("cheh_vote_hours").eq("id", season.id).single();
   const hours = s?.cheh_vote_hours ?? 24;
   let id = input.id;
-  const base = { personality_id: input.personalityId, death_date: input.date };
+  const base = {
+    personality_id: input.personalityId,
+    death_date: input.date,
+    announced_on: input.announced || null,
+    relative_event_id: family ? input.relativeId : null,
+  };
   if (id) {
     const { data: cur } = await supabase.from("events").select("status, cheh_closes_at").eq("id", id).single();
     const confirmNow = input.confirm && cur?.status !== "confirmed";

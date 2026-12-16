@@ -20,7 +20,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 1. Créer un projet Supabase (région UE : Francfort ou Paris).
 2. Appliquer les migrations de `supabase/migrations`, dans l'ordre :
    - avec la CLI : `npx supabase link --project-ref <ref>` puis `npx supabase db push` ;
-   - ou en collant chaque fichier dans le SQL Editor du tableau de bord.
+   - ou en collant chaque fichier dans le SQL Editor du tableau de bord, un par un (`20261216000002` doit être exécuté seul avant `20261216000003`).
 3. Copier `.env.example` en `.env.local` et remplir l'URL et la clé publishable du projet.
 4. `npm install` puis `npm run dev`.
 
@@ -58,15 +58,25 @@ Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dép�
 
 ## Barème : tout se change sans toucher au code
 
-Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`). La saison 2027 est créée avec le barème 2026 **en brouillon**. Les points encore ouverts sont des réglages de l'écran Barème :
+Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon** : les valeurs se changent dans l'écran Barème.
 
-| Point ouvert | Réglage | Valeur par défaut |
-|---|---|---|
-| Combinaison des multiplicateurs | Multiplier / Additionner | Multiplier |
-| Malus 90-99 ans | Tranche « À définir » | vide : ×1 et alerte au calcul |
-| Plafond des points de sélection | Plafond (vide = aucun) | 24 |
-| Compte à rebours | S'ajoute au décès / Remplace le décès | S'ajoute |
-| Cheh | Seuil, % des joueurs ou des votants, +1 pour tous ou sauf titulaires | > 50 % des joueurs, +1 pour tous |
+Ce que la feuille ne dit pas, et le choix fait dans le moteur :
+
+| Point | Choix |
+|---|---|
+| Combinaison des multiplicateurs | Multiplier (réglable) |
+| Pas naturel + Déloyal | Seul le plus favorable compte |
+| L'évidence même + Normie | Normie remplace L'évidence même |
+| Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
+| Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
+| Bernadette et Crève, salaud.e ! | Sur sa propre liste, jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
+| Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort |
+| En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
+| Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
+| Lanterne rouge | Classement arrêté au 24 décembre inclus |
+| Goal-average | À égalité, le joueur qui a perdu le moins de points passe devant |
+
+Les événements datés (31 octobre, 25 décembre, fin de partie) et la fermeture des votes Cheh déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).
 
 « Additionner » suit une hypothèse provisoire (chaque multiplicateur ajoute son écart à 1 : ×3 et ×5 donnent ×7). Elle est isolée dans `combine()` (`src/lib/scoring/engine.ts`) et se change en une ligne quand la règle sera tranchée.
 

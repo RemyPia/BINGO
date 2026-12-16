@@ -1,6 +1,9 @@
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getPlayerJokers, getProfiles } from "@/lib/carton";
 import { getCurrentProfile, getCurrentSeason, getRuleSet } from "@/lib/data";
+import { parisDay } from "@/lib/dates";
+import { isDemoMode } from "@/lib/demo";
+import { jokerDeadlines } from "@/lib/game";
 import { getFullList } from "@/lib/lists";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
@@ -20,12 +23,14 @@ export default async function JokersPage() {
     );
   }
   const supabase = await createClient();
-  const [played, { candidates }, ruleSet, { data: sels }, { data: events }] = await Promise.all([
+  const [played, { candidates }, ruleSet, { data: sels }, { data: events }, { data: shields }, demo] = await Promise.all([
     getPlayerJokers(season.id, profile.id),
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     supabase.from("selections").select("id, user_id, personality_id, personalities (display_name)").eq("season_id", season.id).neq("user_id", profile.id),
     supabase.from("events").select("personality_id").eq("season_id", season.id).in("status", ["confirmed", "to_verify"]),
+    supabase.from("jokers").select("target_selection_id").eq("season_id", season.id).in("type", ["countdown", "complicite"]),
+    isDemoMode(),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const own: Option[] = candidates.filter((c) => !c.deathDate).map((c) => ({ id: c.selectionId!, label: c.name, photo: c.photo }));
@@ -41,8 +46,9 @@ export default async function JokersPage() {
   }
   const targets = [...players.values()].sort((a, b) => a.label.localeCompare(b.label, "fr"));
   targets.forEach((t) => t.candidates.sort((a, b) => a.label.localeCompare(b.label, "fr")));
-  const countdown = played.find((j) => j.type === "countdown");
-  const countdownPhoto = countdown ? (candidates.find((c) => c.name === countdown.name)?.photo ?? null) : null;
+  const rules = ruleSet?.rules;
+  const deadlines = jokerDeadlines(season);
+  const complicitesOpen = !!deadlines.complicite && new Date(deadlines.complicite) > new Date();
 
   return (
     <Page>
@@ -50,12 +56,19 @@ export default async function JokersPage() {
       <Body className="gap-2.5 pt-2 d:pt-0">
         <JokerCards
           played={played}
-          countdownPhoto={countdownPhoto}
+          photos={Object.fromEntries(candidates.map((c) => [c.selectionId!, c.photo]))}
           own={own}
           targets={targets}
-          countdownPoints={ruleSet ? Number(ruleSet.row.countdown_points) : null}
-          deadlines={{ countdown: season.submission_deadline, complicite: season.complicite_deadline, jeando: season.jeando_deadline }}
-          season={{ start: season.starts_at.slice(0, 10), end: season.ends_at.slice(0, 10) }}
+          shielded={(shields ?? []).map((j) => j.target_selection_id)}
+          rules={{
+            countdown: rules?.countdownPoints ?? 101,
+            creveBonus: rules?.creveBonus ?? 10,
+            creveMalus: rules?.creveMalus ?? -10,
+            complicites: rules?.complicitePerPlayer ?? 2,
+          }}
+          deadlines={deadlines}
+          jeandoOpensAt={!demo && complicitesOpen ? deadlines.complicite : null}
+          season={{ start: parisDay(season.starts_at), end: parisDay(season.ends_at) }}
         />
       </Body>
     </Page>

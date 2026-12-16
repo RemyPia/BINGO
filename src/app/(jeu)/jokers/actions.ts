@@ -1,24 +1,32 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { jokerDeadlines } from "@/lib/game";
 import { createClient } from "@/lib/supabase/server";
 
 const ERRORS: Record<string, string> = {
-  countdown_own_list_only: "Le compte à rebours se pose sur un candidat de ta liste.",
+  countdown_own_list_only: "Ce joker se pose sur un candidat de ta liste.",
   joker_not_on_own_list: "Ce joker se joue sur le candidat d'un autre joueur.",
-  jeando_target_already_jokered: "Ce candidat porte déjà un joker : choisis-en un autre.",
+  joker_target_dead: "Trop tard, ce candidat est déjà mort.",
+  joker_deadline_passed: "La date limite est passée.",
+  jeando_not_open: "Le Jeand'O se pose une fois les Complicités closes.",
+  jeando_target_already_jokered: "Ce candidat porte un Bernadette ou une Complicité : choisis-en un autre.",
+  jeando_list_full: "Cette liste a déjà son maximum de Jeand'O : choisis un autre joueur.",
+  complicite_same_candidate: "Tu as déjà une Complicité sur ce candidat.",
+  complicite_limit: "Tu as déjà joué toutes tes Complicités.",
 };
 
-/** Joue un joker (une seule fois par type et par saison). */
-export async function playJoker(type: "countdown" | "complicite" | "jeando", selectionId: string, predictedDate?: string) {
+/** Joue un joker. Définitif : la base vérifie le nombre, la cible et les échéances. */
+export async function playJoker(type: JokerType, selectionId: string, predictedDate?: string) {
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
   if (!season) return { error: "Aucune saison en cours." };
   if (!selectionId) return { error: "Choisis un candidat." };
   if (type === "countdown" && !predictedDate) return { error: "Choisis une date." };
-  const deadline = type === "complicite" ? season.complicite_deadline : type === "jeando" ? season.jeando_deadline : null;
-  if (deadline && new Date(deadline).getTime() < Date.now()) return { error: "La date limite est passée." };
+  const deadline = jokerDeadlines(season)[type];
+  if (deadline && new Date(deadline).getTime() < Date.now()) return { error: ERRORS.joker_deadline_passed };
   const supabase = await createClient();
   const { error } = await supabase.from("jokers").insert({
     season_id: season.id,

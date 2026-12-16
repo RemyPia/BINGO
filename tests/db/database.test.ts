@@ -165,11 +165,11 @@ describe("barème", () => {
   it("se modifie en brouillon puis se fige à l'activation", async () => {
     await asUser(db, ADMIN);
     const rs = await one<{ id: string }>(`select rule_set_id id from seasons where id = $1`, [seasonId]);
-    await db.query(`update age_brackets set multiplier = 0.5 where rule_set_id = $1 and code = 'nonagenaire'`, [rs.id]);
+    await db.query(`update age_brackets set multiplier = 0.5 where rule_set_id = $1 and code = 'schnock'`, [rs.id]);
     await db.query(`update rule_sets set combine_mode = 'add' where id = $1`, [rs.id]);
     await db.query(`select activate_rule_set($1)`, [rs.id]);
     await expect(
-      db.query(`update age_brackets set multiplier = 0.4 where rule_set_id = $1 and code = 'nonagenaire'`, [rs.id]),
+      db.query(`update age_brackets set multiplier = 0.4 where rule_set_id = $1 and code = 'schnock'`, [rs.id]),
     ).rejects.toThrow(/rule_set_locked/);
     const copy = await one<{ id: string }>(`select copy_rule_set($1) id`, [rs.id]);
     const v = await one<{ version: number; combine_mode: string }>(`select version, combine_mode from rule_sets where id = $1`, [copy.id]);

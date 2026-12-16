@@ -11,6 +11,10 @@ export interface BaremeData {
   selectionCap: number | null;
   countdownPoints: number;
   countdownAddsToDeath: boolean;
+  creveBonus: number;
+  creveMalus: number;
+  complicitePerPlayer: number;
+  jeandoMaxPerList: number;
   chehThreshold: number;
   chehBase: "players" | "voters";
   chehBonusIncludesHolder: boolean;
@@ -36,11 +40,20 @@ export interface BaremeData {
     points: number;
     evaluation: string;
   }[];
+  specials: {
+    id: string;
+    label: string;
+    description: string | null;
+    emoji: string | null;
+    points: number;
+  }[];
 }
 
-const TABS = ["Âge", "Circonst.", "Sélection", "Jokers"] as const;
+const TABS = ["Âge", "Circonst.", "Sélection", "Jokers", "Spécial"] as const;
 const fr = (n: number | null) =>
   n === null ? "" : String(n).replace(".", ",");
+/** « +5 », « −10 » en lecture ; la valeur brute dans un champ. */
+const signedPrefix = (n: number, editable: boolean) => (!editable && n > 0 ? "+" : "");
 const ageLabel = (min: number | null, max: number | null) =>
   min === null
     ? `Moins de ${(max ?? 0) + 1} ans`
@@ -80,7 +93,7 @@ function Row({
           <input
             name={name}
             defaultValue={fr(value)}
-            inputMode="decimal"
+            inputMode={value !== null && value < 0 ? "text" : "decimal"}
             placeholder="?"
             className="champ h-10 min-h-0 w-16 px-2 text-center font-titre text-lg d:w-20 d:text-xl"
           />
@@ -182,7 +195,7 @@ export function Bareme({
             type="button"
             aria-pressed={tab === i}
             onClick={() => setTab(i)}
-            className={`h-[34px] flex-1 border font-label text-[13px] uppercase tracking-[.06em] ${
+            className={`h-[34px] flex-auto border px-1 font-label text-[13px] uppercase tracking-[.03em] ${
               tab === i
                 ? "border-rose bg-rose text-[#0B0E26]"
                 : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)]"
@@ -223,7 +236,7 @@ export function Bareme({
             </Section>
             <Section
               title="Tranches d'âge au décès"
-              note="Les tranches ne se cumulent pas : la plus favorable s'applique, ou la plus pénalisante pour les malus."
+              note="Une seule tranche s'applique : celle de l'âge au jour du décès."
             >
               <div className="glass">
                 {data.brackets.map((b) => (
@@ -244,13 +257,12 @@ export function Bareme({
             className={`${tab === 3 ? "flex" : "hidden"} flex-col gap-4 d:flex d:gap-7`}
           >
             <Section
-              title="Jokers · compte à rebours"
-              note="Les jokers sont posés une seule fois et ne peuvent plus être changés."
+              title="Joker ⌚ Le Bernadette"
             >
               <div className="glass">
                 <Row
                   label="Date exacte"
-                  hint="Sur un candidat de sa liste"
+                  hint="Un.e candidat.e de ta liste, au jour réel du décès ou de l'annonce officielle"
                   name="countdown_points"
                   value={data.countdownPoints}
                   prefix=""
@@ -267,6 +279,54 @@ export function Bareme({
                 editable={editable}
               />
             </Section>
+            <Section title="Joker 😡 Crève, salaud.e !">
+              <div className="glass">
+                <Row label="S'il ou elle meurt" hint="Un.e candidat.e de ta liste" name="creve_bonus" value={data.creveBonus} prefix={signedPrefix(data.creveBonus, editable)} editable={editable} />
+                <Row label="S'il ou elle finit l'année" name="creve_malus" value={data.creveMalus} prefix="" editable={editable} />
+              </div>
+            </Section>
+            <Section title="Joker 🤝 Complicité">
+              <div className="glass">
+                <Row
+                  label="Par joueur.se"
+                  hint="Tu touches les mêmes points que le ou la titulaire, bonus et malus compris"
+                  name="complicite_per_player"
+                  value={data.complicitePerPlayer}
+                  prefix=""
+                  editable={editable}
+                />
+              </div>
+            </Section>
+            <Section title="Joker ¿ Syndrome Jeand'O" note="Les jokers sont posés en début de partie et ne peuvent plus être changés.">
+              <div className="glass">
+                <Row
+                  label="Maximum par liste"
+                  hint="Secret jusqu'au décès, puis les points ne comptent pas. Interdit sur un Bernadette ou une Complicité"
+                  name="jeando_max_per_list"
+                  value={data.jeandoMaxPerList}
+                  prefix=""
+                  editable={editable}
+                />
+              </div>
+            </Section>
+          </div>
+
+          <div className={`${tab === 4 ? "flex" : "hidden"} flex-col gap-4 d:flex d:gap-7`}>
+            <Section title="Événements spéciaux" note="Les ex æquo gagnent tous. À égalité au classement : points de mort, puis nombre de morts, puis goal-average.">
+              <div className="glass">
+                {data.specials.map((e) => (
+                  <Row
+                    key={e.id}
+                    label={`${e.emoji ?? ""} ${e.label}`.trim()}
+                    hint={e.description}
+                    name={`special:${e.id}`}
+                    value={e.points}
+                    prefix={signedPrefix(e.points, editable)}
+                    editable={editable}
+                  />
+                ))}
+              </div>
+            </Section>
           </div>
         </div>
         <div className="flex flex-col gap-4 d:gap-7">
@@ -275,7 +335,7 @@ export function Bareme({
           >
             <Section
               title="Circonstances"
-              note="Les malus d'âge ne se cumulent pas : seul le plus pénalisant s'applique. L'évidence même se cumule avec tout."
+              note="Les bonus se combinent. Malus d'âge et Trou de la sécu : seul le plus pénalisant compte. L'évidence même se combine avec eux."
             >
               <div className="glass">
                 {data.modifiers
@@ -348,7 +408,7 @@ export function Bareme({
                     hint={c.description}
                     name={`criterion:${c.id}`}
                     value={c.points}
-                    prefix=""
+                    prefix={signedPrefix(c.points, editable)}
                     editable={editable}
                   />
                 ))}

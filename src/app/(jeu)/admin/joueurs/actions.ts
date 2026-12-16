@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { parisInstant } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 async function admin() {
@@ -30,17 +31,16 @@ export async function setRegistrations(open: boolean) {
   revalidatePath("/admin/joueurs");
 }
 
-const DATE_FIELDS = ["reveal_at", "submission_deadline", "starts_at", "jokers", "ends_at"] as const;
+const DATE_FIELDS = ["reveal_at", "submission_deadline", "starts_at", "complicite_deadline", "jeando_deadline", "ends_at"] as const;
 
-/** Calendrier de la saison. « jokers » règle les échéances Complicité et Jeand'O ensemble. */
+/** Calendrier de la saison, à l'heure de Paris. */
 export async function setSeasonDate(field: string, date: string) {
   const { season, supabase } = await admin();
   if (!season || !DATE_FIELDS.includes(field as (typeof DATE_FIELDS)[number])) return { error: "Champ inconnu." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Date invalide." };
-  const end = field === "ends_at" || field === "submission_deadline" || field === "jokers";
-  const iso = new Date(`${date}T${end ? "23:59:59" : "00:00:00"}`).toISOString();
-  const patch = field === "jokers" ? { complicite_deadline: iso, jeando_deadline: iso } : { [field]: iso };
-  const { error } = await supabase.from("seasons").update(patch).eq("id", season.id);
+  const end = field !== "starts_at" && field !== "reveal_at";
+  const iso = parisInstant(date, end ? "23:59:59" : "00:00:00");
+  const { error } = await supabase.from("seasons").update({ [field]: iso }).eq("id", season.id);
   if (error) return { error: "Enregistrement impossible." };
   revalidatePath("/", "layout");
   return {};

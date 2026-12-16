@@ -79,7 +79,7 @@ describe("mode démo", () => {
       { pseudo: "Zombie Zoé", n: 2 },
     ]);
     const jokers = await db.query<{ type: string }>(`select type::text from jokers order by type`);
-    expect(jokers.rows.map((j) => j.type)).toEqual(["complicite", "jeando"]);
+    expect(jokers.rows.map((j) => j.type)).toEqual(["complicite", "complicite", "creve", "creve", "jeando"]);
     const season = await db.query<{ status: string }>(`select status from seasons where year = 2027`);
     expect(season.rows[0].status).toBe("running");
 
@@ -93,5 +93,8 @@ describe("mode démo", () => {
     expect(left.rows[0].n).toBe(3);
     const after = await db.query<{ status: string }>(`select status from seasons where year = 2027`);
     expect(after.rows[0].status).toBe("registrations");
+    // La saison de démo commençait 60 jours plus tôt : le 1er janvier est rétabli
+    const start = await db.query<{ ok: boolean }>(`select starts_at = timestamptz '2027-01-01 00:00 Europe/Paris' ok from seasons where year = 2027`);
+    expect(start.rows[0].ok).toBe(true);
   });
 });

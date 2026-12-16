@@ -23,6 +23,8 @@ export interface Modifier {
   source: ModifierSource;
   stackGroup: string | null;
   stackPolicy: StackPolicy;
+  /** source « auto_shared » : { min } = nombre de joueurs à partir duquel il s'applique. */
+  params?: Record<string, number>;
 }
 
 export interface SelectionCriterion {
@@ -33,6 +35,13 @@ export interface SelectionCriterion {
   params: Record<string, number>;
 }
 
+/** Événement spécial (First Blood, Trick or treat…) : les points d'un malus sont négatifs. */
+export interface SpecialEvent {
+  code: string;
+  label: string;
+  points: number;
+}
+
 export interface RuleSet {
   basePoints: number;
   combineMode: CombineMode;
@@ -41,6 +50,13 @@ export interface RuleSet {
   countdownPoints: number;
   /** true : les points du Compte à rebours s'ajoutent à ceux du décès ; false : ils les remplacent. */
   countdownAddsToDeath: boolean;
+  /** Crève, salaud.e ! : points si le candidat meurt / s'il finit l'année (négatif). */
+  creveBonus: number;
+  creveMalus: number;
+  /** Nombre de Complicités par joueur. */
+  complicitePerPlayer: number;
+  /** Nombre maximum de Jeand'O posés sur la liste d'un même joueur. */
+  jeandoMaxPerList: number;
   /** Seuil strict : le Cheh passe au-dessus de ce ratio (0,5 = plus de 50 %). */
   chehThreshold: number;
   chehBase: "players" | "voters";
@@ -48,6 +64,7 @@ export interface RuleSet {
   ageBrackets: AgeBracket[];
   modifiers: Modifier[];
   criteria: SelectionCriterion[];
+  specialEvents: SpecialEvent[];
 }
 
 export interface Personality {
@@ -71,7 +88,7 @@ export interface Selection {
 
 export interface Joker {
   userId: string;
-  type: "countdown" | "complicite" | "jeando";
+  type: "countdown" | "complicite" | "jeando" | "creve";
   targetSelectionId: string;
   predictedDate?: string | null;
 }
@@ -80,6 +97,10 @@ export interface DeathEvent {
   id: string;
   personalityId: string;
   deathDate: string; // AAAA-MM-JJ
+  /** Date de l'annonce officielle : compte aussi pour Le Bernadette. */
+  announcedDate?: string | null;
+  /** « En famille » : le décès du proche mort avant. Le bonus ne va qu'aux joueurs qui ont les deux. */
+  relativeEventId?: string | null;
   /** Circonstances cochées par l'admin (codes de modificateurs). */
   modifierCodes: string[];
   cheh?: { yes: number; no: number } | null;
@@ -105,13 +126,21 @@ export interface ScoringInput {
   adminAwards: AdminAward[];
   /** Nombre de catégories actives (pour le critère Panel). */
   categoriesCount: number;
+  /** Calendrier de la saison, en jours de Paris (AAAA-MM-JJ). */
+  season: { year: number; start: string; end: string };
+  /** Jour du calcul : les événements datés ne tombent qu'une fois leur date passée. */
+  today: string;
+  /** Anniversaires des joueurs (AAAA-MM-JJ). */
+  birthdays?: Record<string, string | null>;
 }
 
-export type ScoreKind = "selection" | "death" | "joker" | "cheh_bonus";
+export type ScoreKind = "selection" | "death" | "joker" | "cheh_bonus" | "special";
 
 export interface ScoreLine {
   userId: string;
   kind: ScoreKind;
+  /** Jour où les points tombent (null : points de sélection, acquis dès le départ). */
+  date: string | null;
   selectionId?: string;
   eventId?: string;
   base: number;

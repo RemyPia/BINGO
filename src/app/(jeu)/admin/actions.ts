@@ -21,6 +21,14 @@ const decimal = z
   .transform((v) => (v === "" ? null : Number(v.replace(",", "."))))
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0), "Valeur invalide");
 
+/** Comme decimal, mais un malus peut être négatif (Zombie, Clitis Wood, Crève salaud.e). */
+const signed = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? null : Number(v.replace(",", ".").replace("−", "-"))))
+  .refine((v) => v === null || Number.isFinite(v), "Valeur invalide");
+const count = z.coerce.number().int().min(1, "Il faut au moins 1");
+
 const settingsSchema = z.object({
   rule_set_id: z.uuid(),
   base_points: decimal,
@@ -28,6 +36,10 @@ const settingsSchema = z.object({
   selection_cap: decimal,
   countdown_points: decimal,
   countdown_adds_to_death: z.enum(["true", "false"]),
+  creve_bonus: signed,
+  creve_malus: signed,
+  complicite_per_player: count,
+  jeando_max_per_list: count,
   cheh_threshold: decimal,
   cheh_base: z.enum(["players", "voters"]),
   cheh_bonus_includes_holder: z.enum(["true", "false"]),
@@ -39,8 +51,8 @@ export async function saveRuleSet(_: ActionState, form: FormData): Promise<Actio
   const parsed = settingsSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const s = parsed.data;
-  if (s.base_points === null || s.countdown_points === null || s.cheh_threshold === null) {
-    return { error: "Base, Compte à rebours et seuil Cheh sont obligatoires." };
+  if (s.base_points === null || s.countdown_points === null || s.cheh_threshold === null || s.creve_bonus === null || s.creve_malus === null) {
+    return { error: "Base, jokers et seuil Cheh sont obligatoires." };
   }
 
   const supabase = await createClient();
@@ -52,6 +64,10 @@ export async function saveRuleSet(_: ActionState, form: FormData): Promise<Actio
       selection_cap: s.selection_cap,
       countdown_points: s.countdown_points,
       countdown_adds_to_death: s.countdown_adds_to_death === "true",
+      creve_bonus: s.creve_bonus,
+      creve_malus: s.creve_malus,
+      complicite_per_player: s.complicite_per_player,
+      jeando_max_per_list: s.jeando_max_per_list,
       cheh_threshold: s.cheh_threshold,
       cheh_base: s.cheh_base,
       cheh_bonus_includes_holder: s.cheh_bonus_includes_holder === "true",
@@ -63,13 +79,17 @@ export async function saveRuleSet(_: ActionState, form: FormData): Promise<Actio
   for (const [key, raw] of form.entries()) {
     const [table, id] = key.split(":");
     if (!id || typeof raw !== "string") continue;
-    const value = decimal.safeParse(raw);
+    const value = (table === "criterion" || table === "special" ? signed : decimal).safeParse(raw);
     if (!value.success) return { error: `Valeur invalide : ${raw}` };
     if (table === "bracket") updates.push(supabase.from("age_brackets").update({ multiplier: value.data }).eq("id", id));
     if (table === "modifier") updates.push(supabase.from("modifiers").update({ multiplier: value.data }).eq("id", id));
     if (table === "criterion") {
       if (value.data === null) return { error: "Chaque critère de sélection doit avoir des points." };
       updates.push(supabase.from("selection_criteria").update({ points: value.data }).eq("id", id));
+    }
+    if (table === "special") {
+      if (value.data === null) return { error: "Chaque événement spécial doit avoir des points." };
+      updates.push(supabase.from("special_events").update({ points: value.data }).eq("id", id));
     }
   }
   const results = await Promise.all(updates);
@@ -107,8 +127,8 @@ export async function recalculate(): Promise<ActionState> {
   await requireAdmin();
   const season = await getCurrentSeason();
   if (!season) return { error: "Aucune saison en cours." };
-  const loaded = await loadScoringInput(season);
-  if (!loaded) return { error: "La saison n'a pas de barème." };
+  const loaded = await loadScoringInput(season).catch(() => null);
+  if (!loaded) return { error: "Barème ou décès illisibles." };
 
   const result = computeScores(loaded.input);
   const supabase = await createClient();

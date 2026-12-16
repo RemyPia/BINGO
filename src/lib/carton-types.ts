@@ -1,6 +1,6 @@
 /** Données d'un candidat affiché sur un carton, une liste ou dans le panneau candidat. Partagé serveur / navigateur. */
 
-export type JokerType = "countdown" | "complicite" | "jeando";
+export type JokerType = "countdown" | "complicite" | "jeando" | "creve";
 
 export interface PlayerChip {
   id: string;
@@ -24,7 +24,7 @@ export interface CandidateView {
   potential: number;
   description: string | null;
   isInsider: boolean;
-  /** Emojis jokers affichés sur la case (⌚ sur son propre candidat ; 🤝 et ¿ joués par d'autres). */
+  /** Emojis jokers affichés sur la case (⌚ et 😡 sur son propre candidat ; 🤝 et ¿ joués par d'autres, ¿ seulement après le décès). */
   jokers: JokerType[];
   pickers: PlayerChip[];
   /** Nombre de joueurs qui l'ont choisi (peut dépasser les puces visibles avant la révélation). */
@@ -39,8 +39,10 @@ export interface CandidateView {
   deathIndex: number;
 }
 
-export const JOKER_EMOJI: Record<JokerType, string> = { countdown: "⌚", complicite: "🤝", jeando: "¿" };
-export const JOKER_LABEL: Record<JokerType, string> = { countdown: "Compte à rebours", complicite: "Complicité", jeando: "Jeand'O" };
+export const JOKER_EMOJI: Record<JokerType, string> = { countdown: "⌚", complicite: "🤝", jeando: "¿", creve: "😡" };
+export const JOKER_LABEL: Record<JokerType, string> = { countdown: "Le Bernadette", complicite: "Complicité", jeando: "Syndrome Jeand'O", creve: "Crève, salaud.e !" };
+/** Jokers posés sur sa propre liste (les autres visent la liste d'un autre joueur). */
+export const OWN_LIST_JOKERS: JokerType[] = ["countdown", "creve"];
 
 export const fmtPts = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 export const fmtMult = (m: number | null) => (m === null ? "×[m]" : `×${String(m).replace(".", ",")}`);

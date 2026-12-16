@@ -103,7 +103,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
                   <h2 className="titre">Jokers</h2>
                 </div>
                 {jokers.map((j) => (
-                  <div key={j.type} className="ligne flex min-h-14 items-center gap-3.5 px-4">
+                  <div key={j.id} className="ligne flex min-h-14 items-center gap-3.5 px-4">
                     <span className="w-[26px] text-center">
                       <JokerBadge type={j.type} size={20} />
                     </span>
@@ -128,7 +128,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
         {jokers.length > 0 && (
           <section className="grid grid-cols-3 gap-2 d:hidden">
             {jokers.map((j) => (
-              <div key={j.type} className="glass flex flex-col items-center justify-center gap-[3px] px-1.5 py-2.5 text-center">
+              <div key={j.id} className="glass flex flex-col items-center justify-center gap-[3px] px-1.5 py-2.5 text-center">
                 <JokerBadge type={j.type} size={22} />
                 <span className="font-label text-xs uppercase tracking-[.06em] text-rose">{JOKER_LABEL[j.type]}</span>
                 <span className="text-[13px] font-bold leading-tight">{j.name}</span>

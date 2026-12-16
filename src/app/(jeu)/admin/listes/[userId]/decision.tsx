@@ -29,12 +29,15 @@ export function DecisionForm({ userId }: { userId: string }) {
   );
 }
 
-export function AwardToggle({ userId, code, label, points, awarded }: { userId: string; code: string; label: string; points: number; awarded: boolean }) {
+export function AwardToggle({ userId, code, label, hint, points, awarded }: { userId: string; code: string; label: string; hint: string | null; points: number; awarded: boolean }) {
   const [pending, start] = useTransition();
   return (
     <li className="flex items-center gap-2.5 text-sm d:border d:border-dashed d:border-jaune d:px-3.5 d:py-2.5 d:text-[15px]">
       <span aria-hidden="true" className={`font-bold ${awarded ? "text-acide" : "text-gris"}`}>{awarded ? "✓" : "?"}</span>
-      <span className="flex-1">{label}</span>
+      <span className="min-w-0 flex-1">
+        {label}
+        {hint && <span className="block text-xs leading-tight text-gris d:text-[13px]">{hint}</span>}
+      </span>
       <button
         type="button"
         disabled={pending}

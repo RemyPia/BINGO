@@ -21,7 +21,7 @@ const FILTERS: [string, string, string[]][] = [
   ["", "Tout", []],
   ["deces", "Décès", ["events", "event_modifiers"]],
   ["listes", "Listes", ["season_participants"]],
-  ["bareme", "Barème", ["rule_sets", "age_brackets", "modifiers", "selection_criteria"]],
+  ["bareme", "Barème", ["rule_sets", "age_brackets", "modifiers", "selection_criteria", "special_events"]],
   ["joueurs", "Joueurs", ["profiles", "player_pins", "seasons"]],
 ];
 const TAG: Record<string, string> = {
@@ -32,6 +32,7 @@ const TAG: Record<string, string> = {
   age_brackets: "Barème",
   modifiers: "Barème",
   selection_criteria: "Barème",
+  special_events: "Barème",
   profiles: "Joueurs",
   player_pins: "Joueurs",
   seasons: "Saison",

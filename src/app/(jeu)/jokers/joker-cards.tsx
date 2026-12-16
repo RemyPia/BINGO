@@ -5,7 +5,8 @@ import { useState, useTransition } from "react";
 import { JokerBadge } from "@/components/carton";
 import { Stele } from "@/components/stele";
 import type { PlayerJoker } from "@/lib/carton";
-import type { JokerType } from "@/lib/carton-types";
+import { fmtPts, JOKER_LABEL, type JokerType } from "@/lib/carton-types";
+import { parisDay, parisLabel } from "@/lib/dates";
 import { playJoker } from "./actions";
 
 export interface Option {
@@ -19,12 +20,12 @@ export interface TargetPlayer {
   candidates: Option[];
 }
 
-const fmt = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
-const TITLES: Record<JokerType, string> = { countdown: "Compte à rebours", complicite: "Complicité", jeando: "Syndrome Jeand'O" };
+const fmt = (d: string) => parisLabel(d);
 const TEXTS: Record<JokerType, string> = {
   countdown: "Un candidat de ta liste, une date de décès prédite.",
+  creve: "Un candidat de ta liste : il meurt, tu gagnes ; il finit l'année, tu perds.",
   complicite: "Mise sur le candidat d'un autre joueur : s'il meurt, tu touches ses points aussi.",
-  jeando: "Maudis le candidat d'un autre joueur : s'il meurt, ce joueur ne marque rien.",
+  jeando: "Maudis en secret le candidat d'un autre joueur : s'il meurt, ce joueur ne marque rien.",
 };
 const selectCls = "champ appearance-none pr-9";
 const arrow = { backgroundImage: "linear-gradient(45deg,transparent 50%,#ECE6D6 50%),linear-gradient(135deg,#ECE6D6 50%,transparent 50%)", backgroundPosition: "calc(100% - 20px) 50%, calc(100% - 15px) 50%", backgroundSize: "5px 5px", backgroundRepeat: "no-repeat" };
@@ -36,10 +37,10 @@ function Card({ type, badge, children }: { type: JokerType; badge: React.ReactNo
         <span className="hidden d:block">
           <JokerBadge type={type} size={34} />
         </span>
-        <h2 className="titre d:hidden">{TITLES[type]}</h2>
+        <h2 className="titre d:hidden">{JOKER_LABEL[type]}</h2>
         {badge}
       </div>
-      <h2 className="hidden font-titre text-[32px] uppercase leading-[1.05] tracking-[.02em] d:block">{TITLES[type]}</h2>
+      <h2 className="hidden font-titre text-[32px] uppercase leading-[1.05] tracking-[.02em] d:block">{JOKER_LABEL[type]}</h2>
       {children}
     </section>
   );
@@ -57,19 +58,26 @@ const Tag = ({ children, tone }: { children: React.ReactNode; tone: "acide" | "o
 
 export function JokerCards({
   played,
-  countdownPhoto,
+  photos,
   own,
   targets,
-  countdownPoints,
+  shielded,
+  rules,
   deadlines,
+  jeandoOpensAt,
   season,
 }: {
   played: PlayerJoker[];
-  countdownPhoto: string | null;
+  /** Photo de mes candidats, par sélection. */
+  photos: Record<string, string | null>;
   own: Option[];
   targets: TargetPlayer[];
-  countdownPoints: number | null;
+  /** Candidats qui portent un Bernadette ou une Complicité : interdits au Jeand'O. */
+  shielded: string[];
+  rules: { countdown: number; creveBonus: number; creveMalus: number; complicites: number };
   deadlines: Record<JokerType, string | null>;
+  /** Le Jeand'O n'ouvre qu'après la clôture des Complicités. */
+  jeandoOpensAt: string | null;
   season: { start: string; end: string };
 }) {
   const router = useRouter();
@@ -77,122 +85,117 @@ export function JokerCards({
   const [error, setError] = useState<Partial<Record<JokerType, string>>>({});
   const [form, setForm] = useState<Record<string, string>>({});
   const [now] = useState(() => Date.now());
-  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  const submit = (type: JokerType, sel: string, date?: string) =>
+  const set = (patch: Record<string, string>) => setForm((f) => ({ ...f, ...patch }));
+  const submit = (type: JokerType) =>
     start(async () => {
-      const res = await playJoker(type, sel, date);
+      const res = await playJoker(type, form[`${type}-c`], form[`${type}-d`]);
       setError((e) => ({ ...e, [type]: res.error }));
-      if (!res.error) router.refresh();
+      if (!res.error) {
+        set({ [`${type}-c`]: "", [`${type}-p`]: "", [`${type}-d`]: "" });
+        router.refresh();
+      }
     });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDay();
+  const pts = (n: number) => `${n > 0 ? "+" : ""}${fmtPts(n)}`;
 
-  const playedCard = (j: PlayerJoker, photo: string | null) => (
-    <div className="flex items-center gap-3 d:border d:border-[rgba(120,140,220,.25)] d:px-3.5 d:py-3">
-      <Stele photo={photo} name={j.name} w={40} h={46} />
+  const detail = (j: PlayerJoker) => {
+    if (j.type === "countdown") return `Prédit le ${j.predictedDate ? fmt(j.predictedDate) : "?"} · ${fmtPts(rules.countdown)} pts si c'est le bon jour`;
+    if (j.type === "creve") return `${pts(rules.creveBonus)} s'il meurt · ${pts(rules.creveMalus)} s'il finit l'année`;
+    return `chez ${j.targetPlayer ?? "?"}`;
+  };
+  const playedCard = (j: PlayerJoker) => (
+    <div key={j.id} className="flex items-center gap-3 d:border d:border-[rgba(120,140,220,.25)] d:px-3.5 d:py-3">
+      <Stele photo={photos[j.selectionId] ?? null} name={j.name} w={40} h={46} />
       <span className="flex-1">
         <span className="block text-[15px] font-bold">{j.name}</span>
-        <span className="text-[13px] text-gris">
-          {j.type === "countdown"
-            ? `Prédit le ${j.predictedDate ? fmt(j.predictedDate) : "?"}${countdownPoints !== null ? ` · ${countdownPoints} pts si c'est le bon jour` : ""}`
-            : `chez ${j.targetPlayer ?? "?"}`}
-        </span>
+        <span className="text-[13px] text-gris">{detail(j)}</span>
       </span>
     </div>
   );
-  const err = (t: JokerType) =>
-    error[t] && (
-      <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
-        {error[t]}
-      </p>
-    );
-  const deadlineTag = (t: JokerType) => {
-    const d = deadlines[t];
-    if (!d) return null;
-    return new Date(d).getTime() < now ? <Tag tone="os">Clos</Tag> : <Tag tone="os">Avant le {fmt(d)}</Tag>;
-  };
+  const isClosed = (t: JokerType) => !!deadlines[t] && new Date(deadlines[t]!).getTime() < now;
+  const select = (label: string, key: string, options: { id: string; label: string }[], disabled: boolean, also: Record<string, string> = {}) => (
+    <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
+      {label}
+      <select className={selectCls} style={arrow} value={form[key] ?? ""} onChange={(e) => set({ [key]: e.target.value, ...also })} disabled={disabled}>
+        <option value="">Choisir</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
-  const cd = played.find((j) => j.type === "countdown");
-  const targetCard = (type: "complicite" | "jeando") => {
-    const j = played.find((p) => p.type === type);
-    if (j) return <Card type={type} badge={<Tag tone="acide">Joué ✓</Tag>}>{playedCard(j, null)}</Card>;
-    const closed = !!deadlines[type] && new Date(deadlines[type]!).getTime() < now;
+  const card = (type: JokerType, max: number) => {
+    const mine = played.filter((j) => j.type === type);
+    const onOwn = type === "countdown" || type === "creve";
+    const notOpen = type === "jeando" && !!jeandoOpensAt;
+    const disabled = isClosed(type) || notOpen;
+    const full = mine.length >= max;
+    const d = deadlines[type];
+    const badge = full ? (
+      <Tag tone="acide">{onOwn ? "Posé ✓" : "Joué ✓"}</Tag>
+    ) : notOpen ? (
+      <Tag tone="os">Après le {fmt(jeandoOpensAt!)}</Tag>
+    ) : isClosed(type) ? (
+      <Tag tone="os">Clos</Tag>
+    ) : max > 1 ? (
+      <Tag tone="os">
+        {mine.length} / {max}
+        {d ? ` · avant le ${fmt(d)}` : ""}
+      </Tag>
+    ) : d ? (
+      <Tag tone="os">Avant le {fmt(d)}</Tag>
+    ) : null;
     const player = targets.find((t) => t.id === form[`${type}-p`]);
+    const choices = (player?.candidates ?? []).filter((c) => type !== "jeando" || !shielded.includes(c.id));
+    const ready = !!form[`${type}-c`] && (type !== "countdown" || !!form[`${type}-d`]);
     return (
-      <Card type={type} badge={deadlineTag(type)}>
-        <p className="text-sm leading-[1.4] d:text-[15px] d:leading-normal d:text-[#C9C3B6]">{TEXTS[type]}</p>
-        {targets.length === 0 ? (
-          <p className="text-[13px] text-gris">Les listes des autres joueurs seront visibles à la révélation.</p>
-        ) : (
-          <>
-            <div className="flex gap-2 d:flex-col d:gap-4">
-              <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
-                Joueur
-                <select className={selectCls} style={arrow} value={form[`${type}-p`] ?? ""} onChange={(e) => (set(`${type}-p`, e.target.value), set(`${type}-c`, ""))} disabled={closed}>
-                  <option value="">Choisir</option>
-                  {targets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
-                Candidat
-                <select className={selectCls} style={arrow} value={form[`${type}-c`] ?? ""} onChange={(e) => set(`${type}-c`, e.target.value)} disabled={closed || !player}>
-                  <option value="">Choisir</option>
-                  {player?.candidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {err(type)}
-            <button type="button" className="btn btn-rose" disabled={pending || closed || !form[`${type}-c`]} onClick={() => submit(type, form[`${type}-c`])}>
-              Confirmer
-            </button>
-          </>
-        )}
+      <Card type={type} badge={badge}>
+        <p className={`text-sm leading-[1.4] d:block d:text-[15px] d:leading-normal d:text-[#C9C3B6] ${full ? "hidden" : ""}`}>{TEXTS[type]}</p>
+        {mine.map(playedCard)}
+        {!full &&
+          (!onOwn && targets.length === 0 ? (
+            <p className="text-[13px] text-gris">Les listes des autres joueurs seront visibles à la révélation.</p>
+          ) : (
+            <>
+              <div className="flex gap-2 d:gap-4">
+                {onOwn ? (
+                  select("Candidat", `${type}-c`, own, disabled)
+                ) : (
+                  <>
+                    {select("Joueur", `${type}-p`, targets, disabled, { [`${type}-c`]: "" })}
+                    {select("Candidat", `${type}-c`, choices, disabled || !player)}
+                  </>
+                )}
+                {type === "countdown" && (
+                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
+                    Date
+                    <input type="date" className="champ" min={today > season.start ? today : season.start} max={season.end} value={form["countdown-d"] ?? ""} onChange={(e) => set({ "countdown-d": e.target.value })} disabled={disabled} />
+                  </label>
+                )}
+              </div>
+              {error[type] && (
+                <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
+                  {error[type]}
+                </p>
+              )}
+              <button type="button" className="btn btn-rose" disabled={pending || disabled || !ready} onClick={() => submit(type)}>
+                Confirmer
+              </button>
+            </>
+          ))}
       </Card>
     );
   };
 
   return (
-    <div className="flex flex-col gap-2.5 d:grid d:grid-cols-3 d:items-start d:gap-7">
-      {cd ? (
-        <Card type="countdown" badge={<Tag tone="acide">Posé ✓</Tag>}>
-          <p className="hidden text-[15px] leading-normal text-[#C9C3B6] d:block">{TEXTS.countdown}</p>
-          {playedCard(cd, countdownPhoto)}
-        </Card>
-      ) : (
-        <Card type="countdown" badge={deadlineTag("countdown")}>
-          <p className="text-sm leading-[1.4] d:text-[15px] d:leading-normal d:text-[#C9C3B6]">{TEXTS.countdown}</p>
-          <div className="flex gap-2 d:flex-col d:gap-4">
-            <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
-              Candidat
-              <select className={selectCls} style={arrow} value={form["cd-c"] ?? ""} onChange={(e) => set("cd-c", e.target.value)}>
-                <option value="">Choisir</option>
-                {own.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
-              Date
-              <input type="date" className="champ" min={today > season.start ? today : season.start} max={season.end} value={form["cd-d"] ?? ""} onChange={(e) => set("cd-d", e.target.value)} />
-            </label>
-          </div>
-          {err("countdown")}
-          <button type="button" className="btn btn-rose" disabled={pending || !form["cd-c"] || !form["cd-d"]} onClick={() => submit("countdown", form["cd-c"], form["cd-d"])}>
-            Confirmer
-          </button>
-        </Card>
-      )}
-      {targetCard("complicite")}
-      {targetCard("jeando")}
+    <div className="flex flex-col gap-2.5 d:grid d:grid-cols-2 d:items-start d:gap-7">
+      {card("countdown", 1)}
+      {card("creve", 1)}
+      {card("complicite", rules.complicites)}
+      {card("jeando", 1)}
     </div>
   );
 }

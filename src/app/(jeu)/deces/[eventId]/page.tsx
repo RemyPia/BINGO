@@ -5,7 +5,7 @@ import { PierreTombale } from "@/components/candidate-panel";
 import { ChehVote } from "@/components/cheh-vote";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getProfiles, latestRunId } from "@/lib/carton";
-import { ageAt, fmtPts } from "@/lib/carton-types";
+import { ageAt, fmtPts, JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getRuleSet } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,12 +72,16 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
       cur.formula = r.detail.jeandoBy
         ? `Annulé par le Jeand'O de ${name(r.detail.jeandoBy as string)}`
         : r.detail.replacedByCountdown
-          ? "Remplacé par le compte à rebours"
+          ? "Remplacé par Le Bernadette"
           : [fmtX(Number(r.base)), ...factors.map((f) => fmtX(f.x))].join(" × ");
     } else if (r.kind === "joker" && r.detail.joker === "complicite") {
       cur.formula = cur.formula || `Complicité sur la liste de ${name(r.detail.holder as string)}`;
-    } else if (r.kind === "joker" && r.detail.joker === "countdown") {
-      cur.formula = cur.formula ? `${cur.formula} + compte à rebours` : "Compte à rebours";
+    } else if (r.kind === "joker" || r.kind === "special") {
+      const bonus =
+        r.kind === "special"
+          ? (rules?.specialEvents.find((e) => e.code === r.detail.special)?.label ?? "Événement spécial")
+          : JOKER_LABEL[r.detail.joker as JokerType];
+      cur.formula = cur.formula ? `${cur.formula} + ${bonus}` : bonus;
     } else if (r.kind === "cheh_bonus" && !cur.formula) {
       cur.formula = "Bonus Cheh";
     }

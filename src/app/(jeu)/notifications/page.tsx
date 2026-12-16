@@ -51,7 +51,15 @@ function render(n: Notif) {
         href: p.by ? `/joueur/${p.by}` : "/accueil",
         text: (
           <>
-            {b(p.by_pseudo)} a joué {p.joker === "complicite" ? "Complicité" : "Jeand'O"} sur {b(p.name)}.
+            {p.joker === "complicite" ? (
+              <>
+                {b(p.by_pseudo)} a joué Complicité sur {b(p.name)}.
+              </>
+            ) : (
+              <>
+                {b(p.by_pseudo)} avait posé un Jeand&apos;O sur {b(p.name)} : tes points de mort ne comptent pas.
+              </>
+            )}
           </>
         ),
       };

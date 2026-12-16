@@ -2,9 +2,10 @@ import { JokerBadge } from "@/components/carton";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { ResponsiveTabs } from "@/components/tabs";
-import { getProfiles } from "@/lib/carton";
-import { ageAt, type JokerType } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getProfiles, latestRunId } from "@/lib/carton";
+import { ageAt, fmtPts, type JokerType } from "@/lib/carton-types";
+import { getCurrentProfile, getCurrentSeason, getRuleSet } from "@/lib/data";
+import { parisDay } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 interface Cited {
@@ -64,14 +65,16 @@ export default async function StatsPage() {
     );
   }
   const supabase = await createClient();
-  const [{ data: sels }, { data: events }, { data: jokers }] = await Promise.all([
+  const [{ data: sels }, { data: events }, { data: jokers }, ruleSet, { data: specialScores }] = await Promise.all([
     supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path)").eq("season_id", season.id),
     supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed"),
     supabase.from("jokers").select("user_id, type, predicted_date, target_selection_id").eq("season_id", season.id),
+    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+    latestRunId(season.id).then(async (id) => (id ? await supabase.from("scores").select("user_id, points, detail").eq("score_run_id", id).eq("kind", "special") : { data: [] })),
   ]);
   const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
   const dead = new Set((events ?? []).map((e) => e.personality_id));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDay();
 
   const byPerson = new Map<string, Cited>();
   for (const r of rows) {
@@ -87,13 +90,21 @@ export default async function StatsPage() {
   const joueurs = (n: number) => `${n} joueur${n > 1 ? "s" : ""}`;
 
   const selById = new Map(rows.map((r) => [r.id, r]));
-  const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat((jokers ?? []).map((j) => j.user_id)))]);
+  const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat((jokers ?? []).map((j) => j.user_id), (specialScores ?? []).map((s) => s.user_id)))]);
   const pseudo = (id: string) => profiles.get(id)?.pseudo ?? "?";
   const js = (jokers ?? []) as { user_id: string; type: JokerType; predicted_date: string | null; target_selection_id: string }[];
   const countdowns = js
     .filter((j) => j.type === "countdown" && j.predicted_date && j.predicted_date >= today && selById.has(j.target_selection_id))
     .sort((a, b) => a.predicted_date!.localeCompare(b.predicted_date!));
   const targeted = (t: JokerType) => js.filter((j) => j.type === t && selById.has(j.target_selection_id));
+  // Événements spéciaux : qui les a décrochés (total par joueur et par événement)
+  const specials = (ruleSet?.rules.specialEvents ?? []).map((e) => {
+    const won = new Map<string, number>();
+    for (const s of (specialScores ?? []) as { user_id: string; points: number; detail: { special?: string } }[])
+      if (s.detail.special === e.code) won.set(s.user_id, (won.get(s.user_id) ?? 0) + Number(s.points));
+    const x = e as typeof e & { description: string | null; emoji: string | null };
+    return { ...x, won: [...won].sort((a, b) => b[1] - a[1]) };
+  });
   const short = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
   const person = (selId: string) => {
     const s = selById.get(selId)!;
@@ -116,28 +127,60 @@ export default async function StatsPage() {
           <ResponsiveTabs
             panels={[
               {
-                label: "À rebours",
-                content: countdowns.length ? countdowns.map((j) => <JokerRow key={j.target_selection_id} type="countdown" c={person(j.target_selection_id)} sub={pseudo(j.user_id)} right={short(j.predicted_date!)} />) : <Empty>Aucun compte à rebours en cours.</Empty>,
+                label: "Bernadette",
+                content: countdowns.length ? countdowns.map((j) => <JokerRow key={j.target_selection_id} type="countdown" c={person(j.target_selection_id)} sub={pseudo(j.user_id)} right={short(j.predicted_date!)} />) : <Empty>Aucun Bernadette en cours.</Empty>,
+              },
+              {
+                label: "Crève !",
+                title: "Crève, salaud.e !",
+                content: targeted("creve").length ? targeted("creve").map((j) => <JokerRow key={j.user_id} type="creve" c={person(j.target_selection_id)} sub={pseudo(j.user_id)} />) : <Empty>Aucun Crève, salaud.e ! posé.</Empty>,
               },
               {
                 label: "Jeand'O",
                 content: targeted("jeando").length ? (
                   targeted("jeando").map((j) => <JokerRow key={j.user_id} type="jeando" c={person(j.target_selection_id)} sub={`${pseudo(j.user_id)} → ${pseudo(selById.get(j.target_selection_id)!.user_id)}`} />)
                 ) : (
-                  <Empty>Aucun Jeand&apos;O joué.</Empty>
+                  <Empty>Les Jeand&apos;O restent secrets jusqu&apos;au décès.</Empty>
                 ),
               },
               {
                 label: "Complicités",
                 content: targeted("complicite").length ? (
-                  targeted("complicite").map((j) => <JokerRow key={j.user_id} type="complicite" c={person(j.target_selection_id)} sub={`${pseudo(j.user_id)} → ${pseudo(selById.get(j.target_selection_id)!.user_id)}`} />)
+                  targeted("complicite").map((j) => <JokerRow key={j.target_selection_id + j.user_id} type="complicite" c={person(j.target_selection_id)} sub={`${pseudo(j.user_id)} → ${pseudo(selById.get(j.target_selection_id)!.user_id)}`} />)
                 ) : (
                   <Empty>Aucune complicité jouée.</Empty>
                 ),
               },
             ]}
+            cols={2}
           />
         </section>
+        {specials.length > 0 && (
+          <section className="flex flex-col gap-2.5 d:gap-6">
+            <h2 className="titre d:font-titre d:text-[30px]">Événements spéciaux</h2>
+            <div className="glass">
+              {specials.map((e) => (
+                <div key={e.code} className="ligne flex min-h-[52px] items-center gap-3 px-3 py-2 d:min-h-[60px] d:px-4">
+                  <span aria-hidden="true" className="w-7 shrink-0 text-center text-xl">
+                    {e.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold">{e.label}</span>
+                    <span className="block text-xs text-gris d:text-[13px]">{e.description}</span>
+                  </span>
+                  <span className="flex flex-col items-end text-right text-[13px]">
+                    {e.won.length === 0 && <span className="text-gris">À venir</span>}
+                    {e.won.map(([id, points]) => (
+                      <span key={id} className="whitespace-nowrap">
+                        {pseudo(id)} <b className={points < 0 ? "text-rose" : "text-acide"}>{points > 0 ? `+${fmtPts(points)}` : fmtPts(points)}</b>
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </Body>
     </Page>
   );

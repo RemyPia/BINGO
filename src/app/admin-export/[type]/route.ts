@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getProfiles } from "@/lib/carton";
+import { JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,9 +44,9 @@ export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">)
     rows = [["Décès", "Joueur", "Vote", "Date"], ...list.map((v) => [v.events.personalities.display_name, p.get(v.user_id)?.pseudo ?? "?", v.vote ? "oui" : "non", v.voted_at])];
   } else if (type === "jokers") {
     const { data } = await supabase.from("jokers").select("user_id, type, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personalities (display_name))").eq("season_id", season.id);
-    const list = (data ?? []) as unknown as { user_id: string; type: string; predicted_date: string | null; selections: { user_id: string; personalities: { display_name: string } } }[];
+    const list = (data ?? []) as unknown as { user_id: string; type: JokerType; predicted_date: string | null; selections: { user_id: string; personalities: { display_name: string } } }[];
     const p = await getProfiles([...new Set(list.flatMap((j) => [j.user_id, j.selections.user_id]))]);
-    rows = [["Joueur", "Joker", "Candidat", "Liste de", "Date prédite"], ...list.map((j) => [p.get(j.user_id)?.pseudo ?? "?", j.type, j.selections.personalities.display_name, p.get(j.selections.user_id)?.pseudo ?? "?", j.predicted_date])];
+    rows = [["Joueur", "Joker", "Candidat", "Liste de", "Date prédite"], ...list.map((j) => [p.get(j.user_id)?.pseudo ?? "?", JOKER_LABEL[j.type], j.selections.personalities.display_name, p.get(j.selections.user_id)?.pseudo ?? "?", j.predicted_date])];
   } else {
     return new NextResponse("Export inconnu.", { status: 404 });
   }

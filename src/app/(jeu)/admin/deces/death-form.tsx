@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Stele } from "@/components/stele";
 import { ageAt, fmtPts } from "@/lib/carton-types";
 import { birthLong } from "@/lib/identity";
-import { deleteDeath, saveDeath, searchPersons, type PersonHit } from "./actions";
+import { deleteDeath, saveDeath, searchPersons, type DeathOption, type PersonHit } from "./actions";
 
 export interface ModDef {
   code: string;
@@ -14,6 +14,10 @@ export interface ModDef {
   multiplier: number | null;
   stackGroup: string | null;
   stackPolicy: "best" | "worst" | "stack";
+}
+/** Malus automatique à partir de `min` listes. */
+export interface AutoModDef extends ModDef {
+  min: number;
 }
 export interface BracketDef {
   label: string;
@@ -31,9 +35,13 @@ export function DeathForm({
   confirmed,
   person: initialPerson,
   date: initialDate,
+  announced: initialAnnounced = "",
+  relativeId: initialRelative = "",
   selected: initialSelected,
   mods,
-  evidence,
+  shared,
+  deaths,
+  seasonStart,
   brackets,
   basePoints,
   combineMode,
@@ -42,9 +50,14 @@ export function DeathForm({
   confirmed?: boolean;
   person: PersonHit | null;
   date: string;
+  announced?: string;
+  relativeId?: string;
   selected: string[];
   mods: ModDef[];
-  evidence: ModDef | null;
+  shared: AutoModDef[];
+  /** Décès déjà confirmés (choix du proche pour « En famille »). */
+  deaths: DeathOption[];
+  seasonStart: string;
   brackets: BracketDef[];
   basePoints: number;
   combineMode: "multiply" | "add";
@@ -54,6 +67,8 @@ export function DeathForm({
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<PersonHit[]>([]);
   const [date, setDate] = useState(initialDate);
+  const [announced, setAnnounced] = useState(initialAnnounced);
+  const [relativeId, setRelativeId] = useState(initialRelative);
   const [selected, setSelected] = useState<string[]>(initialSelected);
   const [last, setLast] = useState<string | null>(initialSelected[0] ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -78,10 +93,11 @@ export function DeathForm({
   const factors: F[] = [];
   if (bracket) factors.push({ code: "age", label: "Tranche d'âge", x: bracket.multiplier ?? 1, group: bracket.stackGroup, note: bracket.label });
   for (const m of mods) if (selected.includes(m.code) && m.multiplier !== null) factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup });
-  const shared = person && person.lists >= 2 && evidence?.multiplier != null;
-  if (shared) factors.push({ code: "evidence", label: evidence!.label, x: evidence!.multiplier!, group: evidence!.stackGroup, note: `dans ${person!.lists} listes` });
+  for (const m of shared)
+    if (person && person.lists >= m.min && m.multiplier !== null)
+      factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup, note: `dans ${person.lists} listes` });
   const policies = new Map<string, string>();
-  for (const m of mods) if (m.stackGroup) policies.set(m.stackGroup, m.stackPolicy);
+  for (const m of [...mods, ...shared]) if (m.stackGroup) policies.set(m.stackGroup, m.stackPolicy);
   const kept: F[] = [];
   const groups = new Map<string, F[]>();
   for (const f of factors) {
@@ -94,14 +110,17 @@ export function DeathForm({
     else kept.push(list.reduce((a, b) => (p === "best" ? (b.x > a.x ? b : a) : b.x < a.x ? b : a)));
   }
   const xs = kept.map((f) => f.x);
-  const mult = combineMode === "multiply" ? xs.reduce((a, b) => a * b, 1) : Math.max(0, 1 + xs.reduce((a, b) => a + (b - 1), 0));
-  const total = Math.round(basePoints * mult * 100) / 100;
+  const mult = xs.includes(0) ? 0 : combineMode === "multiply" ? xs.reduce((a, b) => a * b, 1) : Math.max(0, 1 + xs.reduce((a, b) => a + (b - 1), 0));
+  const zombie = !!date && date < seasonStart;
+  const total = zombie ? 0 : Math.round(basePoints * mult * 100) / 100;
+  const family = selected.includes("en_famille");
+  const relatives = deaths.filter((d) => d.id !== eventId && d.date <= date && d.date >= seasonStart);
   const lastMod = mods.find((m) => m.code === last && selected.includes(m.code));
 
   const save = (confirm: boolean) =>
     start(async () => {
       setError(null);
-      const res = await saveDeath({ id: eventId, personalityId: person?.id ?? "", date, modifiers: selected, confirm });
+      const res = await saveDeath({ id: eventId, personalityId: person?.id ?? "", date, announced, relativeId, modifiers: selected, confirm });
       if (res?.error) setError(res.error);
     });
 
@@ -162,7 +181,13 @@ export function DeathForm({
               Âge calculé
               <span className="champ flex items-center normal-case tracking-normal d:font-titre d:text-2xl">{age !== null ? `${age} ans` : "—"}</span>
             </div>
+            <label className={fld}>
+              Annonce officielle
+              <input type="date" value={announced} min={date} onChange={(e) => setAnnounced(e.target.value)} className="champ normal-case tracking-normal" />
+            </label>
+            <p className="self-end pb-3 text-xs leading-tight text-gris d:text-[13px]">Si l&apos;annonce tombe un autre jour : elle compte aussi pour Le Bernadette.</p>
           </div>
+          {zombie && <p className="border border-jaune px-3 py-2 text-sm text-jaune">Mort avant le début de la saison : Zombie, malus de sélection et aucun point de mort.</p>}
         </section>
 
         <section className="flex flex-col gap-2.5 d:glass d:gap-4 d:px-6 d:pb-6 d:pt-[22px]">
@@ -183,6 +208,19 @@ export function DeathForm({
               );
             })}
           </div>
+          {family && (
+            <label className={fld}>
+              Proche mort avant
+              <select value={relativeId} onChange={(e) => setRelativeId(e.target.value)} className="champ normal-case tracking-normal">
+                <option value="">Choisir</option>
+                {relatives.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {lastMod && (
             <div className="glass flex items-center justify-between gap-3 border-acide px-3 py-2.5 text-[13px] d:border-0 d:bg-transparent d:px-0 d:py-0 d:text-sm">
               <span>
@@ -207,16 +245,16 @@ export function DeathForm({
               <div key={f.code} className={`ligne flex min-h-10 items-center justify-between gap-2 text-[13px] d:min-h-[50px] d:text-[15px] ${kept.includes(f) ? "" : "opacity-50 line-through"}`}>
                 <span>
                   <b>{f.label}</b>
-                  {f.note && <span className="text-gris"> · {f.note}</span>}
+                  {(f.note || f.code === "en_famille") && <span className="text-gris"> · {f.note ?? "joueurs qui ont les deux"}</span>}
                 </span>
-                <span className={`font-titre text-xl d:text-2xl ${f.x < 1 && f.code === "evidence" ? "text-rose d:text-os" : ""}`}>{fmtX(f.x)}</span>
+                <span className={`font-titre text-xl d:text-2xl ${f.x < 1 && shared.some((m) => m.code === f.code) ? "text-rose d:text-os" : ""}`}>{fmtX(f.x)}</span>
               </div>
             ))}
             <div className="ligne flex min-h-10 items-center justify-between gap-2 text-[13px] d:min-h-[50px] d:text-[15px]">
               <span>
                 <b>Cheh</b> <span className="text-gris">· après le vote des joueurs</span>
               </span>
-              <span className="font-titre text-lg uppercase text-gris d:text-xl d:normal-case d:text-jaune">en attente</span>
+              <span className="whitespace-nowrap font-titre text-lg uppercase text-gris d:text-xl d:normal-case d:text-jaune">en attente</span>
             </div>
             <div className="flex items-center justify-between gap-3 pb-2 pt-3 d:pt-4">
               <span className="font-label text-[13px] uppercase leading-tight tracking-[.06em] d:text-gris">

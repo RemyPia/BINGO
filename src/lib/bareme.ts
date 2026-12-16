@@ -15,6 +15,10 @@ export async function getBaremeData(ruleSetId: string): Promise<BaremeData | nul
     selectionCap: rules.selectionCap,
     countdownPoints: rules.countdownPoints,
     countdownAddsToDeath: rules.countdownAddsToDeath,
+    creveBonus: rules.creveBonus,
+    creveMalus: rules.creveMalus,
+    complicitePerPlayer: rules.complicitePerPlayer,
+    jeandoMaxPerList: rules.jeandoMaxPerList,
     chehThreshold: rules.chehThreshold,
     chehBase: rules.chehBase,
     chehBonusIncludesHolder: rules.chehBonusIncludesHolder,
@@ -32,6 +36,10 @@ export async function getBaremeData(ruleSetId: string): Promise<BaremeData | nul
     criteria: rules.criteria.map((c) => {
       const x = c as typeof c & { id: string; description: string | null };
       return { id: x.id, label: c.label, description: x.description, points: c.points, evaluation: c.evaluation };
+    }),
+    specials: rules.specialEvents.map((e) => {
+      const x = e as typeof e & { id: string; description: string | null; emoji: string | null };
+      return { id: x.id, label: e.label, description: x.description, emoji: x.emoji, points: e.points };
     }),
   };
 }

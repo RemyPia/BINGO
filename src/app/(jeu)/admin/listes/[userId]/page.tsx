@@ -5,7 +5,8 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { birthLong, countries } from "@/lib/identity";
-import { formatPts, getFullList, selectionPoints } from "@/lib/lists";
+import { formatPts, getFullList, seasonRefDate, selectionPoints } from "@/lib/lists";
+import { CROSS_LIST_CRITERIA } from "@/lib/scoring/criteria";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDay, getQueue, Queue, STATUS } from "../queue";
@@ -41,13 +42,14 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
     getQueue(season.id),
   ]);
   const awards = (awardRows ?? []).map((a) => ({ userId, criterionCode: a.criterion_code, awarded: a.awarded }));
-  const points = selectionPoints(rules, candidates, categories.length, awards);
+  const points = selectionPoints(rules, candidates, categories.length, seasonRefDate(season), awards);
 
   const created = candidates.filter((c) => c.createdByPlayer);
   const dead = candidates.filter((c) => c.deathDate);
   const insider = candidates.filter((c) => c.isInsider);
   const toCheck = candidates.filter((c) => c.createdByPlayer || c.deathDate || c.isInsider || c.isPrivate || !c.photo);
   const adminCriteria = (rules?.criteria ?? []).filter((c) => c.evaluation === "admin");
+  const later = (rules?.criteria ?? []).filter((c) => CROSS_LIST_CRITERIA.includes(c.code)).map((c) => c.label);
   const decided = participant.status !== "submitted";
   const st = STATUS[participant.status];
   const position = queue.findIndex((r) => r.user_id === userId) + 1;
@@ -103,19 +105,28 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
               </div>
               <ul className="glass flex flex-col gap-1 px-3.5 py-2.5 d:gap-3 d:border-0 d:bg-transparent d:p-0">
                 {points.awarded.length === 0 && adminCriteria.length === 0 && <li className="text-sm text-gris">Aucun critère rempli.</li>}
-                {points.awarded.map((a) => (
+                {points.awarded
+                  .filter((a) => !adminCriteria.some((c) => c.code === a.code))
+                  .map((a) => (
                   <li key={a.code} className="flex items-center gap-2.5 text-sm d:gap-3 d:text-[15px]">
-                    <span aria-hidden="true" className="font-bold text-acide d:flex d:h-6 d:w-6 d:items-center d:justify-center d:bg-acide d:text-sm d:text-[#0B1405]">
-                      ✓
+                    <span
+                      aria-hidden="true"
+                      className={`font-bold d:flex d:h-6 d:w-6 d:items-center d:justify-center d:text-sm ${a.points < 0 ? "text-rose d:bg-rose d:text-[#160611]" : "text-acide d:bg-acide d:text-[#0B1405]"}`}
+                    >
+                      {a.points < 0 ? "−" : "✓"}
                     </span>
                     <span className="flex-1">{a.label}</span>
-                    <span className="font-titre text-lg text-acide d:text-[22px]">+{formatPts(a.points)}</span>
+                    <span className={`font-titre text-lg d:text-[22px] ${a.points < 0 ? "text-rose" : "text-acide"}`}>
+                      {a.points > 0 ? "+" : ""}
+                      {formatPts(a.points)}
+                    </span>
                   </li>
                 ))}
                 {adminCriteria.map((c) => (
-                  <AwardToggle key={c.code} userId={userId} code={c.code} label={c.label} points={c.points} awarded={awards.some((a) => a.criterionCode === c.code && a.awarded)} />
+                  <AwardToggle key={c.code} userId={userId} code={c.code} label={c.label} hint={(c as typeof c & { description?: string | null }).description ?? null} points={c.points} awarded={awards.some((a) => a.criterionCode === c.code && a.awarded)} />
                 ))}
               </ul>
+              {later.length > 0 && <p className="text-xs text-gris d:text-[13px]">{later.join(", ")} : calculés une fois toutes les listes validées.</p>}
             </section>
 
             <section className="flex flex-col gap-2 d:glass d:gap-0">

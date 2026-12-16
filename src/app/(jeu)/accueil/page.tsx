@@ -4,7 +4,7 @@ import { ChehBanner } from "@/components/cheh-banner";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
 import { getCarton } from "@/lib/carton";
-import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet } from "@/lib/data";
 import { evolutionLabel, getJokerDeadline, getOpenCheh, getRankEvolution } from "@/lib/game";
 
 export default async function AccueilPage() {
@@ -18,11 +18,12 @@ export default async function AccueilPage() {
       </main>
     );
   }
+  const ruleSetPromise = season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null);
   const [{ items }, ranking, cheh, deadline, evo] = await Promise.all([
     getCarton(season, profile.id),
     getRanking(season.id),
     getOpenCheh(season, profile.id),
-    getJokerDeadline(season, profile.id),
+    ruleSetPromise.then((r) => getJokerDeadline(season, profile.id, r?.rules.complicitePerPlayer ?? 2)),
     getRankEvolution(season.id),
   ]);
   const me = ranking.find((r) => r.user_id === profile.id);

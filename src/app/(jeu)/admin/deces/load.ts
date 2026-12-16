@@ -1,7 +1,10 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentSeason, getRuleSet } from "@/lib/data";
-import type { BracketDef, ModDef } from "./death-form";
+import { parisDay } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/server";
+import type { DeathOption } from "./actions";
+import type { AutoModDef, BracketDef, ModDef } from "./death-form";
 
 /** Contexte des écrans Décès (admin) : saison et barème, en forme pour le formulaire. */
 export async function loadDeathContext() {
@@ -14,8 +17,17 @@ export async function loadDeathContext() {
   const mods: ModDef[] = (rules?.modifiers ?? [])
     .filter((m) => m.source === "admin")
     .map((m) => ({ code: m.code, label: m.label, description: (m as { description?: string | null }).description ?? null, multiplier: m.multiplier, stackGroup: m.stackGroup, stackPolicy: m.stackPolicy }));
-  const ev = rules?.modifiers.find((m) => m.source === "auto_shared");
-  const evidence: ModDef | null = ev ? { code: ev.code, label: ev.label, description: null, multiplier: ev.multiplier, stackGroup: ev.stackGroup, stackPolicy: ev.stackPolicy } : null;
+  // L'évidence même, Normie : selon le nombre de listes où figure le candidat
+  const shared: AutoModDef[] = (rules?.modifiers ?? [])
+    .filter((m) => m.source === "auto_shared")
+    .map((m) => ({ code: m.code, label: m.label, description: null, multiplier: m.multiplier, stackGroup: m.stackGroup, stackPolicy: m.stackPolicy, min: m.params?.min ?? 2 }));
   const brackets: BracketDef[] = (rules?.ageBrackets ?? []).map((b) => ({ label: b.label, minAge: b.minAge, maxAge: b.maxAge, multiplier: b.multiplier, stackGroup: b.stackGroup }));
-  return { season, mods, evidence, brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
+  const supabase = await createClient();
+  const { data } = await supabase.from("events").select("id, death_date, personalities (display_name)").eq("season_id", season.id).eq("status", "confirmed").order("death_date", { ascending: false });
+  const deaths: DeathOption[] = ((data ?? []) as unknown as { id: string; death_date: string; personalities: { display_name: string } }[]).map((e) => ({
+    id: e.id,
+    name: e.personalities.display_name,
+    date: e.death_date,
+  }));
+  return { season, mods, shared, deaths, seasonStart: parisDay(season.starts_at), brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
 }

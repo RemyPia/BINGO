@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ageAt, combine, computeScores } from "./engine";
+import { ageAt, combine, computeScores, isBirthday } from "./engine";
+import { distinctNationalities } from "./criteria";
 import { DEFAULT_RULE_SET } from "./defaults";
 import type { DeathEvent, Joker, Personality, RuleSet, ScoringInput, Selection } from "./types";
 
@@ -19,7 +20,7 @@ function makePeople(prefix: string, n: number, overrides: Partial<Personality> =
 
 function baseInput(partial: Partial<ScoringInput> = {}): ScoringInput {
   return {
-    ruleSet: { ...DEFAULT_RULE_SET, criteria: [] },
+    ruleSet: { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [] },
     chehMode: "vote",
     participants: ["zoe", "tonton"],
     personalities: [],
@@ -28,6 +29,8 @@ function baseInput(partial: Partial<ScoringInput> = {}): ScoringInput {
     events: [],
     adminAwards: [],
     categoriesCount: 10,
+    season: { year: 2027, start: "2027-01-01", end: "2027-12-31" },
+    today: "2027-07-01",
     ...partial,
   };
 }
@@ -67,7 +70,7 @@ describe("âge", () => {
 });
 
 describe("combinaison des multiplicateurs", () => {
-  it("multiplie en mode multiply : 35 ans assassiné = 10 × 3 × 5 = 150", () => {
+  it("multiplie en mode multiply : 35 ans assassiné = 10 × 3 × 3 = 90", () => {
     const r = computeScores(
       baseInput({
         personalities: [person("p", "1992-01-01")],
@@ -75,7 +78,7 @@ describe("combinaison des multiplicateurs", () => {
         events: [death("p", "2027-05-01", { modifierCodes: ["pas_naturel"] })],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(150);
+    expect(deathPoints(r, "zoe")).toBe(90);
   });
 
   it("additionne les écarts en mode add (hypothèse provisoire)", () => {
@@ -85,7 +88,7 @@ describe("combinaison des multiplicateurs", () => {
   });
 
   it("change de résultat sans toucher au code quand le barème change", () => {
-    const rules: RuleSet = { ...DEFAULT_RULE_SET, criteria: [], combineMode: "add", basePoints: 20 };
+    const rules: RuleSet = { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [], combineMode: "add", basePoints: 20 };
     const r = computeScores(
       baseInput({
         ruleSet: rules,
@@ -94,7 +97,7 @@ describe("combinaison des multiplicateurs", () => {
         events: [death("p", "2027-05-01", { modifierCodes: ["pas_naturel"] })],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(140);
+    expect(deathPoints(r, "zoe")).toBe(100);
   });
 });
 
@@ -129,19 +132,20 @@ describe("règles de cumul", () => {
         events: [death("p", "2027-05-01", { modifierCodes: ["trou_secu"] })],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(3);
+    expect(deathPoints(r, "zoe")).toBe(2);
   });
 
-  it("signale la tranche 90-99 ans non arrêtée et applique ×1", () => {
+  it("signale une tranche sans valeur et applique ×1", () => {
     const r = computeScores(
       baseInput({
+        ruleSet: { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [], ageBrackets: DEFAULT_RULE_SET.ageBrackets.map((b) => (b.code === "schnock" ? { ...b, multiplier: null } : b)) },
         personalities: [person("p", "1932-01-01")],
         selections: [sel("s", "zoe", "p")],
         events: [death("p", "2027-05-01")],
       }),
     );
     expect(deathPoints(r, "zoe")).toBe(10);
-    expect(r.warnings).toContain("age_bracket_undefined:nonagenaire");
+    expect(r.warnings).toContain("age_bracket_undefined:schnock");
   });
 
   it("Délit d'initié multiplie par 3", () => {
@@ -165,8 +169,8 @@ describe("L'évidence même", () => {
         events: [death("p", "2027-05-01")],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(6);
-    expect(deathPoints(r, "tonton")).toBe(6);
+    expect(deathPoints(r, "zoe")).toBe(5);
+    expect(deathPoints(r, "tonton")).toBe(5);
   });
 
   it("une personnalité choisie par tous meurt : tout le monde marque, à égalité", () => {
@@ -179,7 +183,7 @@ describe("L'évidence même", () => {
         events: [death("p", "2027-05-01")],
       }),
     );
-    expect(r.rankings.every((row) => row.totalPoints === 18 && row.rank === 1)).toBe(true);
+    expect(r.rankings.every((row) => row.totalPoints === 15 && row.rank === 1)).toBe(true);
   });
 });
 
@@ -203,7 +207,7 @@ describe("jokers", () => {
     const jokers: Joker[] = [{ userId: "zoe", type: "countdown", targetSelectionId: "sz", predictedDate: "2027-05-01" }];
     const r = computeScores(
       baseInput({
-        ruleSet: { ...DEFAULT_RULE_SET, criteria: [], countdownAddsToDeath: false },
+        ruleSet: { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [], countdownAddsToDeath: false },
         personalities: people,
         selections,
         jokers,
@@ -235,8 +239,8 @@ describe("jokers", () => {
       }),
     );
     expect(deathPoints(r, "zoe")).toBe(0);
-    expect(deathPoints(r, "tonton")).toBe(6);
-    expect(deathPoints(r, "corbillard")).toBe(6);
+    expect(deathPoints(r, "tonton")).toBe(5);
+    expect(deathPoints(r, "corbillard")).toBe(5);
   });
 });
 
@@ -283,8 +287,9 @@ describe("points de sélection", () => {
       }),
     );
     const line = r.scores.find((s) => s.kind === "selection")!;
-    // Girl Power 3 + Millésimé 3 + Astrologie 4 + Nationalisme 2 + Bonne étoile 3 = 15, plafonné à 5
-    expect(line.base).toBe(15);
+    // Girl Power 3 + Millésimé 3 + Astrologie 3 + Nationalisme 2 + Bonne étoile 2 + Hipster 2
+    // + Midi les zouzous 1 + Des chiffres et des lettres 1 = 17, plafonné à 5
+    expect(line.base).toBe(17);
     expect(line.points).toBe(5);
   });
 
@@ -308,7 +313,6 @@ describe("classement", () => {
     const r = computeScores(
       baseInput({
         participants: ["zoe", "tonton", "corbillard"],
-        ruleSet: { ...DEFAULT_RULE_SET, criteria: [] },
         personalities: people,
         selections: [sel("a", "zoe", "p1"), sel("b", "zoe", "p2"), sel("c", "tonton", "p3")],
         events: [death("p1", "2027-02-01"), death("p2", "2027-03-01"), death("p3", "2027-04-01")],
@@ -320,5 +324,228 @@ describe("classement", () => {
       ["zoe", 2],
       ["corbillard", 3],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Règles 2027
+// ---------------------------------------------------------------------------
+const only = (...codes: string[]): RuleSet => ({ ...DEFAULT_RULE_SET, criteria: [], specialEvents: DEFAULT_RULE_SET.specialEvents.filter((e) => codes.includes(e.code)) });
+const withCriteria = (...codes: string[]): RuleSet => ({ ...DEFAULT_RULE_SET, specialEvents: [], criteria: DEFAULT_RULE_SET.criteria.filter((c) => codes.includes(c.code)) });
+const specialOf = (r: ReturnType<typeof computeScores>, code: string) =>
+  Object.fromEntries(r.scores.filter((s) => s.detail.special === code).map((s) => [s.userId, s.points]));
+
+describe("points de mort 2027", () => {
+  const one = (birth: string, codes: string[] = []) =>
+    deathPoints(computeScores(baseInput({ personalities: [person("p", birth)], selections: [sel("s", "zoe", "p")], events: [death("p", "2027-06-15", { modifierCodes: codes })] })), "zoe");
+
+  it.each([
+    ["2009-06-16", 50], // 17 ans
+    ["2009-06-15", 30], // 18 ans ce jour-là
+    ["1987-06-16", 30], // 39 ans
+    ["1987-06-15", 15], // 40 ans
+    ["1967-06-16", 15], // 59 ans
+    ["1967-06-15", 10], // 60 ans
+    ["1947-06-15", 8], // 80 ans
+    ["1937-06-15", 6], // 90 ans
+    ["1927-06-15", 2], // 100 ans
+  ])("né le %s : %d points", (birth, points) => expect(one(birth)).toBe(points));
+
+  it.each([
+    ["pas_naturel", 30],
+    ["deloyal", 100],
+    ["strike", 50],
+    ["contre_son_camp", 30],
+    ["iatrogenese", 20],
+    ["en_retard", 20],
+    ["mourir_sur_scene", 40],
+    ["darwin_award", 30],
+    ["hubris", 50],
+    ["trou_secu", 8],
+    ["injection_letale", 0],
+  ])("%s à 60 ans : %d points", (code, points) => expect(one("1967-06-15", [code])).toBe(points));
+
+  it("les bonus se combinent, l'injection létale annule tout", () => {
+    expect(one("1990-01-01", ["hubris", "mourir_sur_scene"])).toBe(600);
+    expect(one("1990-01-01", ["hubris", "injection_letale"])).toBe(0);
+    expect(combine([3, 0], "add")).toBe(0);
+  });
+
+  it("Normie remplace L'évidence même à partir de 10 joueurs", () => {
+    const at = (n: number) => {
+      const players = Array.from({ length: n }, (_, i) => `j${i}`);
+      const r = computeScores(baseInput({ participants: players, personalities: [person("p", "1960-01-01")], selections: players.map((u) => sel(`s-${u}`, u, "p")), events: [death("p", "2027-05-01")] }));
+      return deathPoints(r, "j0");
+    };
+    expect(at(9)).toBe(5);
+    expect(at(10)).toBe(3);
+  });
+
+  it("En famille : seulement pour le joueur qui avait les deux, au second décès", () => {
+    const r = computeScores(
+      baseInput({
+        personalities: [person("pere", "1960-01-01"), person("fils", "1960-01-01")],
+        selections: [sel("a", "zoe", "pere"), sel("b", "zoe", "fils"), sel("c", "tonton", "fils")],
+        events: [death("pere", "2027-02-01"), death("fils", "2027-03-01", { modifierCodes: ["en_famille"], relativeEventId: "e-pere" })],
+      }),
+    );
+    expect(deathPoints(r, "zoe")).toBe(10 + 25); // 10 × 5 × 0,5 (L'évidence même)
+    expect(deathPoints(r, "tonton")).toBe(5);
+  });
+});
+
+describe("points de sélection 2027", () => {
+  const list = (rules: RuleSet, mine: Personality[], extra: Partial<ScoringInput> = {}) => {
+    const r = computeScores(
+      baseInput({ ruleSet: rules, participants: ["zoe"], personalities: mine, selections: mine.map((p, i) => sel(`s${i}`, "zoe", p.id)), ...extra }),
+    );
+    return r.scores.find((s) => s.kind === "selection" && s.userId === "zoe")?.points ?? 0;
+  };
+
+  it("Zombie : -1 par candidat mort avant la saison, sans points de mort", () => {
+    const people = makePeople("z", 20);
+    const input = { events: [death("z0", "2026-12-30"), death("z1", "2020-01-01")] };
+    expect(list(withCriteria("zombie"), people, input)).toBe(-2);
+    const r = computeScores(baseInput({ participants: ["zoe"], personalities: people, selections: people.map((p, i) => sel(`s${i}`, "zoe", p.id)), ...input }));
+    expect(deathPoints(r, "zoe")).toBe(0);
+    expect(r.rankings[0].deathsCount).toBe(0);
+  });
+
+  it("Monomaniaque se cumule avec Entresoi", () => {
+    const rules = withCriteria("monomaniaque", "entresoi");
+    expect(list(rules, makePeople("m", 20, { categoryId: "c1" }))).toBe(3);
+    expect(list(rules, makePeople("m", 20).map((p, i) => ({ ...p, categoryId: `c${i % 3}` })))).toBe(1);
+    expect(list(rules, makePeople("m", 20).map((p, i) => ({ ...p, categoryId: `c${i % 4}` })))).toBe(0);
+  });
+
+  it("Hipster, Midi les zouzous, Des chiffres et des lettres comparent toutes les listes", () => {
+    const people = [person("jeune", "2005-01-01"), person("vieux", "1925-01-01"), person("milieu", "1960-01-01"), person("autre", "1970-01-01")];
+    const r = computeScores(
+      baseInput({
+        ruleSet: withCriteria("hipster", "midi_zouzous", "chiffres_lettres"),
+        participants: ["zoe", "tonton", "corbillard"],
+        personalities: people,
+        selections: [sel("a", "zoe", "jeune"), sel("b", "zoe", "milieu"), sel("c", "tonton", "vieux"), sel("d", "tonton", "milieu"), sel("e", "corbillard", "autre")],
+      }),
+    );
+    expect(Object.fromEntries(r.scores.map((s) => [s.userId, s.points]))).toEqual({ zoe: 1, tonton: 1, corbillard: 2 });
+  });
+
+  it("Auberge espagnole : un binational ne compte que pour une nationalité", () => {
+    expect(distinctNationalities([["FR", "BE"], ["FR"], ["BE"]])).toBe(2);
+    expect(distinctNationalities([["FR", "BE"], ["FR"]])).toBe(2);
+    const six = Array.from({ length: 6 }, (_, i) => person(`d${i}`, "1950-01-01", { nationalities: [`A${i}`, `B${i}`] }));
+    expect(list(withCriteria("auberge_espagnole"), six)).toBe(0);
+  });
+
+  it("le total est plafonné à 39", () => {
+    expect(DEFAULT_RULE_SET.selectionCap).toBe(39);
+  });
+});
+
+describe("jokers 2027", () => {
+  const people = [person("p", "1960-01-01"), person("q", "1960-01-01")];
+  const selections = [sel("sz", "zoe", "p"), sel("st", "tonton", "q")];
+
+  it("Le Bernadette accepte la date de l'annonce officielle", () => {
+    const jokers: Joker[] = [{ userId: "zoe", type: "countdown", targetSelectionId: "sz", predictedDate: "2027-05-03" }];
+    const events = [death("p", "2027-05-01", { announcedDate: "2027-05-03" })];
+    expect(total(computeScores(baseInput({ personalities: people, selections, jokers, events })), "zoe")).toBe(111);
+  });
+
+  it("Crève, salaud.e ! : +10 au décès, -10 si le candidat finit l'année", () => {
+    const jokers: Joker[] = [{ userId: "zoe", type: "creve", targetSelectionId: "sz" }];
+    const base = { personalities: people, selections, jokers };
+    expect(total(computeScores(baseInput({ ...base, events: [death("p", "2027-05-01")] })), "zoe")).toBe(20);
+    expect(total(computeScores(baseInput({ ...base, today: "2027-12-31" })), "zoe")).toBe(0);
+    expect(total(computeScores(baseInput({ ...base, today: "2028-01-01" })), "zoe")).toBe(-10);
+  });
+
+  it("deux Complicités rapportent chacune les points du titulaire", () => {
+    const jokers: Joker[] = [
+      { userId: "corbillard", type: "complicite", targetSelectionId: "sz" },
+      { userId: "corbillard", type: "complicite", targetSelectionId: "st" },
+    ];
+    const r = computeScores(baseInput({ participants: ["zoe", "tonton", "corbillard"], personalities: people, selections, jokers, events: [death("p", "2027-05-01"), death("q", "2027-06-01", { modifierCodes: ["hubris"] })] }));
+    expect(total(r, "corbillard")).toBe(60);
+  });
+});
+
+describe("événements spéciaux", () => {
+  const players = ["a", "b", "c"];
+  const people = ["p1", "p2", "p3"].map((id) => person(id, "1960-01-01"));
+  const selections = [sel("sa", "a", "p1"), sel("sb", "b", "p2"), sel("sc", "c", "p3")];
+  const run = (code: string, today: string, events: DeathEvent[], extra: Partial<ScoringInput> = {}) =>
+    specialOf(computeScores(baseInput({ ruleSet: only(code), participants: players, personalities: people, selections, today, events, ...extra })), code);
+  const events = [death("p2", "2027-06-01"), death("p1", "2027-03-01", { modifierCodes: ["hubris"] })];
+
+  it("First Blood au premier mort, Voiture balai au dernier une fois l'année finie", () => {
+    expect(run("first_blood", "2027-07-01", events)).toEqual({ a: 5 });
+    expect(run("voiture_balai", "2027-12-31", events)).toEqual({});
+    expect(run("voiture_balai", "2028-01-01", events)).toEqual({ b: 5 });
+  });
+
+  it("Envoie KDO au 81212 : le jour de l'anniversaire du joueur", () => {
+    expect(run("kdo", "2027-07-01", events, { birthdays: { a: "1985-03-01", b: "1990-06-02", c: "1990-06-01" } })).toEqual({ a: 10 });
+    expect(isBirthday("1992-02-29", "2027-02-28")).toBe(true);
+    expect(isBirthday("1992-02-29", "2028-02-28")).toBe(false);
+  });
+
+  it("Trick or treat : le dernier à avoir marqué vole 5 points au leader, après le 31 octobre", () => {
+    expect(run("trick_or_treat", "2027-10-31", events)).toEqual({});
+    expect(run("trick_or_treat", "2027-11-01", events)).toEqual({ b: 5, a: -5 });
+    // Un décès de novembre n'y change rien
+    expect(run("trick_or_treat", "2027-12-01", [...events, death("p3", "2027-11-15")])).toEqual({ b: 5, a: -5 });
+    // Le leader est aussi le dernier à avoir marqué : il ne se vole pas lui-même
+    expect(run("trick_or_treat", "2027-11-01", [events[1]])).toEqual({});
+  });
+
+  it("Lanterne rouge : le dernier du classement au 25 décembre", () => {
+    expect(run("lanterne_rouge", "2027-12-24", events)).toEqual({});
+    expect(run("lanterne_rouge", "2027-12-25", events)).toEqual({ c: 5 });
+    expect(run("lanterne_rouge", "2027-12-31", [...events, death("p3", "2027-12-28", { modifierCodes: ["deloyal"] })])).toEqual({ c: 5 });
+  });
+
+  it("Clitis Wood : -5 par Normie encore vivant, une fois l'année finie", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `j${i}`);
+    const input = (today: string, ev: DeathEvent[]) =>
+      specialOf(computeScores(baseInput({ ruleSet: only("clitis_wood"), participants: [...ten, "seul"], personalities: people, selections: ten.map((u) => sel(`s-${u}`, u, "p1")), today, events: ev })), "clitis_wood");
+    expect(input("2027-12-31", [])).toEqual({});
+    expect(input("2028-01-01", [])).toEqual(Object.fromEntries(ten.map((u) => [u, -5])));
+    expect(input("2028-01-01", [death("p1", "2027-05-01")])).toEqual({});
+  });
+});
+
+describe("goal-average", () => {
+  it("à égalité partout, passe devant celui qui a pris le moins de malus", () => {
+    const people = [person("p1", "1960-01-01"), person("p2", "1960-01-01"), person("q", "1960-01-01")];
+    const r = computeScores(
+      baseInput({
+        today: "2028-01-01",
+        ruleSet: only("voiture_balai", "first_blood"),
+        participants: ["a", "b"],
+        personalities: people,
+        selections: [sel("a1", "a", "p1"), sel("a2", "a", "q"), sel("b1", "b", "p2")],
+        // a : 10 + 5 ; b : 10 + 5. Crève raté de a : -10, compensé par 10 points d'alibi
+        jokers: [{ userId: "a", type: "creve", targetSelectionId: "a2" }],
+        birthdays: {},
+        events: [death("p1", "2027-03-01"), death("p2", "2027-04-01")],
+        adminAwards: [{ userId: "a", criterionCode: "grosses_tetes", awarded: true }],
+      }),
+    );
+    expect(r.rankings.map((x) => [x.userId, x.totalPoints])).toEqual([["b", 15], ["a", 5]]);
+    const withBonus = computeScores(
+      baseInput({
+        today: "2028-01-01",
+        ruleSet: { ...only("voiture_balai", "first_blood"), criteria: DEFAULT_RULE_SET.criteria.filter((c) => c.code === "grosses_tetes") },
+        participants: ["a", "b"],
+        personalities: people,
+        selections: [sel("a1", "a", "p1"), sel("a2", "a", "q"), sel("b1", "b", "p2")],
+        jokers: [{ userId: "a", type: "creve", targetSelectionId: "a2" }],
+        events: [death("p1", "2027-03-01"), death("p2", "2027-04-01")],
+        adminAwards: [{ userId: "a", criterionCode: "grosses_tetes", awarded: true }],
+      }),
+    );
+    expect(withBonus.rankings.map((x) => [x.userId, x.totalPoints, x.rank])).toEqual([["b", 15, 1], ["a", 15, 2]]);
   });
 });

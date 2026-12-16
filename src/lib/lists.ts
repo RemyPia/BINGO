@@ -2,7 +2,8 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { getRuleSet, type Season } from "./data";
 import { ageAt, findAgeBracket } from "./scoring/engine";
-import { evaluateCriteria, type ListEntry } from "./scoring/criteria";
+import { evaluateCriteria, selectionTotal, type ListEntry } from "./scoring/criteria";
+import { parisDay } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
 
 export type ListStatus = "draft" | "submitted" | "refused" | "validated" | "locked";
@@ -43,7 +44,7 @@ export interface Participant {
 
 /** Date de référence pour l'âge des candidats : début de la saison. */
 export function seasonRefDate(season: Season) {
-  return season.starts_at.slice(0, 10);
+  return parisDay(season.starts_at);
 }
 
 /** Multiplicateur d'âge et points potentiels d'un candidat (base × tranche d'âge). */
@@ -157,8 +158,11 @@ export async function getFullList(season: Season, userId: string) {
   return { candidates, participant, rules, categories: cats };
 }
 
-/** Points de sélection d'une liste, avec le détail des critères obtenus. */
-export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], categoriesCount: number, awards: AdminAward[] = []) {
+/**
+ * Points de sélection d'une liste, avec le détail des critères obtenus. Les critères qui comparent toutes
+ * les listes (Hipster, Midi les zouzous, Des chiffres et des lettres) n'arrivent qu'au calcul des points.
+ */
+export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], categoriesCount: number, seasonStart: string, awards: AdminAward[] = []) {
   if (!rules) return { total: 0, awarded: [] as { code: string; label: string; points: number }[] };
   const entries: ListEntry[] = candidates.map((c) => ({
     selection: { id: c.selectionId ?? c.personalityId, userId: "", personalityId: c.personalityId, categoryId: c.categoryId, isInsider: c.isInsider },
@@ -172,10 +176,9 @@ export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], 
       nationalities: c.nationalities,
     },
   }));
-  const { awarded } = evaluateCriteria(rules, entries, categoriesCount, awards);
-  const raw = awarded.reduce((s, c) => s + c.points, 0);
-  const total = rules.selectionCap === null ? raw : Math.min(raw, rules.selectionCap);
-  return { total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.points })) };
+  const zombies = new Set(candidates.filter((c) => c.deathDate && c.deathDate < seasonStart).map((c) => c.personalityId));
+  const { awarded } = evaluateCriteria(rules, entries, { categoriesCount, zombies }, awards);
+  return { total: selectionTotal(rules, awarded).total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.total })) };
 }
 
 /** Recherche de personnalités pour « Ajouter un candidat ». */

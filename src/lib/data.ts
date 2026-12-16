@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { parisDay } from "./dates";
 import { createClient } from "./supabase/server";
 import type {
   AgeBracket,
@@ -10,6 +11,7 @@ import type {
   RuleSet,
   ScoringInput,
   SelectionCriterion,
+  SpecialEvent,
 } from "./scoring/types";
 
 export interface Profile {
@@ -49,6 +51,10 @@ export interface RuleSetRow {
   cheh_threshold: number;
   cheh_base: "players" | "voters";
   cheh_bonus_includes_holder: boolean;
+  creve_bonus: number;
+  creve_malus: number;
+  complicite_per_player: number;
+  jeando_max_per_list: number;
 }
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -87,11 +93,12 @@ export const getCurrentSeason = cache(async (): Promise<Season | null> => {
 
 export async function getRuleSet(ruleSetId: string) {
   const supabase = await createClient();
-  const [rs, brackets, modifiers, criteria] = await Promise.all([
+  const [rs, brackets, modifiers, criteria, specials] = await Promise.all([
     supabase.from("rule_sets").select("*").eq("id", ruleSetId).single(),
     supabase.from("age_brackets").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
     supabase.from("modifiers").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
     supabase.from("selection_criteria").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
+    supabase.from("special_events").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
   ]);
   if (!rs.data) return null;
   const row = rs.data as RuleSetRow;
@@ -101,6 +108,10 @@ export async function getRuleSet(ruleSetId: string) {
     selectionCap: num(row.selection_cap),
     countdownPoints: Number(row.countdown_points),
     countdownAddsToDeath: row.countdown_adds_to_death,
+    creveBonus: Number(row.creve_bonus ?? 10),
+    creveMalus: Number(row.creve_malus ?? -10),
+    complicitePerPlayer: Number(row.complicite_per_player ?? 2),
+    jeandoMaxPerList: Number(row.jeando_max_per_list ?? 3),
     chehThreshold: Number(row.cheh_threshold),
     chehBase: row.cheh_base,
     chehBonusIncludesHolder: row.cheh_bonus_includes_holder,
@@ -126,6 +137,7 @@ export async function getRuleSet(ruleSetId: string) {
         source: m.source,
         stackGroup: m.stack_group,
         stackPolicy: m.stack_policy,
+        params: m.params ?? {},
       }),
     ),
     criteria: (criteria.data ?? []).map(
@@ -137,6 +149,16 @@ export async function getRuleSet(ruleSetId: string) {
         points: Number(c.points),
         evaluation: c.evaluation,
         params: c.params ?? {},
+      }),
+    ),
+    specialEvents: (specials.data ?? []).map(
+      (e): SpecialEvent & { id: string; description: string | null; emoji: string | null } => ({
+        id: e.id,
+        code: e.code,
+        label: e.label,
+        description: e.description,
+        emoji: e.emoji,
+        points: Number(e.points),
       }),
     ),
   };
@@ -232,18 +254,21 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   const ruleSet = await getRuleSet(season.rule_set_id);
   if (!ruleSet) return null;
 
-  const [participants, selections, jokers, events, awards, categories] = await Promise.all([
+  const [participants, selections, jokers, events, awards, categories, birthdays] = await Promise.all([
     supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id),
     supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider").eq("season_id", season.id),
     supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
     supabase
       .from("events")
-      .select("id, personality_id, death_date, cheh_admin_checked, event_modifiers (modifier_code)")
+      .select("id, personality_id, death_date, announced_on, relative_event_id, cheh_admin_checked, event_modifiers (modifier_code)")
       .eq("season_id", season.id)
       .eq("status", "confirmed"),
     supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded").eq("season_id", season.id),
     supabase.from("categories").select("id").eq("is_active", true),
+    supabase.from("profiles").select("id, birth_date"),
   ]);
+  // Sans la liste des décès, un calcul effacerait les points de tout le monde
+  if (events.error) throw new Error(events.error.message);
 
   // Seules les listes validées ou verrouillées comptent
   const counted = (participants.data ?? [])
@@ -279,6 +304,8 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       id: e.id,
       personalityId: e.personality_id,
       deathDate: e.death_date,
+      announcedDate: e.announced_on,
+      relativeEventId: e.relative_event_id,
       modifierCodes: (e.event_modifiers ?? []).map((m: { modifier_code: string }) => m.modifier_code),
       cheh: t ? { yes: t.yes, no: t.no } : null,
       chehAdminChecked: e.cheh_admin_checked,
@@ -312,6 +339,9 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         awarded: a.awarded,
       })),
       categoriesCount: (categories.data ?? []).length,
+      season: { year: season.year, start: parisDay(season.starts_at), end: parisDay(season.ends_at) },
+      today: parisDay(),
+      birthdays: Object.fromEntries((birthdays.data ?? []).map((p) => [p.id, p.birth_date])),
     },
   };
 }

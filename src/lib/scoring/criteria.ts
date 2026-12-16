@@ -9,7 +9,22 @@ export interface ListEntry {
   person: Personality;
 }
 
-type Evaluator = (entries: ListEntry[], params: Record<string, number>, ctx: { categoriesCount: number }) => boolean;
+/** Ce que la liste seule ne dit pas. `lists` absent (liste en préparation) : les critères qui comparent les listes attendent. */
+export interface CriteriaContext {
+  categoriesCount: number;
+  /** Personnalités déjà mortes avant le début de la saison. */
+  zombies?: Set<string>;
+  lists?: {
+    /** Nombre de joueurs par personnalité. */
+    holders: Map<string, number>;
+    /** Dates de naissance du plus jeune et du plus vieux candidat, toutes listes confondues. */
+    youngest: string | null;
+    oldest: string | null;
+  };
+}
+
+/** Vrai / faux, ou un nombre de fois (Zombie : une fois par candidat). */
+type Evaluator = (entries: ListEntry[], params: Record<string, number>, ctx: CriteriaContext) => boolean | number;
 
 const maxCount = (values: string[]) => {
   const counts = new Map<string, number>();
@@ -24,30 +39,66 @@ const lastNameInitial = (p: Personality) => {
   return name.charAt(0);
 };
 
+/**
+ * Nombre maximum de nationalités représentées quand chaque candidat n'en retient qu'une
+ * (double nationalité : on prend celle qui arrange le plus la liste). Couplage biparti.
+ */
+export function distinctNationalities(people: string[][]): number {
+  const takenBy = new Map<string, number>();
+  const assign = (i: number, seen: Set<string>): boolean => {
+    for (const country of people[i]) {
+      if (seen.has(country)) continue;
+      seen.add(country);
+      const other = takenBy.get(country);
+      if (other === undefined || assign(other, seen)) {
+        takenBy.set(country, i);
+        return true;
+      }
+    }
+    return false;
+  };
+  return people.reduce((n, _, i) => n + (assign(i, new Set()) ? 1 : 0), 0);
+}
+
+const categoriesOf = (e: ListEntry[]) => new Set(e.map(categoryOf).filter(Boolean));
+
 export const EVALUATORS: Record<string, Evaluator> = {
-  girl_power: (e) => e.length > 0 && e.every((x) => x.person.sex === "F"),
-  boys_band: (e) => e.length > 0 && e.every((x) => x.person.sex === "M"),
+  girl_power: (e) => e.every((x) => x.person.sex === "F"),
+  boys_band: (e) => e.every((x) => x.person.sex === "M"),
   millesime: (e, p) => maxCount(e.map((x) => x.person.birthDate.slice(0, 4))) >= (p.min ?? 10),
-  astrologie: (e) => e.length > 0 && new Set(e.map((x) => x.person.birthDate.slice(5, 7))).size === 1,
-  panel: (e, _p, ctx) => ctx.categoriesCount > 0 && new Set(e.map(categoryOf).filter(Boolean)).size >= ctx.categoriesCount,
-  nationalisme: (e) => e.length > 0 && new Set(e.flatMap((x) => x.person.nationalities)).size === 1,
-  auberge_espagnole: (e, p) => new Set(e.flatMap((x) => x.person.nationalities)).size >= (p.min ?? 12),
+  astrologie: (e) => new Set(e.map((x) => x.person.birthDate.slice(5, 7))).size === 1,
+  panel: (e, _p, ctx) => ctx.categoriesCount > 0 && categoriesOf(e).size >= ctx.categoriesCount,
+  nationalisme: (e) => new Set(e.flatMap((x) => x.person.nationalities)).size === 1,
+  auberge_espagnole: (e, p) => distinctNationalities(e.map((x) => x.person.nationalities)) >= (p.min ?? 12),
   bonne_etoile: (e, p) => maxCount(e.map((x) => x.person.birthDate)) >= (p.min ?? 2),
   cas_k: (e, p) => maxCount(e.map((x) => lastNameInitial(x.person)).filter(Boolean)) >= (p.min ?? 10),
-  entresoi: (e, p) => e.length > 0 && new Set(e.map(categoryOf).filter(Boolean)).size <= (p.max ?? 3),
+  entresoi: (e, p) => categoriesOf(e).size > 0 && categoriesOf(e).size <= (p.max ?? 3),
+  monomaniaque: (e, p) => categoriesOf(e).size > 0 && categoriesOf(e).size <= (p.max ?? 1),
+  zombie: (e, _p, ctx) => e.filter((x) => ctx.zombies?.has(x.person.id)).length,
+  hipster: (e, _p, ctx) => !!ctx.lists && e.every((x) => ctx.lists!.holders.get(x.person.id) === 1),
+  midi_zouzous: (e, _p, ctx) => !!ctx.lists?.youngest && e.some((x) => !ctx.zombies?.has(x.person.id) && x.person.birthDate === ctx.lists!.youngest),
+  chiffres_lettres: (e, _p, ctx) => !!ctx.lists?.oldest && e.some((x) => !ctx.zombies?.has(x.person.id) && x.person.birthDate === ctx.lists!.oldest),
 };
+
+/** Critères qui comparent toutes les listes : calculés quand elles sont validées. */
+export const CROSS_LIST_CRITERIA = ["hipster", "midi_zouzous", "chiffres_lettres"];
+
+export interface AwardedCriterion extends SelectionCriterion {
+  /** Total du critère (points × nombre de fois). */
+  total: number;
+}
 
 export function evaluateCriteria(
   rules: RuleSet,
   entries: ListEntry[],
-  categoriesCount: number,
+  ctx: CriteriaContext,
   awards: AdminAward[],
-): { awarded: SelectionCriterion[]; warnings: string[] } {
-  const awarded: SelectionCriterion[] = [];
+): { awarded: AwardedCriterion[]; warnings: string[] } {
+  const awarded: AwardedCriterion[] = [];
   const warnings: string[] = [];
   for (const criterion of rules.criteria) {
     if (criterion.evaluation === "admin") {
-      if (awards.some((a) => a.criterionCode === criterion.code && a.awarded)) awarded.push(criterion);
+      if (awards.some((a) => a.criterionCode === criterion.code && a.awarded)) awarded.push({ ...criterion, total: criterion.points });
       continue;
     }
     const evaluator = EVALUATORS[criterion.code];
@@ -55,7 +106,14 @@ export function evaluateCriteria(
       warnings.push(`unknown_criterion:${criterion.code}`);
       continue;
     }
-    if (entries.length > 0 && evaluator(entries, criterion.params, { categoriesCount })) awarded.push(criterion);
+    const times = entries.length > 0 ? Number(evaluator(entries, criterion.params, ctx)) : 0;
+    if (times > 0) awarded.push({ ...criterion, total: criterion.points * times });
   }
   return { awarded, warnings };
+}
+
+/** Total des points de sélection, plafond compris. */
+export function selectionTotal(rules: RuleSet, awarded: AwardedCriterion[]) {
+  const raw = awarded.reduce((acc, c) => acc + c.total, 0);
+  return { raw, total: rules.selectionCap === null ? raw : Math.min(raw, rules.selectionCap) };
 }

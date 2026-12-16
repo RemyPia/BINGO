@@ -1,5 +1,7 @@
 import "server-only";
+import type { JokerType } from "./carton-types";
 import type { Season } from "./data";
+import { parisInstant, parisLabel } from "./dates";
 import { createClient } from "./supabase/server";
 
 export interface ChehOpen {
@@ -26,24 +28,57 @@ export async function getOpenCheh(season: Season, userId: string): Promise<ChehO
   return open ? { eventId: open.id, name: open.personalities.display_name, closesAt: open.cheh_closes_at } : null;
 }
 
+/** Échéance de chaque joker. Ceux de sa propre liste se posent avec elle (à défaut, avec les Complicités). */
+export function jokerDeadlines(season: Season): Record<JokerType, string | null> {
+  const own = season.submission_deadline ?? season.complicite_deadline;
+  return { countdown: own, creve: own, complicite: season.complicite_deadline, jeando: season.jeando_deadline };
+}
+
 /** Échéances des jokers encore à jouer (disparaît une fois les jokers joués ou les dates passées). */
-export async function getJokerDeadline(season: Season, userId: string): Promise<string | null> {
+export async function getJokerDeadline(season: Season, userId: string, complicites: number): Promise<string | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("jokers").select("type").eq("season_id", season.id).eq("user_id", userId);
-  const played = new Set((data ?? []).map((j) => j.type));
+  const played = (t: JokerType) => (data ?? []).filter((j) => j.type === t).length;
+  const deadlines = jokerDeadlines(season);
   const now = Date.now();
-  const fmt = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
-  const pending: { label: string; date: string }[] = [];
-  if (!played.has("complicite") && season.complicite_deadline && new Date(season.complicite_deadline).getTime() > now)
-    pending.push({ label: "Complicité", date: season.complicite_deadline });
-  if (!played.has("jeando") && season.jeando_deadline && new Date(season.jeando_deadline).getTime() > now)
-    pending.push({ label: "Jeand'O", date: season.jeando_deadline });
-  if (!played.has("countdown") && season.submission_deadline && new Date(season.submission_deadline).getTime() > now)
-    pending.unshift({ label: "Compte à rebours", date: season.submission_deadline });
-  if (!pending.length) return null;
-  const sameDay = pending.every((p) => p.date.slice(0, 10) === pending[0].date.slice(0, 10));
-  if (sameDay) return `${pending.map((p) => p.label).join(" et ")} · avant le ${fmt(pending[0].date)}`;
-  return pending.map((p) => `${p.label} avant le ${fmt(p.date)}`).join(" · ");
+  const LABELS: [JokerType, string, number][] = [
+    ["countdown", "Bernadette", 1],
+    ["creve", "Crève, salaud.e !", 1],
+    ["complicite", "Complicité", complicites],
+    ["jeando", "Jeand'O", 1],
+  ];
+  // Regroupées par date : « Bernadette et Complicité avant le 10 janvier · Jeand'O avant le 20 janvier »
+  const byDay = new Map<string, string[]>();
+  for (const [type, label, count] of LABELS) {
+    const d = deadlines[type];
+    if (!d || new Date(d).getTime() <= now || played(type) >= count) continue;
+    byDay.set(parisLabel(d), [...(byDay.get(parisLabel(d)) ?? []), label]);
+  }
+  if (!byDay.size) return null;
+  const join = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0]);
+  return [...byDay].map(([day, labels]) => `${join(labels)} avant le ${day}`).join(" · ");
+}
+
+/**
+ * Le classement doit-il être recalculé ? Oui si un vote Cheh s'est fermé, ou si une date d'événement spécial
+ * est passée (31 octobre, 25 décembre, fin de la partie), depuis le dernier calcul.
+ */
+export async function isRecalcDue(season: Season): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: run } = await supabase.from("score_runs").select("created_at").eq("season_id", season.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!run) return false;
+  const last = new Date(run.created_at).getTime();
+  const now = Date.now();
+  const passed = (iso: string) => last < new Date(iso).getTime() && new Date(iso).getTime() <= now;
+  if ([parisInstant(`${season.year}-11-01`), parisInstant(`${season.year}-12-25`), season.ends_at].some(passed)) return true;
+  const { count } = await supabase
+    .from("events")
+    .select("id", { count: "exact", head: true })
+    .eq("season_id", season.id)
+    .eq("status", "confirmed")
+    .gt("cheh_closes_at", run.created_at)
+    .lte("cheh_closes_at", new Date(now).toISOString());
+  return (count ?? 0) > 0;
 }
 
 /** Évolution du rang d'un joueur entre les deux derniers calculs (positif = gagne des places). */

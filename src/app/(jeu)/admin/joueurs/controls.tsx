@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { parisDay, parisLabel } from "@/lib/dates";
 import { archiveSeason, createNextSeason, newAccessCode, resetPin, setRegistrations, setRole, setSeasonDate } from "./actions";
 
 export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: boolean; hasCode: boolean }) {
@@ -56,9 +57,9 @@ export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: 
 export function DateRow({ field, label, value, past }: { field: string; label: string; value: string | null; past: boolean }) {
   const router = useRouter();
   const [edit, setEdit] = useState(false);
-  const [v, setV] = useState(value?.slice(0, 10) ?? "");
+  const [v, setV] = useState(value ? parisDay(value) : "");
   const [pending, start] = useTransition();
-  const shown = value ? new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "[JJ/MM]";
+  const shown = value ? parisLabel(value, "short") : "[JJ/MM]";
   return (
     <div className="ligne flex min-h-[52px] items-center gap-2.5 px-3.5 d:min-h-[55px] d:px-0">
       <span className="flex-1 text-[15px]">
