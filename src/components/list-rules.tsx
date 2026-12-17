@@ -94,9 +94,6 @@ export function ListRules({ data }: { data: BaremeData }) {
           <Rule label="Un.e candidat.e de ta liste meurt" hint={`Ces points sont multipliés selon son âge et les circonstances.${sample}`}>
             <Value n={basePoints} unit="pts" />
           </Rule>
-          <Rule label="Ta liste suit un thème" hint={selectionCap === null ? "Bonus de sélection" : `Bonus de sélection, ${fr(selectionCap)} points au maximum`}>
-            <span className="shrink-0 font-titre text-lg leading-none text-acide">BONUS</span>
-          </Rule>
         </ul>
       </section>
 
@@ -130,6 +127,7 @@ export function ListRules({ data }: { data: BaremeData }) {
               ))}
             </Group>
           ))}
+          {selectionCap !== null && <Note>{fr(selectionCap)} points au maximum.</Note>}
         </Section>
       </Part>
 
