@@ -131,7 +131,6 @@ const createSchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^[A-Z]{2}$/, "Pays : code à 2 lettres (FR, BE…)"),
-  is_private: z.enum(["on"]).optional(),
   is_insider: z.enum(["on"]).optional(),
   replace: z.string().optional(),
 });
@@ -170,7 +169,8 @@ async function create(form: FormData): Promise<ListActionState> {
       birth_date: d.birth_date,
       sex: d.sex,
       category_id: d.category_id,
-      is_private: d.is_private === "on",
+      // Délit d'initié = quelqu'un que le joueur connaît : la fiche est une personne privée.
+      is_private: isInsider,
       created_by: profile.id,
     })
     .select("id")

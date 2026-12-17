@@ -52,14 +52,10 @@ export function CreerForm({ categories, replace, insiderName }: { categories: Ca
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" name="is_private" className="h-5 w-5 accent-[#FF3FA4]" />
-        Personne privée (je la connais personnellement)
-      </label>
       <label className="flex items-center justify-between gap-3">
         <span className="text-sm">
           <b className="font-label uppercase tracking-[.06em]">Délit d&apos;initié</b>
-          <span className="block text-xs text-gris">{insiderName ? `Déjà utilisé pour ${insiderName}.` : "Un seul par liste."}</span>
+          <span className="block text-xs text-gris">{insiderName ? `Déjà utilisé pour ${insiderName}.` : "Je connais cette personne personnellement. Un seul par liste."}</span>
         </span>
         <input type="checkbox" name="is_insider" className="interrupteur disabled:cursor-not-allowed disabled:opacity-40" defaultChecked={state?.insider ?? false} disabled={!!insiderName} />
       </label>
