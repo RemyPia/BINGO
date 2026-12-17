@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CartonView } from "@/components/carton";
 import { ChehBanner } from "@/components/cheh-banner";
+import { InstallCard } from "@/components/install-app";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
 import { getCarton } from "@/lib/carton";
@@ -73,6 +74,7 @@ export default async function AccueilPage() {
         <h1 className="titre-ecran min-h-[54px] items-end max-d:sr-only d:flex">Accueil</h1>
 
         <div className="flex flex-col gap-2.5 px-5 pt-3.5 d:gap-6 d:px-0 d:pt-0">
+          <InstallCard />
           {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} closesAt={cheh.closesAt} />}
           <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
             {/* Mobile : échéances et rang au-dessus du carton */}

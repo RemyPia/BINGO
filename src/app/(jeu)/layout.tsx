@@ -1,4 +1,5 @@
 import { AutoRecalc } from "@/components/auto-recalc";
+import { InstallSheet } from "@/components/install-app";
 import type { MenuProps } from "@/components/menu";
 import { SideNav } from "@/components/side-nav";
 import { TopBar } from "@/components/top-bar";
@@ -42,6 +43,7 @@ export default async function JeuLayout({ children }: LayoutProps<"/">) {
       <SideNav {...menu} />
       <TopBar {...menu} />
       <div className="pb-10 d:pb-14 d:pl-[260px]">{children}</div>
+      <InstallSheet />
       {recalcDue && <AutoRecalc />}
     </>
   );

@@ -57,6 +57,16 @@ Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme
 
 Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dépôt. Déposer les `.woff2` dans `public/fonts/` (noms dans `public/fonts/LISEZMOI.txt`). Sans eux, Anton prend le relais.
 
+## Installation sur l'écran d'accueil
+
+Dans un navigateur mobile, l'accueil affiche une carte « Installer l'app » (✕ la masque pour de bon sur l'appareil) et le menu garde l'entrée « Installer l'app ». Les deux disparaissent une fois l'app ouverte depuis l'écran d'accueil.
+
+- Chrome, Edge, Samsung Internet : installation en un tap (événement `beforeinstallprompt`, gardé de côté par `src/lib/install-script.ts`). Sur ordinateur, l'entrée du menu n'apparaît que dans ce cas.
+- iPhone et iPad : Apple ne permet pas de bouton, un panneau montre les étapes. Autres navigateurs Android : idem.
+- Navigateurs intégrés à une autre app (Messenger, Teams…) : le panneau propose de copier le lien.
+
+Fiche de l'app : `src/app/manifest.ts`. Icônes : `public/icones/`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Pas de mode hors ligne.
+
 ## Saison suivante : on la prépare pendant que l'autre se termine
 
 Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne est la saison **en cours** (`getCurrentSeason`, `current_season_id()`), l'autre la saison **à venir** (`getNextSeason`). Les listes se composent et se valident toujours pour la plus récente des deux (`getListSeason`).

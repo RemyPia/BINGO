@@ -6,6 +6,7 @@ import { logout } from "@/app/(auth)/actions";
 import { JOURNAL_VISIBLE, SAISONS_VISIBLES } from "@/lib/options";
 import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
+import { InstallMenuItem } from "./install-app";
 
 export interface MenuProps {
   pseudo: string;
@@ -115,6 +116,7 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
       {main.map((it) => item(it))}
       <span className="mx-3 mb-1 mt-2.5 font-label text-xs uppercase tracking-[.12em] text-[#8B90B8] d:mt-3.5">Jeu</span>
       {jeu.map((it) => item(it))}
+      <InstallMenuItem onNavigate={onNavigate} />
       {isAdmin && (
         <>
           <span className="mx-3 mb-1 mt-2.5 font-label text-xs uppercase tracking-[.12em] text-[#4FBF3A] d:mt-3.5">Administration</span>
