@@ -13,7 +13,6 @@ export const ICONS = {
   notifications: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",
   valider: "M4 12l5 5L20 6",
   deces: "M12 3a7 7 0 0 0-7 7c0 3 1.5 5 3 6v3h8v-3c1.5-1 3-3 3-6a7 7 0 0 0-7-7zM9.5 11h.01M14.5 11h.01M11 19v2M13 19v2",
-  bareme: "M12 4v16M5 20h14M5 8h14M5 8l-3 6h6zM19 8l-3 6h6z",
   joueurs: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2.5.6 4 2.8 4 6",
   personnalites: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
   journal: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",

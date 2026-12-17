@@ -61,7 +61,7 @@ export async function getJokerDeadline(season: Season, userId: string, complicit
 
 /**
  * Le classement doit-il être recalculé ? Oui si un vote Cheh s'est fermé, ou si une date d'événement spécial
- * est passée (31 octobre, 25 décembre, fin de la partie), depuis le dernier calcul.
+ * est passée (31 octobre, 25 décembre, fin de la partie), ou si le barème a changé, depuis le dernier calcul.
  */
 export async function isRecalcDue(season: Season): Promise<boolean> {
   const supabase = await createClient();
@@ -71,14 +71,22 @@ export async function isRecalcDue(season: Season): Promise<boolean> {
   const now = Date.now();
   const passed = (iso: string) => last < new Date(iso).getTime() && new Date(iso).getTime() <= now;
   if ([parisInstant(`${season.year}-11-01`), parisInstant(`${season.year}-12-25`), season.ends_at].some(passed)) return true;
-  const { count } = await supabase
-    .from("events")
-    .select("id", { count: "exact", head: true })
-    .eq("season_id", season.id)
-    .eq("status", "confirmed")
-    .gt("cheh_closes_at", run.created_at)
-    .lte("cheh_closes_at", new Date(now).toISOString());
-  return (count ?? 0) > 0;
+  const [{ count: closed }, { count: rules }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("season_id", season.id)
+      .eq("status", "confirmed")
+      .gt("cheh_closes_at", run.created_at)
+      .lte("cheh_closes_at", new Date(now).toISOString()),
+    // Le barème se change par migration SQL : le journal d'audit en garde la trace
+    supabase
+      .from("audit_logs")
+      .select("id", { count: "exact", head: true })
+      .in("entity", ["rule_sets", "age_brackets", "modifiers", "selection_criteria", "special_events"])
+      .gt("created_at", run.created_at),
+  ]);
+  return (closed ?? 0) > 0 || (rules ?? 0) > 0;
 }
 
 /** Évolution du rang d'un joueur entre les deux derniers calculs (positif = gagne des places). */

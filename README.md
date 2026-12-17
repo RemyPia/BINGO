@@ -13,7 +13,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 | Inscription par code d'accès (vérifié par la base), connexion par pseudo + code à 4 chiffres | Validation des listes, saisie des décès, vote Cheh |
 | Moteur de calcul paramétrable + tests | Jokers, Stats, Hall of Fame, profils, notifications |
 | Accueil (rang, points, carton), Classement, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
-| Barème admin : modification, activation, versions, recalcul | Déploiement |
+| Barème versionné en base, recalcul automatique | Déploiement |
 
 ## Installation
 
@@ -56,9 +56,9 @@ Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme
 
 Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dépôt. Déposer les `.woff2` dans `public/fonts/` (noms dans `public/fonts/LISEZMOI.txt`). Sans eux, Anton prend le relais.
 
-## Barème : tout se change sans toucher au code
+## Barème : il se change par migration SQL
 
-Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon** : les valeurs se changent dans l'écran Barème.
+Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.
 
 Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 
@@ -78,11 +78,11 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |
 | Goal-average | À égalité, le joueur qui a perdu le moins de points passe devant |
 
-Les événements datés (31 octobre, 25 décembre, fin de partie) et la fermeture des votes Cheh déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).
+Les événements datés (31 octobre, 25 décembre, fin de partie), la fermeture des votes Cheh et un changement de barème déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).
 
 « Additionner » suit une hypothèse provisoire (chaque multiplicateur ajoute son écart à 1 : ×3 et ×5 donnent ×7). Elle est isolée dans `combine()` (`src/lib/scoring/engine.ts`) et se change en une ligne quand la règle sera tranchée.
 
-Un barème **activé** est verrouillé par la base. Pour le changer : « Nouvelle version », qui crée un brouillon copié. Chaque recalcul est archivé (`score_runs`) : l'historique n'est jamais écrasé.
+Un barème **activé** est verrouillé par la base. Plus aucun écran ne l'active : celui de 2027 reste en brouillon, donc modifiable par migration. (`copy_rule_set()` et `activate_rule_set()` existent toujours, mais exigent une session admin.) Chaque recalcul est archivé (`score_runs`) : l'historique n'est jamais écrasé.
 
 ## Tests
 

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { recalculate } from "@/app/(jeu)/admin/actions";
 
-/** Recalcule les points quand une date est passée (vote Cheh fermé, 31 octobre, 25 décembre, fin de partie). */
+/** Recalcule les points quand une date est passée (vote Cheh fermé, 31 octobre, 25 décembre, fin de partie) ou que le barème a changé. */
 export function AutoRecalc() {
   const router = useRouter();
   const done = useRef(false);

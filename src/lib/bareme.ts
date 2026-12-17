@@ -6,22 +6,15 @@ import { getRuleSet } from "./data";
 export async function getBaremeData(ruleSetId: string): Promise<BaremeData | null> {
   const res = await getRuleSet(ruleSetId);
   if (!res) return null;
-  const { row, rules } = res;
+  const { rules } = res;
   return {
-    ruleSetId: row.id,
-    status: row.status,
     basePoints: rules.basePoints,
-    combineMode: rules.combineMode,
     selectionCap: rules.selectionCap,
     countdownPoints: rules.countdownPoints,
-    countdownAddsToDeath: rules.countdownAddsToDeath,
     creveBonus: rules.creveBonus,
     creveMalus: rules.creveMalus,
     complicitePerPlayer: rules.complicitePerPlayer,
     jeandoMaxPerList: rules.jeandoMaxPerList,
-    chehThreshold: rules.chehThreshold,
-    chehBase: rules.chehBase,
-    chehBonusIncludesHolder: rules.chehBonusIncludesHolder,
     brackets: rules.ageBrackets.map((b) => ({
       id: (b as typeof b & { id: string }).id,
       label: b.label,

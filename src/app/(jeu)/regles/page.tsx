@@ -9,7 +9,7 @@ export default async function ReglesPage() {
   return (
     <Page>
       <ScreenHeader title="Règles du jeu" />
-      <Body>{data ? <Bareme data={data} editable={false} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}</Body>
+      <Body>{data ? <Bareme data={data} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}</Body>
     </Page>
   );
 }

@@ -19,7 +19,7 @@ export function RulesButton({ data }: { data: BaremeData | null }) {
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} label="Règles du jeu">
         <h2 className="titre mb-4 pr-10 text-xl">Règles du jeu</h2>
-        {data ? <Bareme data={data} editable={false} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
+        {data ? <Bareme data={data} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
       </Sheet>
     </>
   );

@@ -77,7 +77,6 @@ export function MenuLinks({ isAdmin, listValidated, unread, toValidate, demo, on
     { href: AJOUTER_DECES, label: "Ajouter un décès", icon: "ajouter" },
     { href: "/admin/listes", label: "Valider les listes", icon: "valider", badge: toValidate },
     { href: "/admin/deces", label: "Décès", icon: "deces" },
-    { href: "/admin/bareme", label: "Barème", icon: "bareme" },
     { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
     { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
     { href: "/admin/journal", label: "Journal et export", icon: "journal" },

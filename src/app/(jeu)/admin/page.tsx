@@ -34,7 +34,6 @@ export default async function AdminPage() {
           <Row href="/admin/listes" badge={toValidate ?? 0}>
             Valider les listes
           </Row>
-          <Row href="/admin/bareme">Barème de la saison</Row>
           <Row href="/admin/import">Import Wikidata ({people ?? 0} personnalités)</Row>
         </div>
         <section className="flex flex-col gap-2">
