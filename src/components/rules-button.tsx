@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { BaremeData } from "@/components/bareme";
-import { ListRules } from "@/components/list-rules";
+import { GameRules } from "@/components/game-rules";
 import { Sheet } from "@/components/sheet";
+import type { BaremeData } from "@/lib/bareme-data";
 
-/** Onglet « Règles » d'en-tête : ouvre les règles utiles à la composition, sans quitter la page. */
+/** Onglet « Règles » d'en-tête : ouvre les règles du jeu sans quitter la page. */
 export function RulesButton({ data }: { data: BaremeData | null }) {
   const [open, setOpen] = useState(false);
   return (
@@ -20,7 +20,7 @@ export function RulesButton({ data }: { data: BaremeData | null }) {
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} label="Règles du jeu">
         <h2 className="titre mb-4 pr-10 text-xl">Règles du jeu</h2>
-        {data ? <ListRules data={data} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
+        {data ? <GameRules data={data} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
       </Sheet>
     </>
   );

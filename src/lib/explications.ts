@@ -1,4 +1,4 @@
-// Explications des règles pendant la composition d'une liste. Noms, points et multiplicateurs viennent
+// Explications des règles (page « Règles du jeu » et bouton « Règles » de Ma liste). Noms, points et multiplicateurs viennent
 // toujours du barème ; ici, seulement ce que la description de la feuille laisse deviner.
 
 type Params = Record<string, number>;

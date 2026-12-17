@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ageLabel, fr, type BaremeData } from "@/components/bareme";
+import { ageLabel, fr, type BaremeData } from "@/lib/bareme-data";
 import { CHOICE_CODES, CRITERIA_GROUPS, explain, groupByCode } from "@/lib/explications";
 
 /** « ×1,5 » ou « +3 PTS » : vert si ça rapporte, rose si ça coûte. */
@@ -65,8 +65,11 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 );
 
-/** Règles vues depuis « Ma liste » : comment on marque, puis ce qui sert à choisir, puis ce qui se joue ensuite. */
-export function ListRules({ data }: { data: BaremeData }) {
+/**
+ * Règles du jeu, page « Règles du jeu » et bouton « Règles » de Ma liste : comment on marque, puis ce qui sert
+ * à choisir, puis ce qui se joue ensuite. `wide` : les deux parties côte à côte en desktop (page entière).
+ */
+export function GameRules({ data, wide = false }: { data: BaremeData; wide?: boolean }) {
   const { basePoints, selectionCap } = data;
   const example = data.brackets.find((b) => (b.minAge ?? 0) <= 45 && (b.maxAge ?? 200) >= 45)?.multiplier;
   const sample = example == null ? "" : ` Mort à 45 ans : ${fr(basePoints)} × ${fr(example)} = ${fr(Math.round(basePoints * example * 100) / 100)} points.`;
@@ -87,8 +90,8 @@ export function ListRules({ data }: { data: BaremeData }) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="border border-rose bg-[rgba(255,63,164,.08)]">
+    <div className={`flex flex-col gap-6 ${wide ? "d:grid d:grid-cols-2 d:items-start d:gap-x-7 d:gap-y-8" : ""}`}>
+      <section className={`border border-rose bg-[rgba(255,63,164,.08)] ${wide ? "d:col-span-2" : ""}`}>
         <h2 className="titre px-3.5 pb-1 pt-3.5 !text-base">Comment on marque</h2>
         <ul>
           <Rule label="Un.e candidat.e de ta liste meurt" hint={`Ces points sont multipliés selon son âge et les circonstances.${sample}`}>
@@ -139,7 +142,7 @@ export function ListRules({ data }: { data: BaremeData }) {
         </Section>
         <Section title="Les jokers" summary="À poser en début de partie, sans pouvoir en changer.">
           <Group title="Sur ta liste">
-            <Rule label="⌚ Le Bernadette" hint="Tu paries sur la date du décès d'un.e candidat.e. Bon jour : ces points s'ajoutent à ceux du décès">
+            <Rule label="⌚ Le Bernadette" hint="Tu paries sur la date du décès d'un.e candidat.e. Bon jour, celui du décès ou de l'annonce officielle : ces points s'ajoutent à ceux du décès">
               <Value n={data.countdownPoints} unit="pts" />
             </Rule>
             <Rule label="😡 Crève, salaud.e !" hint="Tu désignes un.e candidat.e : tu gagnes s'il ou elle meurt, tu perds s'il ou elle finit l'année">
@@ -150,7 +153,7 @@ export function ListRules({ data }: { data: BaremeData }) {
             </Rule>
           </Group>
           <Group title="Sur la liste d'un.e autre">
-            <Rule label={`🤝 Complicité (${data.complicitePerPlayer} par joueur.se)`} hint="Tu mises sur son ou sa candidat.e : en cas de décès, tu touches les mêmes points" />
+            <Rule label={`🤝 Complicité (${data.complicitePerPlayer} par joueur.se)`} hint="Tu mises sur son ou sa candidat.e : en cas de décès, tu touches les mêmes points, bonus et malus compris" />
             <Rule
               label="¿ Syndrome Jeand'O"
               hint={`Tu maudis son ou sa candidat.e en secret : en cas de décès, l'autre ne touche pas les points. ${data.jeandoMaxPerList} au maximum par liste, interdit sur un Bernadette ou une Complicité`}

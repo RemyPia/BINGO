@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHOICE_CODES, CRITERIA_GROUPS, explain, groupByCode } from "@/lib/explications";
 import { DEFAULT_RULE_SET } from "@/lib/scoring/defaults";
 
-describe("règles affichées pendant la composition", () => {
+describe("règles affichées aux joueurs", () => {
   it("chaque bonus de sélection est rangé une seule fois, sans « Autres »", () => {
     const groups = groupByCode(DEFAULT_RULE_SET.criteria, CRITERIA_GROUPS);
     expect(groups.map((g) => g.title)).not.toContain("Autres");

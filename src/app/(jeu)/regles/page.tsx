@@ -1,4 +1,4 @@
-import { Bareme } from "@/components/bareme";
+import { GameRules } from "@/components/game-rules";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SeasonTabs } from "@/components/season-tabs";
 import { getBaremeData } from "@/lib/bareme";
@@ -12,7 +12,7 @@ export default async function ReglesPage(props: PageProps<"/regles">) {
       <ScreenHeader title="Règles du jeu" />
       <Body>
         {season && <SeasonTabs path="/regles" seasons={await getOpenSeasons()} year={season.year} />}
-        {data ? <Bareme key={season?.id} data={data} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
+        {data ? <GameRules data={data} wide /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}
       </Body>
     </Page>
   );

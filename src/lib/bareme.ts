@@ -1,5 +1,5 @@
 import "server-only";
-import type { BaremeData } from "@/components/bareme";
+import type { BaremeData } from "./bareme-data";
 import { getRuleSet } from "./data";
 
 /** Barème de la saison, prêt pour l'affichage. */
