@@ -61,8 +61,8 @@ begin
     (p_rule_set_id, 'darwin_award',     'Darwin Award',      'Comportement exceptionnellement stupide de sa part',               3,   0, 'admin',       null,     'stack', '{}', 11),
     (p_rule_set_id, 'hubris',           'Hubris',            'Tué.e par sa propre invention',                                    5,   0, 'admin',       null,     'stack', '{}', 12),
     (p_rule_set_id, 'trou_secu',        'Trou de la sécu',   'Antécédents hospitaliers connus',                                  0.8, 0, 'admin',       'aging',  'worst', '{}', 13),
-    (p_rule_set_id, 'evidence',         'L''évidence même',  'Choisi.e par plusieurs joueur.ses',                                0.5, 0, 'auto_shared', 'shared', 'worst', '{"min": 2}', 14),
-    (p_rule_set_id, 'normie',           'Normie',            'Choisi.e 10 fois ou plus, remplace L''évidence même',              0.3, 0, 'auto_shared', 'shared', 'worst', '{"min": 10}', 15),
+    (p_rule_set_id, 'evidence',         'L''évidence même',  'Choisi.e par plusieurs joueur.ses',                                0.5, 0, 'auto_shared', null,     'stack', '{"min": 2}', 14),
+    (p_rule_set_id, 'normie',           'Normie',            'Choisi.e 10 fois ou plus, cumulable avec L''évidence même',        0.3, 0, 'auto_shared', null,     'stack', '{"min": 10}', 15),
     (p_rule_set_id, 'injection_letale', 'Injection létale',  'Condamné.e à mort : aucune valeur',                                0,   0, 'admin',       null,     'stack', '{}', 16);
 
   insert into public.selection_criteria (rule_set_id, code, label, description, points, evaluation, params, sort_order) values

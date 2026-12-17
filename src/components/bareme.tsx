@@ -335,7 +335,7 @@ export function Bareme({
           >
             <Section
               title="Circonstances"
-              note="Les bonus se combinent. Malus d'âge et Trou de la sécu : seul le plus pénalisant compte. L'évidence même se combine avec eux."
+              note="Les bonus se combinent. Malus d'âge et Trou de la sécu : seul le plus pénalisant compte. L'évidence même et Normie se combinent avec eux."
             >
               <div className="glass">
                 {data.modifiers

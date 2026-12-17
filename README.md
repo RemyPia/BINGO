@@ -66,10 +66,10 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 |---|---|
 | Combinaison des multiplicateurs | Multiplier (réglable) |
 | Pas naturel + Déloyal | Seul le plus favorable compte |
-| L'évidence même + Normie | Normie remplace L'évidence même |
+| L'évidence même + Normie | Se cumulent : ×0,15 (confirmé par Rémy le 17 déc.) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
-| Bernadette et Crève, salaud.e ! | Sur sa propre liste, jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
+| Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort |
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
