@@ -27,7 +27,7 @@ async function loadSeason(season: Season): Promise<DeathSeason> {
     .map((m) => ({ code: m.code, label: m.label, description: null, multiplier: m.multiplier, stackGroup: m.stackGroup, stackPolicy: m.stackPolicy, min: m.params?.min ?? 2 }));
   const brackets: BracketDef[] = (rules?.ageBrackets ?? []).map((b) => ({ label: b.label, minAge: b.minAge, maxAge: b.maxAge, multiplier: b.multiplier, stackGroup: b.stackGroup }));
   const c = rules?.modifiers.find((m) => m.code === "cheh");
-  const cheh = season.cheh_mode === "admin" && c ? { label: c.label, multiplier: c.multiplier ?? 1, bonus: c.bonusPointsAll } : null;
+  const cheh = c ? { label: c.label, multiplier: c.multiplier ?? 1, bonus: c.bonusPointsAll } : null;
   const supabase = await createClient();
   const { data } = await supabase.from("events").select("id, death_date, personalities (display_name)").eq("season_id", season.id).eq("status", "confirmed").order("death_date", { ascending: false });
   const deaths: DeathOption[] = ((data ?? []) as unknown as { id: string; death_date: string; personalities: { display_name: string } }[]).map((e) => ({
@@ -35,5 +35,5 @@ async function loadSeason(season: Season): Promise<DeathSeason> {
     name: e.personalities.display_name,
     date: e.death_date,
   }));
-  return { id: season.id, year: season.year, start: parisDay(season.starts_at), end: parisDay(season.ends_at), mods, shared, cheh, deaths, brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
+  return { id: season.id, year: season.year, start: parisDay(season.starts_at), end: parisDay(season.ends_at), mods, shared, cheh, vote: { threshold: rules?.chehThreshold ?? 0.5, base: rules?.chehBase ?? ("players" as const) }, deaths, brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
 }

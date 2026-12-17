@@ -71,29 +71,31 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
   let before: string | undefined;
   const family = input.modifiers.includes("en_famille");
   if (family && !input.relativeId) return { error: "En famille : choisis le proche mort avant." };
-  const { data: s } = await supabase.from("seasons").select("cheh_mode, cheh_vote_hours").eq("id", season.id).single();
-  // Cheh : case cochée par l'admin. L'ancien vote des joueurs ne s'ouvre qu'en mode « vote ».
-  const byAdmin = s?.cheh_mode !== "vote";
-  const closesAt = byAdmin ? null : new Date(Date.now() + (s?.cheh_vote_hours ?? 24) * 3_600_000).toISOString();
+  const { data: s } = await supabase.from("seasons").select("cheh_vote_hours").eq("id", season.id).single();
+  // Cheh : la case lance le vote des joueurs, ouvert à la confirmation du décès. Sans elle, pas de vote.
+  const voteEnd = () => new Date(Date.now() + (s?.cheh_vote_hours ?? 24) * 3_600_000).toISOString();
   let id = input.id;
   const base = {
     personality_id: input.personalityId,
     death_date: input.date,
     announced_on: input.announced || null,
     relative_event_id: family ? input.relativeId : null,
-    ...(byAdmin ? { cheh_admin_checked: input.cheh } : {}),
+    cheh_admin_checked: input.cheh,
   };
   if (id) {
-    const { data: cur } = await supabase.from("events").select("status, season_id").eq("id", id).single();
+    const { data: cur } = await supabase.from("events").select("status, season_id, cheh_closes_at").eq("id", id).single();
     before = cur?.season_id;
     const confirmNow = input.confirm && cur?.status !== "confirmed";
+    const confirmed = confirmNow || cur?.status === "confirmed";
     const { error } = await supabase
       .from("events")
       .update({
         ...base,
         // Un décès d'une saison archivée y reste
         ...(seasons.some((s) => s.id === before) ? { season_id: season.id } : {}),
-        ...(confirmNow ? { status: "confirmed", validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: closesAt } : {}),
+        // Un vote déjà lancé garde sa fin ; décocher la case l'annule
+        cheh_closes_at: confirmed && input.cheh ? (cur?.cheh_closes_at ?? voteEnd()) : null,
+        ...(confirmNow ? { status: "confirmed", validated_by: profile.id, validated_at: new Date().toISOString() } : {}),
       })
       .eq("id", id);
     if (error) return { error: "Enregistrement impossible." };
@@ -105,7 +107,7 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
         season_id: season.id,
         created_by: profile.id,
         status: input.confirm ? "confirmed" : "to_verify",
-        ...(input.confirm ? { validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: closesAt } : {}),
+        ...(input.confirm ? { validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: input.cheh ? voteEnd() : null } : {}),
       })
       .select("id")
       .single();

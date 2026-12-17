@@ -153,6 +153,21 @@ describe("décès", () => {
     ).rejects.toThrow();
   });
 
+  it("vote Cheh : possible seulement si l'admin l'a lancé, et jusqu'à sa fin", async () => {
+    const vote = () => db.query(`insert into cheh_votes (event_id, user_id, vote) select id, $1, true from events where personality_id = $2`, [ZOE, persons[0]]);
+    const until = async (end: string) => {
+      await asSuperuser(db);
+      await db.query(`update events set cheh_closes_at = ${end} where personality_id = $1`, [persons[0]]);
+      await asUser(db, ZOE);
+    };
+    await until("null");
+    await expect(vote()).rejects.toThrow(/row-level security/);
+    await until("now() - interval '1 minute'");
+    await expect(vote()).rejects.toThrow(/row-level security/);
+    await until("now() + interval '1 day'");
+    expect((await vote()).affectedRows).toBe(1);
+  });
+
   it("trace les actions dans le journal d'audit, qui ne se modifie pas", async () => {
     await asSuperuser(db);
     const n = await one<{ n: number }>(`select count(*)::int n from audit_logs where entity = 'events'`);

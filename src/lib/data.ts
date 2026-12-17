@@ -278,7 +278,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
     supabase
       .from("events")
-      .select("id, personality_id, death_date, announced_on, relative_event_id, cheh_admin_checked, event_modifiers (modifier_code)")
+      .select("id, personality_id, death_date, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, event_modifiers (modifier_code)")
       .eq("season_id", season.id)
       .eq("status", "confirmed"),
     supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded").eq("season_id", season.id),
@@ -331,7 +331,8 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       announcedDate: e.announced_on,
       relativeEventId: e.relative_event_id,
       modifierCodes: (e.event_modifiers ?? []).map((m: { modifier_code: string }) => m.modifier_code),
-      cheh: t ? { yes: t.yes, no: t.no } : null,
+      // Pas de vote lancé (ou vote annulé par un admin) : pas de Cheh, même s'il reste des voix
+      cheh: t && e.cheh_closes_at ? { yes: t.yes, no: t.no } : null,
       chehAdminChecked: e.cheh_admin_checked,
     });
   }
