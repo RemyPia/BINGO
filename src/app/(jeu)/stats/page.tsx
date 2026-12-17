@@ -1,7 +1,9 @@
+import { GenderPanel, NationsPanel } from "@/components/candidate-stats";
 import { JokerBadge } from "@/components/carton";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { ResponsiveTabs } from "@/components/tabs";
+import { genderShares, nationalityCounts, type StatPerson } from "@/lib/candidate-stats";
 import { getProfiles } from "@/lib/carton";
 import { ageAt, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
@@ -66,11 +68,11 @@ export default async function StatsPage() {
   }
   const supabase = await createClient();
   const [{ data: sels }, { data: events }, { data: jokers }] = await Promise.all([
-    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path)").eq("season_id", season.id),
+    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path, sex, personality_nationalities (country_code))").eq("season_id", season.id),
     supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed"),
     supabase.from("jokers").select("user_id, type, predicted_date, target_selection_id").eq("season_id", season.id),
   ]);
-  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
+  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; sex: StatPerson["sex"]; personality_nationalities: { country_code: string }[] } }[];
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const today = parisDay();
 
@@ -86,6 +88,12 @@ export default async function StatsPage() {
   const youngest = [...all].sort((a, b) => a.age - b.age).slice(0, 10);
   const cited = [...all].sort((a, b) => b.count - a.count || b.age - a.age).slice(0, 10);
   const joueurs = (n: number) => `${n} joueur${n > 1 ? "s" : ""}`;
+
+  // Composition des listes : tous les candidats de la saison, morts compris
+  const people = rows.map((r) => ({ id: r.personality_id, sex: r.personalities.sex, nationalities: (r.personalities.personality_nationalities ?? []).map((n) => n.country_code) }));
+  const total = new Set(people.map((p) => p.id)).size;
+  const genders = genderShares(people);
+  const nations = nationalityCounts(people);
 
   const selById = new Map(rows.map((r) => [r.id, r]));
   const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat((jokers ?? []).map((j) => j.user_id)))]);
@@ -117,6 +125,13 @@ export default async function StatsPage() {
             { label: "Plus cités", content: cited.length ? cited.map((c, i) => <Row key={c.id} rank={i + 1} c={c} sub={`${c.age} ans`} right={joueurs(c.count)} />) : <Empty>Aucun candidat.</Empty> },
           ]}
         />
+        <section className="flex flex-col gap-2.5 d:gap-6">
+          <h2 className="titre d:font-titre d:text-[30px]">Candidats</h2>
+          <div className="flex flex-col gap-2.5 d:grid d:grid-cols-2 d:items-start d:gap-7">
+            <GenderPanel groups={genders} />
+            <NationsPanel nations={nations} total={total} />
+          </div>
+        </section>
         <section className="flex flex-col gap-2.5 d:gap-6">
           <h2 className="titre d:font-titre d:text-[30px]">Jokers</h2>
           <ResponsiveTabs
