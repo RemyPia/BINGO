@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { parisDay, parisLabel } from "@/lib/dates";
-import { archiveSeason, createNextSeason, newAccessCode, resetPin, setRegistrations, setRole, setSeasonDate } from "./actions";
+import { archiveSeason, createNextSeason, deletePlayer, newAccessCode, resetPin, setRegistrations, setRole, setSeasonDate } from "./actions";
 
 export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: boolean; hasCode: boolean }) {
   const [code, setCode] = useState<string | null>(null);
@@ -104,14 +104,43 @@ export function PlayerMenu({ userId, pseudo, role, me }: { userId: string; pseud
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const [pin, setPin] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
   // En bas de l'écran, le menu s'ouvre vers le haut pour ne pas passer sous la barre d'onglets.
   const [up, setUp] = useState(false);
   return (
     <span className="relative">
-      <button type="button" aria-label={`Gérer ${pseudo}`} aria-expanded={open} onClick={(e) => (setUp(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight - 320), setPin(null), setErr(null), setOpen((o) => !o))} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
+      <button type="button" aria-label={`Gérer ${pseudo}`} aria-expanded={open} onClick={(e) => (setUp(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight - 320), setPin(null), setErr(null), setConfirm(false), setOpen((o) => !o))} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
         ⋯
       </button>
-      {open && (
+      {open && confirm && (
+        <span role="alertdialog" aria-label={`Supprimer ${pseudo}`} className={`absolute right-0 z-20 flex w-72 flex-col gap-3 border border-[rgba(255,63,164,.6)] bg-[#0B0E26] p-3.5 text-left text-sm shadow-[0_12px_30px_rgba(0,0,0,.5)] ${up ? "bottom-11" : "top-11"}`}>
+          <span>
+            <b className="break-words">Supprimer {pseudo} ?</b>
+            <span className="mt-1 block text-gris">Compte, liste, jokers et points effacés définitivement.</span>
+          </span>
+          <span className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+            <button type="button" className="btn btn-contour min-h-11 px-2" disabled={pending} onClick={() => setConfirm(false)}>
+              Annuler
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger min-h-11 px-2"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const res = await deletePlayer(userId);
+                  if (res.error) setErr(res.error);
+                  else router.refresh();
+                })
+              }
+            >
+              {pending ? "…" : "Supprimer"}
+            </button>
+          </span>
+          {err && <span role="alert" className="text-xs text-rose">{err}</span>}
+        </span>
+      )}
+      {open && !confirm && (
         <span className={`absolute right-0 z-20 flex w-56 flex-col border border-[rgba(120,140,220,.35)] bg-[#0B0E26] py-1 shadow-[0_12px_30px_rgba(0,0,0,.5)] ${up ? "bottom-11" : "top-11"}`}>
           <Link href={`/joueur/${userId}`} className="ligne-lien px-3.5 py-2.5 text-sm">
             Voir son profil
@@ -158,6 +187,11 @@ export function PlayerMenu({ userId, pseudo, role, me }: { userId: string; pseud
               }
             >
               {role === "admin" ? "Retirer le rôle Admin" : "Passer Admin"}
+            </button>
+          )}
+          {!me && (
+            <button type="button" disabled={pending} className="ligne-lien px-3.5 py-2.5 text-left text-sm text-rose" onClick={() => (setErr(null), setConfirm(true))}>
+              Supprimer le joueur
             </button>
           )}
           {err && <span className="px-3.5 py-2 text-xs text-rose">{err}</span>}

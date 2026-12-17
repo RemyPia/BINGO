@@ -68,6 +68,21 @@ export async function resetPin(userId: string): Promise<{ pin?: string; error?: 
   return { pin: data as string };
 }
 
+/** Supprime un joueur et tout ce qui lui appartient, puis recalcule les points des autres. */
+export async function deletePlayer(userId: string): Promise<{ error?: string }> {
+  const { profile, supabase } = await admin();
+  if (userId === profile.id) return { error: "Ton propre compte se supprime dans Mon compte." };
+  const { error } = await supabase.rpc("delete_player", { p_user_id: userId });
+  if (error) return { error: error.message === "unknown_player" ? "Ce joueur est déjà supprimé." : "Suppression impossible." };
+  const season = await getCurrentSeason();
+  if (season) {
+    const calc = await recalculateSeason(season);
+    if (calc.error) console.error("deletePlayer : joueur supprimé, recalcul échoué :", calc.error);
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
 /** Clôture : dernier calcul des points, podium au palmarès, puis archivage de la saison en cours. */
 export async function archiveSeason() {
   const { supabase } = await admin();

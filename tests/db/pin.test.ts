@@ -156,6 +156,62 @@ describe("pseudo + code à 4 chiffres (mode démo)", () => {
   });
 });
 
+describe("suppression d'un joueur par un admin", () => {
+  beforeEach(async () => {
+    db = await createDb({ demo: true });
+    await create("Chef", "1111", { role: "admin" });
+    await create("Agathe", "2222");
+    await create("Tom", "3333", { role: "admin" });
+  });
+
+  it("efface le joueur, sa liste et les jokers qui la visaient, et garde le reste", async () => {
+    const [chef, agathe, tom] = [await idOf("Chef"), await idOf("Agathe"), await idOf("Tom")];
+    await db.query(
+      `with p as (insert into personalities (display_name, name_normalized, birth_date, sex, created_by) values ('Star', 'star', '1950-01-01', 'M', $1) returning id),
+            s as (select id from seasons limit 1)
+       insert into selections (season_id, user_id, personality_id, slot) select s.id, u, p.id, 1 from p, s, unnest(array[$1, $2]::uuid[]) u`,
+      [agathe, chef],
+    );
+    await db.query(`update season_participants set validated_by = $1 where user_id = $2`, [agathe, chef]);
+    await db.query(
+      `insert into jokers (season_id, user_id, type, target_selection_id) select season_id, $1, 'complicite', id from selections where user_id = $2`,
+      [chef, agathe],
+    );
+    await db.query(`insert into hall_of_fame (year, user_id, player_name, rank) values (2026, $1, 'Agathe', 1)`, [agathe]);
+
+    await asUser(db, chef);
+    await db.query(`select delete_player($1)`, [agathe]);
+    await asSuperuser(db);
+    const all = async (sql: string) => (await db.query(sql)).rows;
+    expect(await all(`select pseudo from profiles order by pseudo`)).toEqual([{ pseudo: "Chef" }, { pseudo: "Tom" }]);
+    expect(await all(`select user_id from selections`)).toEqual([{ user_id: chef }]);
+    expect(await all(`select id from jokers`)).toEqual([]);
+    expect(await all(`select display_name, created_by from personalities where display_name = 'Star'`)).toEqual([{ display_name: "Star", created_by: null }]);
+    expect(await all(`select player_name, user_id from hall_of_fame where year = 2026 and rank = 1`)).toContainEqual({ player_name: "Agathe", user_id: null });
+    expect(await all(`select actor_id, before from audit_logs where entity = 'profiles' and action = 'delete'`)).toEqual([
+      { actor_id: chef, before: { id: agathe, pseudo: "Agathe" } },
+    ]);
+    expect((await login("Agathe", "2222")).status).toBe("invalid");
+
+    // Un autre admin aussi, mais pas deux fois
+    await asUser(db, chef);
+    await db.query(`select delete_player($1)`, [tom]);
+    await expect(db.query(`select delete_player($1)`, [tom])).rejects.toThrow(/unknown_player/);
+  });
+
+  it("refuse un joueur, un visiteur et son propre compte", async () => {
+    const [chef, agathe] = [await idOf("Chef"), await idOf("Agathe")];
+    await asUser(db, agathe);
+    await expect(db.query(`select delete_player($1)`, [chef])).rejects.toThrow(/admin_only/);
+    await asUser(db, chef);
+    await expect(db.query(`select delete_player($1)`, [chef])).rejects.toThrow(/own_account/);
+    await asAnon();
+    await expect(db.query(`select delete_player($1)`, [agathe])).rejects.toThrow(/permission denied/);
+    await asSuperuser(db);
+    expect((await db.query(`select id from profiles`)).rows).toHaveLength(3);
+  });
+});
+
 describe("inscription avec le code du bingo (hors démo)", () => {
   it("l'exige après le premier compte, qui devient admin, et ne le garde pas en clair", async () => {
     db = await createDb();

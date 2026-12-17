@@ -98,6 +98,7 @@ export default async function JournalPage(props: PageProps<"/admin/journal">) {
         if (a.list_status === "submitted" && b.list_status !== "submitted") return `a soumis sa liste.`;
         return `a modifié la participation de ${pseudo(String(a.user_id))}.`;
       case "profiles":
+        if (l.action === "delete") return `a supprimé le joueur ${String(b.pseudo)}.`;
         if (a.role !== b.role) return a.role === "admin" ? `a nommé ${pseudo(String(a.id))} admin.` : `a retiré le rôle admin de ${pseudo(String(a.id))}.`;
         return `a modifié le profil de ${pseudo(String(a.id))}.`;
       case "player_pins":
