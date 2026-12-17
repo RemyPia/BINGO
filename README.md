@@ -65,6 +65,8 @@ Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne e
 3. La date d'un décès décide de sa saison : après le 31 décembre, il compte pour 2028. Un mort de 2027 encore présent dans une liste 2028 est un Zombie.
 4. Début janvier, une fois les derniers décès de décembre saisis : **Clôturer et archiver la saison 2027**. Le dernier calcul part tout seul, le podium entre au palmarès et 2028 devient la saison en cours.
 
+La page « Saisons et palmarès » est masquée pendant la saison 2027 (menu et adresses `/saisons`). Pour la remettre : `SAISONS_VISIBLES = true` dans `src/lib/options.ts`. L'archivage enregistre le podium dans tous les cas.
+
 Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
 
 ## Candidats déjà morts (Zombie : −1 chacun)

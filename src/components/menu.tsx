@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/(auth)/actions";
+import { SAISONS_VISIBLES } from "@/lib/options";
 import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
 
@@ -72,7 +73,7 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
   ];
   const jeu: NavItem[] = [
     { href: "/jokers", label: "Mes jokers", icon: "jokers" },
-    { href: "/saisons", label: "Saisons et palmarès", icon: "saisons" },
+    ...(SAISONS_VISIBLES ? [{ href: "/saisons", label: "Saisons et palmarès", icon: "saisons" } satisfies NavItem] : []),
     { href: "/regles", label: "Règles du jeu", icon: "regles" },
     { href: "/notifications", label: "Notifications", icon: "notifications", badge: unread },
   ];
