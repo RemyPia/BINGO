@@ -223,17 +223,20 @@ export function Bareme({
                 />
               </div>
             </Section>
-            <Section title="Combinaison des multiplicateurs">
-              <Choice
-                name="combine_mode"
-                value={data.combineMode}
-                options={[
-                  ["multiply", "Multiplier"],
-                  ["add", "Additionner"],
-                ]}
-                editable={editable}
-              />
-            </Section>
+            {/* Réglage réservé à l'écran Barème des admins : absent des Règles du jeu */}
+            {save && (
+              <Section title="Combinaison des multiplicateurs">
+                <Choice
+                  name="combine_mode"
+                  value={data.combineMode}
+                  options={[
+                    ["multiply", "Multiplier"],
+                    ["add", "Additionner"],
+                  ]}
+                  editable={editable}
+                />
+              </Section>
+            )}
             <Section
               title="Tranches d'âge au décès"
               note="Une seule tranche s'applique : celle de l'âge au jour du décès."
