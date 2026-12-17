@@ -101,8 +101,28 @@ describe("les décès", () => {
     expect(withDeaths(twenty.map((_, i) => i + 1)).carton_plein).toBe("2027-01-24");
   });
 
-  it("un Zombie ne compte pas", () => {
-    expect(run({ personalities: twenty, selections: zoeList, events: [death("p1", "2026-12-20")] }).zoe).toEqual({});
+  describe("Zombies (morts avant la saison)", () => {
+    const go = (zombies: number[], deaths: number[]) =>
+      run({ personalities: twenty, selections: zoeList, events: [...zombies.map((s) => death(`p${s}`, "2021-09-17")), ...deaths.map((s) => death(`p${s}`, "2027-02-01"))] }).zoe;
+
+    it("ne comptent pas comme des décès", () => {
+      expect(go([1], [])).toEqual({});
+      expect(go([1, 6], [11]).caveau_familial).toBeUndefined();
+    });
+
+    it("remplissent une ligne ou le carton, qu'un décès de la saison complète", () => {
+      expect(go([5, 6], [7]).quine).toBeUndefined();
+      expect(go([5, 6], [7, 8]).quine).toBe("2027-02-01");
+      expect(go([1, 2, 3, 5, 6, 7], [4, 8]).double_quine).toBe("2027-02-01");
+      const all = twenty.map((_, i) => i + 1);
+      expect(go(all.slice(0, 19), [20]).carton_plein).toBe("2027-02-01");
+      expect(go(all.slice(0, 18), [20]).carton_plein).toBeUndefined();
+    });
+
+    it("une ligne de Zombies seuls ne donne rien", () => {
+      expect(go([5, 6, 7, 8], [])).toEqual({});
+      expect(go([5, 6, 7, 8], [1]).quine).toBeUndefined();
+    });
   });
 });
 

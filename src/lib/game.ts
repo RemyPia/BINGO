@@ -2,7 +2,7 @@ import "server-only";
 import type { JokerType } from "./carton-types";
 import type { Season } from "./data";
 import { parisInstant, parisLabel } from "./dates";
-import type { SuccesCode } from "./succes";
+import { SUCCES_MAJ, type SuccesCode } from "./succes";
 import { createClient } from "./supabase/server";
 
 export interface ChehOpen {
@@ -62,7 +62,7 @@ export async function getJokerDeadline(season: Season, userId: string, complicit
 
 /**
  * Le classement doit-il être recalculé ? Oui si un vote Cheh s'est fermé, ou si une date d'événement spécial
- * est passée (31 octobre, 25 décembre, fin de la partie), ou si le barème a changé, depuis le dernier calcul.
+ * est passée (31 octobre, 25 décembre, fin de la partie), ou si le barème ou la règle d'un succès a changé, depuis le dernier calcul.
  */
 export async function isRecalcDue(season: Season): Promise<boolean> {
   const supabase = await createClient();
@@ -71,7 +71,7 @@ export async function isRecalcDue(season: Season): Promise<boolean> {
   const last = new Date(run.created_at).getTime();
   const now = Date.now();
   const passed = (iso: string) => last < new Date(iso).getTime() && new Date(iso).getTime() <= now;
-  if ([parisInstant(`${season.year}-11-01`), parisInstant(`${season.year}-12-25`), season.ends_at].some(passed)) return true;
+  if ([parisInstant(`${season.year}-11-01`), parisInstant(`${season.year}-12-25`), season.ends_at, SUCCES_MAJ].some(passed)) return true;
   const [{ count: closed }, { count: rules }] = await Promise.all([
     supabase
       .from("events")

@@ -63,3 +63,6 @@ export type SuccesCode = SuccesDef["code"];
 
 /** Tous les succès, à plat, dans l'ordre d'affichage. */
 export const TOUS_LES_SUCCES: SuccesDef[] = SUCCES.flatMap((g): SuccesDef[] => [...g.succes]);
+
+/** Dernier changement de règle des succès : ils se recalculent à la première visite d'un admin après cet instant (prévoir le temps du déploiement). */
+export const SUCCES_MAJ = "2026-12-17T21:52:00Z";

@@ -102,7 +102,8 @@ Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.
 
 | Point | Choix |
 |---|---|
-| Candidats déjà morts (Zombies) | Ne comptent pour aucun succès, même pour Quine et Carton plein |
+| Candidats déjà morts (Zombies) | Ne comptent pas comme des décès. Pour Quine, Double quine et Carton plein, leur case compte (ils ont leur jeton), mais il faut au moins un décès de la saison dans la ligne : une ligne de Zombies seuls ne donne rien |
+| Règle d'un succès modifiée | Mettre `SUCCES_MAJ` (`src/lib/succes.ts`) à une heure juste après le déploiement : les succès se recalculent à la première visite d'un admin |
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
 | Tour du monde | Double nationalité : une seule retenue par mort, comme pour Auberge espagnole |

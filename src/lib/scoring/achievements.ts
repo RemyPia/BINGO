@@ -30,10 +30,11 @@ const DEATH_STEPS: [number, SuccesCode][] = [
   [3, "caveau_familial"],
   [5, "fosse_commune"],
   [10, "hecatombe"],
-  [20, "carton_plein"],
 ];
 /** Carton : 4 colonnes × 5 lignes. */
 const COLUMNS = 4;
+const CELLS = 20;
+const lineOf = (slot: number) => Math.floor((slot - 1) / COLUMNS);
 
 export function computeAchievements(
   input: ScoringInput,
@@ -53,7 +54,9 @@ export function computeAchievements(
   const people = new Map(input.personalities.map((p) => [p.id, p]));
   const selections = input.selections.filter((s) => players.has(s.userId));
   const selectionById = new Map(selections.map((s) => [s.id, s]));
-  // Comme pour les points : les Zombies (morts avant la saison) ne comptent pas
+  // Comme pour les points, les Zombies (morts avant la saison) ne comptent pas comme des décès. Mais ils ont leur jeton
+  // sur le carton : ils aident à remplir une ligne ou le carton, qu'un décès de la saison doit venir compléter.
+  const zombies = new Set(input.events.filter((e) => e.deathDate < season.start).map((e) => e.personalityId));
   const events = input.events
     .filter((e) => e.deathDate >= season.start && e.deathDate <= season.end && people.has(e.personalityId))
     .sort((a, b) => a.deathDate.localeCompare(b.deathDate));
@@ -102,14 +105,17 @@ export function computeAchievements(
       })
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    const covered = selections.filter((s) => s.userId === userId && zombies.has(s.personalityId));
     const lines = new Map<number, number>();
+    for (const s of covered) if (s.slot) lines.set(lineOf(s.slot), (lines.get(lineOf(s.slot)) ?? 0) + 1);
     let fullLines = 0;
     dead.forEach((d, i) => {
       const soFar = dead.slice(0, i + 1);
       for (const [count, code] of DEATH_STEPS) if (soFar.length === count) unlock(userId, code, d.date);
+      if (covered.length + soFar.length === CELLS) unlock(userId, "carton_plein", d.date);
 
       if (d.slot) {
-        const line = Math.floor((d.slot - 1) / COLUMNS);
+        const line = lineOf(d.slot);
         lines.set(line, (lines.get(line) ?? 0) + 1);
         if (lines.get(line) === COLUMNS) fullLines += 1;
         if (fullLines >= 1) unlock(userId, "quine", d.date);
