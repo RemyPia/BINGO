@@ -7,6 +7,7 @@ import { isDemoMode } from "@/lib/demo";
 import { jokerDeadlines } from "@/lib/game";
 import { getFullList } from "@/lib/lists";
 import { shortName } from "@/lib/names";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { JokerCards, type Option, type TargetPlayer } from "./joker-cards";
 
@@ -28,14 +29,21 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     getPlayerJokers(season.id, profile.id),
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
-    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, death_date)").eq("season_id", season.id).neq("user_id", profile.id),
+    readAll(() =>
+      supabase
+        .from("selections")
+        .select("id, user_id, personality_id, personalities (display_name, death_date)", { count: "exact" })
+        .eq("season_id", season.id)
+        .neq("user_id", profile.id)
+        .order("id"),
+    ),
     supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
-    supabase.from("jokers").select("target_selection_id").eq("season_id", season.id).in("type", ["countdown", "complicite"]),
+    readAll(() => supabase.from("jokers").select("target_selection_id", { count: "exact" }).eq("season_id", season.id).in("type", ["countdown", "complicite"]).order("id")),
     isDemoMode(),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const own: Option[] = candidates.filter((c) => !c.deathDate).map((c) => ({ id: c.selectionId!, label: c.name, photo: c.photo }));
-  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; death_date: string | null } }[];
+  const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; death_date: string | null } }[];
   const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id))]);
   const players = new Map<string, TargetPlayer>();
   for (const r of rows) {
@@ -62,7 +70,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
           photos={Object.fromEntries(candidates.map((c) => [c.selectionId!, c.photo]))}
           own={own}
           targets={targets}
-          shielded={(shields ?? []).map((j) => j.target_selection_id)}
+          shielded={shields.map((j) => j.target_selection_id)}
           rules={{
             countdown: rules?.countdownPoints ?? 101,
             creveBonus: rules?.creveBonus ?? 10,

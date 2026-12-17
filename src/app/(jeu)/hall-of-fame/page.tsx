@@ -4,6 +4,7 @@ import { latestRunId } from "@/lib/carton";
 import { ageAt, fmtPts } from "@/lib/carton-types";
 import { getCurrentSeason, getRuleSet } from "@/lib/data";
 import { potential } from "@/lib/lists";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -89,8 +90,8 @@ export default async function HallOfFamePage() {
   const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
   const [{ data: picks }, { data: scores }] = await Promise.all([
-    ids.length ? supabase.from("selections").select("personality_id").eq("season_id", season.id).in("personality_id", ids) : Promise.resolve({ data: [] }),
-    runId && evs.length ? supabase.from("scores").select("event_id, points").eq("score_run_id", runId).eq("kind", "death").in("event_id", evs.map((e) => e.id)) : Promise.resolve({ data: [] }),
+    ids.length ? readAll(() => supabase.from("selections").select("personality_id", { count: "exact" }).eq("season_id", season.id).in("personality_id", ids).order("id")) : Promise.resolve({ data: [] }),
+    runId && evs.length ? readAll(() => supabase.from("scores").select("event_id, points", { count: "exact" }).eq("score_run_id", runId).eq("kind", "death").in("event_id", evs.map((e) => e.id)).order("id")) : Promise.resolve({ data: [] }),
   ]);
   const pickCount = new Map<string, number>();
   for (const p of (picks ?? []) as { personality_id: string }[]) pickCount.set(p.personality_id, (pickCount.get(p.personality_id) ?? 0) + 1);

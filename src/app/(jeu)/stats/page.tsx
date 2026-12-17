@@ -8,6 +8,7 @@ import { getProfiles } from "@/lib/carton";
 import { ageAt, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
 interface Cited {
@@ -68,11 +69,17 @@ export default async function StatsPage() {
   }
   const supabase = await createClient();
   const [{ data: sels }, { data: events }, { data: jokers }] = await Promise.all([
-    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path, sex, personality_nationalities (country_code))").eq("season_id", season.id),
+    readAll(() =>
+      supabase
+        .from("selections")
+        .select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path, sex, personality_nationalities (country_code))", { count: "exact" })
+        .eq("season_id", season.id)
+        .order("id"),
+    ),
     supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed"),
-    supabase.from("jokers").select("user_id, type, predicted_date, target_selection_id").eq("season_id", season.id),
+    readAll(() => supabase.from("jokers").select("user_id, type, predicted_date, target_selection_id", { count: "exact" }).eq("season_id", season.id).order("id")),
   ]);
-  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; sex: StatPerson["sex"]; personality_nationalities: { country_code: string }[] } }[];
+  const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; sex: StatPerson["sex"]; personality_nationalities: { country_code: string }[] } }[];
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const today = parisDay();
 
@@ -96,9 +103,9 @@ export default async function StatsPage() {
   const nations = nationalityCounts(people);
 
   const selById = new Map(rows.map((r) => [r.id, r]));
-  const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat((jokers ?? []).map((j) => j.user_id)))]);
+  const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat(jokers.map((j) => j.user_id)))]);
   const pseudo = (id: string) => profiles.get(id)?.pseudo ?? "?";
-  const js = (jokers ?? []) as { user_id: string; type: JokerType; predicted_date: string | null; target_selection_id: string }[];
+  const js = jokers as { user_id: string; type: JokerType; predicted_date: string | null; target_selection_id: string }[];
   const countdowns = js
     .filter((j) => j.type === "countdown" && j.predicted_date && j.predicted_date >= today && selById.has(j.target_selection_id))
     .sort((a, b) => a.predicted_date!.localeCompare(b.predicted_date!));

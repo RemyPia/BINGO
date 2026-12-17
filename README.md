@@ -121,6 +121,10 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |
 | Poulidor, Grande Faucheuse | Attribués après la fin de la saison. Les ex æquo gagnent tous |
 
+## Nombre de joueurs : prévu pour 100
+
+Pas de maximum dans l'appli. Supabase renvoie 1 000 lignes au plus par lecture, sans prévenir, et refuse les adresses trop longues. Toute lecture qui grandit avec le nombre de joueurs (listes, jokers, scores, votes) passe donc par `readAll` ou `readByIds` (`src/lib/supabase/read-all.ts`). Si une partie des listes est illisible, le calcul des points s'arrête et garde le classement précédent. Test : `tests/cent-joueurs.test.ts`.
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

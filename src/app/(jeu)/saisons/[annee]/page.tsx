@@ -7,6 +7,7 @@ import { getProfiles } from "@/lib/carton";
 import { fmtPts } from "@/lib/carton-types";
 import { getCurrentProfile, getRuleSet } from "@/lib/data";
 import { potential } from "@/lib/lists";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -27,7 +28,7 @@ export default async function SaisonArchiveePage(props: PageProps<"/saisons/[ann
   const ranking = (snaps ?? []).map((s) => ({ ...s, pseudo: profiles.get(s.user_id)?.pseudo ?? "?", avatar_path: profiles.get(s.user_id)?.avatar_path ?? null }));
   const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
-  const { data: picks } = ids.length ? await supabase.from("selections").select("personality_id").eq("season_id", season.id).in("personality_id", ids) : { data: [] };
+  const { data: picks } = ids.length ? await readAll(() => supabase.from("selections").select("personality_id", { count: "exact" }).eq("season_id", season.id).in("personality_id", ids).order("id")) : { data: [] };
   const cited = new Set((picks ?? []).map((p) => p.personality_id));
   const lost = evs.filter((e) => !cited.has(e.personality_id)).reduce((s, e) => s + potential(ruleSet?.rules ?? null, e.personalities.birth_date, e.death_date).points, 0);
   const rest = ranking.slice(3);

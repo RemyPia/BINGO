@@ -4,6 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { shortName } from "@/lib/names";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { getQueue, Queue, STATUS } from "./queue";
 
@@ -13,9 +14,9 @@ export default async function AdminListesPage() {
   const season = await getListSeason();
   if (!season) redirect("/admin");
   const supabase = await createClient();
-  const [rows, { data: sels }] = await Promise.all([getQueue(season.id), supabase.from("selections").select("user_id").eq("season_id", season.id)]);
+  const [rows, { data: sels }] = await Promise.all([getQueue(season.id), readAll(() => supabase.from("selections").select("user_id", { count: "exact" }).eq("season_id", season.id).order("id"))]);
   const counts = new Map<string, number>();
-  for (const s of sels ?? []) counts.set(s.user_id, (counts.get(s.user_id) ?? 0) + 1);
+  for (const s of sels) counts.set(s.user_id, (counts.get(s.user_id) ?? 0) + 1);
 
   return (
     <Page>

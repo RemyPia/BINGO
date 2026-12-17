@@ -3,6 +3,7 @@ import { getProfiles } from "@/lib/carton";
 import { JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
 import { JOURNAL_VISIBLE } from "@/lib/options";
+import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
 const csv = (rows: (string | number | null | undefined)[][]) =>
@@ -23,14 +24,14 @@ export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">)
     const ranking = await getRanking(season.id);
     rows = [["Rang", "Joueur", "Points", "Points de décès", "Décès"], ...ranking.map((r) => [r.rank, r.pseudo, Number(r.total_points), Number(r.death_points), r.deaths_count])];
   } else if (type === "listes") {
-    const { data } = await supabase.from("selections").select("user_id, slot, is_insider, personalities (display_name, birth_date)").eq("season_id", season.id).order("user_id").order("slot");
+    const { data } = await readAll(() => supabase.from("selections").select("user_id, slot, is_insider, personalities (display_name, birth_date)", { count: "exact" }).eq("season_id", season.id).order("user_id").order("slot").order("id"));
     const list = (data ?? []) as unknown as { user_id: string; slot: number; is_insider: boolean; personalities: { display_name: string; birth_date: string } }[];
     const p = await getProfiles([...new Set(list.map((s) => s.user_id))]);
     rows = [["Joueur", "Case", "Candidat", "Naissance", "Délit d'initié"], ...list.map((s) => [p.get(s.user_id)?.pseudo ?? "?", s.slot, s.personalities.display_name, s.personalities.birth_date, s.is_insider ? "oui" : ""])];
   } else if (type === "deces") {
     const { data: run } = await supabase.from("score_runs").select("id").eq("season_id", season.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const { data: evs } = await supabase.from("events").select("id, death_date, status, personalities (display_name)").eq("season_id", season.id).order("death_date");
-    const { data: scores } = run ? await supabase.from("scores").select("event_id, user_id, kind, points").eq("score_run_id", run.id).not("event_id", "is", null) : { data: [] };
+    const { data: scores } = run ? await readAll(() => supabase.from("scores").select("event_id, user_id, kind, points", { count: "exact" }).eq("score_run_id", run.id).not("event_id", "is", null).order("id")) : { data: [] };
     const p = await getProfiles([...new Set((scores ?? []).map((s) => s.user_id))]);
     const e = (evs ?? []) as unknown as { id: string; death_date: string; status: string; personalities: { display_name: string } }[];
     rows = [["Date", "Personnalité", "État", "Joueur", "Type", "Points"]];
@@ -40,12 +41,12 @@ export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">)
       for (const s of sc) rows.push([ev.death_date, ev.personalities.display_name, ev.status, p.get(s.user_id)?.pseudo ?? "?", s.kind, Number(s.points)]);
     }
   } else if (type === "cheh") {
-    const { data } = await supabase.from("cheh_votes").select("user_id, vote, voted_at, events!inner (season_id, personalities (display_name))").eq("events.season_id", season.id);
+    const { data } = await readAll(() => supabase.from("cheh_votes").select("user_id, vote, voted_at, events!inner (season_id, personalities (display_name))", { count: "exact" }).eq("events.season_id", season.id).order("event_id").order("user_id"));
     const list = (data ?? []) as unknown as { user_id: string; vote: boolean; voted_at: string; events: { personalities: { display_name: string } } }[];
     const p = await getProfiles([...new Set(list.map((v) => v.user_id))]);
     rows = [["Décès", "Joueur", "Vote", "Date"], ...list.map((v) => [v.events.personalities.display_name, p.get(v.user_id)?.pseudo ?? "?", v.vote ? "oui" : "non", v.voted_at])];
   } else if (type === "jokers") {
-    const { data } = await supabase.from("jokers").select("user_id, type, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personality_id, personalities (display_name))").eq("season_id", season.id);
+    const { data } = await readAll(() => supabase.from("jokers").select("user_id, type, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personality_id, personalities (display_name))", { count: "exact" }).eq("season_id", season.id).order("id"));
     const { data: evs } = await supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed");
     const dead = new Set((evs ?? []).map((e) => e.personality_id));
     // Le fichier circule : pas de Jeand'O encore secret, même celui de l'admin qui exporte

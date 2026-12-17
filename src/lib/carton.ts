@@ -3,6 +3,7 @@ import type { Season } from "./data";
 import { parisDay } from "./dates";
 import { getFullList } from "./lists";
 import { shortName } from "./names";
+import { readAll, readByIds } from "./supabase/read-all";
 import { createClient } from "./supabase/server";
 import { ageAt, OWN_LIST_JOKERS, type CandidateView, type JokerType, type PlayerChip } from "./carton-types";
 
@@ -63,9 +64,9 @@ export async function getCarton(season: Season, userId: string) {
     // Joueurs qui ont choisi les mêmes candidats, puis leurs profils (enchaînés, sans attendre le reste)
     (async () => {
       const { data } = personIds.length
-        ? await supabase.from("selections").select("user_id, personality_id").eq("season_id", season.id).in("personality_id", personIds)
+        ? await readAll(() => supabase.from("selections").select("user_id, personality_id", { count: "exact" }).eq("season_id", season.id).in("personality_id", personIds).order("id"))
         : { data: [] };
-      const picks = (data ?? []) as { user_id: string; personality_id: string }[];
+      const picks = data as { user_id: string; personality_id: string }[];
       const profiles = await getProfiles([...new Set(picks.map((p) => p.user_id))]);
       return { picks, profiles };
     })(),
@@ -139,8 +140,8 @@ export async function getProfiles(ids: string[]) {
   const map = new Map<string, { pseudo: string; avatar_path: string | null; first_name: string | null; last_name: string | null }>();
   if (!ids.length) return map;
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("id, pseudo, avatar_path, first_name, last_name").in("id", ids);
-  for (const p of data ?? []) map.set(p.id, p);
+  const { data } = await readByIds(ids, (batch) => supabase.from("profiles").select("id, pseudo, avatar_path, first_name, last_name").in("id", batch));
+  for (const p of data) map.set(p.id, p);
   return map;
 }
 

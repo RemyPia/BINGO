@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { parisDay } from "./dates";
+import { readAll, readByIds } from "./supabase/read-all";
 import { createClient } from "./supabase/server";
 import type { ListSubmission } from "./scoring/achievements";
 import type {
@@ -275,21 +276,21 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   const start = parisDay(season.starts_at);
   const [participants, selections, jokers, events, awards, categories, birthdays, earlier] = await Promise.all([
     supabase.from("season_participants").select("user_id, list_status, submitted_at").eq("season_id", season.id),
-    supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider, slot").eq("season_id", season.id),
-    supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
+    readAll(() => supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider, slot", { count: "exact" }).eq("season_id", season.id).order("id")),
+    readAll(() => supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date", { count: "exact" }).eq("season_id", season.id).order("id")),
     supabase
       .from("events")
       .select("id, personality_id, death_date, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, event_modifiers (modifier_code)")
       .eq("season_id", season.id)
       .eq("status", "confirmed"),
-    supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded").eq("season_id", season.id),
+    readAll(() => supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded", { count: "exact" }).eq("season_id", season.id).order("user_id").order("criterion_code")),
     supabase.from("categories").select("id").eq("is_active", true),
     supabase.from("profiles").select("id, birth_date"),
     // Morts d'une saison précédente : Zombies s'ils sont encore dans une liste
     supabase.from("events").select("id, personality_id, death_date").neq("season_id", season.id).eq("status", "confirmed").lt("death_date", start),
   ]);
-  // Sans la liste des décès, un calcul effacerait les points de tout le monde
-  const failed = events.error ?? earlier.error;
+  // Sans les décès ou les listes au complet, un calcul effacerait ou fausserait les points
+  const failed = events.error ?? earlier.error ?? participants.error ?? selections.error ?? jokers.error ?? awards.error;
   if (failed) throw new Error(failed.message);
 
   // Seules les listes validées ou verrouillées comptent
@@ -300,16 +301,19 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     .filter((p) => p.submitted_at && (p.list_status === "submitted" || isCounted(p)))
     .map((p) => ({ userId: p.user_id as string, submittedAt: p.submitted_at as string, validated: isCounted(p) }));
 
-  const personalityIds = [...new Set((selections.data ?? []).map((s) => s.personality_id as string))];
+  const personalityIds = [...new Set(selections.data.map((s) => s.personality_id as string))];
   const people: Personality[] = [];
   // Morts avant la saison d'après leur fiche (import Wikidata, correction d'un admin)
   const knownDeaths = new Map<string, string>();
   if (personalityIds.length) {
-    const { data } = await supabase
-      .from("personalities")
-      .select("id, display_name, last_name, birth_date, death_date, sex, category_id, personality_nationalities (country_code)")
-      .in("id", personalityIds);
-    for (const p of data ?? []) {
+    const { data, error } = await readByIds(personalityIds, (batch) =>
+      supabase
+        .from("personalities")
+        .select("id, display_name, last_name, birth_date, death_date, sex, category_id, personality_nationalities (country_code)")
+        .in("id", batch),
+    );
+    if (error) throw new Error(error.message);
+    for (const p of data) {
       if (p.death_date && p.death_date < start) knownDeaths.set(p.id, p.death_date);
       people.push({
         id: p.id,
@@ -357,7 +361,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       chehMode: season.cheh_mode,
       participants: counted,
       personalities: people,
-      selections: (selections.data ?? []).map((s) => ({
+      selections: selections.data.map((s) => ({
         id: s.id,
         userId: s.user_id,
         personalityId: s.personality_id,
@@ -365,14 +369,14 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         isInsider: s.is_insider,
         slot: s.slot,
       })),
-      jokers: (jokers.data ?? []).map((j) => ({
+      jokers: jokers.data.map((j) => ({
         userId: j.user_id,
         type: j.type,
         targetSelectionId: j.target_selection_id,
         predictedDate: j.predicted_date,
       })),
       events: deathEvents,
-      adminAwards: (awards.data ?? []).map((a) => ({
+      adminAwards: awards.data.map((a) => ({
         userId: a.user_id,
         criterionCode: a.criterion_code,
         awarded: a.awarded,
