@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: "Bingo de la Mort",
-    short_name: "Bingo Mort",
+    short_name: "Bingo",
     description: "Le jeu privé de la ligue.",
     lang: "fr",
     start_url: "/accueil",

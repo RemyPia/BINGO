@@ -11,7 +11,7 @@ import { INSTALL_SCRIPT } from "@/lib/install-script";
 export const metadata: Metadata = {
   title: "Bingo de la Mort",
   description: "Le jeu privé de la ligue.",
-  appleWebApp: { capable: true, title: "Bingo Mort", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: "Bingo", statusBarStyle: "black" },
   robots: { index: false, follow: false },
 };
 
