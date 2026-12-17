@@ -67,6 +67,8 @@ Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne e
 
 La page « Saisons et palmarès » est masquée pendant la saison 2027 (menu et adresses `/saisons`). Pour la remettre : `SAISONS_VISIBLES = true` dans `src/lib/options.ts`. L'archivage enregistre le podium dans tous les cas.
 
+La page admin « Journal et export » est masquée elle aussi (menu, `/admin/journal` et exports CSV `/admin-export/…`). Pour la remettre : `JOURNAL_VISIBLE = true` dans le même fichier. La base continue d'enregistrer le journal (`audit_logs`).
+
 Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
 
 ## Candidats déjà morts (Zombie : −1 chacun)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/(auth)/actions";
-import { SAISONS_VISIBLES } from "@/lib/options";
+import { JOURNAL_VISIBLE, SAISONS_VISIBLES } from "@/lib/options";
 import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
 
@@ -83,7 +83,7 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
     { href: "/admin/deces", label: "Décès", icon: "deces" },
     { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
     { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
-    { href: "/admin/journal", label: "Journal et export", icon: "journal" },
+    ...(JOURNAL_VISIBLE ? [{ href: "/admin/journal", label: "Journal et export", icon: "journal" } satisfies NavItem] : []),
   ];
   if (demo) admin.push({ href: "/admin", label: "Données de démo", icon: "demo", match: ["/admin/import"], exact: true });
 

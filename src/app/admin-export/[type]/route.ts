@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getProfiles } from "@/lib/carton";
 import { JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { JOURNAL_VISIBLE } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
 
 const csv = (rows: (string | number | null | undefined)[][]) =>
@@ -9,6 +10,7 @@ const csv = (rows: (string | number | null | undefined)[][]) =>
 
 /** Exports CSV (admins) : classement, listes, décès, votes Cheh, jokers. */
 export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">) {
+  if (!JOURNAL_VISIBLE) return new NextResponse("Page introuvable.", { status: 404 });
   const { type } = await ctx.params;
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") return new NextResponse("Réservé aux admins.", { status: 403 });
