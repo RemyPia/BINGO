@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { birthLong, countries } from "@/lib/identity";
 import { formatPts, getFullList, seasonRefDate, selectionPoints } from "@/lib/lists";
 import { CROSS_LIST_CRITERIA } from "@/lib/scoring/criteria";
@@ -30,7 +30,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
   const { userId } = await props.params;
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) redirect("/admin");
   const supabase = await createClient();
   const { data: player } = await supabase.from("profiles").select("pseudo, first_name, last_name, avatar_path").eq("id", userId).maybeSingle();
@@ -78,7 +78,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                 </p>
               </div>
               <span className={`tag d:hidden ${st.cls}`}>{st.label}</span>
-              <Link href={`/joueur/${userId}`} className="btn btn-contour hidden d:flex">
+              <Link href={`/joueur/${userId}?saison=${season.year}`} className="btn btn-contour hidden d:flex">
                 Voir les 20 ›
               </Link>
             </section>
@@ -132,7 +132,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
             <section className="flex flex-col gap-2 d:glass d:gap-0">
               <div className="flex items-baseline justify-between d:px-4 d:pb-2 d:pt-[18px]">
                 <h2 className="titre d:text-[22px]">Candidats à vérifier</h2>
-                <Link href={`/joueur/${userId}`} className="text-[13px] text-gris underline d:hidden">
+                <Link href={`/joueur/${userId}?saison=${season.year}`} className="text-[13px] text-gris underline d:hidden">
                   Voir les 20 ›
                 </Link>
               </div>

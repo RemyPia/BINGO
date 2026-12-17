@@ -11,12 +11,12 @@ export interface ChehOpen {
 }
 
 /** Vote Cheh ouvert sur lequel le joueur n'a pas encore voté (le plus récent). */
-export async function getOpenCheh(season: Season, userId: string): Promise<ChehOpen | null> {
+export async function getOpenCheh(seasons: Season[], userId: string): Promise<ChehOpen | null> {
   const supabase = await createClient();
   const { data: events } = await supabase
     .from("events")
     .select("id, cheh_closes_at, personalities (display_name)")
-    .eq("season_id", season.id)
+    .in("season_id", seasons.map((s) => s.id))
     .eq("status", "confirmed")
     .gt("cheh_closes_at", new Date().toISOString())
     .order("cheh_closes_at", { ascending: true });

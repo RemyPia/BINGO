@@ -4,8 +4,9 @@ import { ChehBanner } from "@/components/cheh-banner";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
 import { getCarton } from "@/lib/carton";
-import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getNextSeason, getOpenSeasons, getRanking, getRuleSet } from "@/lib/data";
 import { evolutionLabel, getJokerDeadline, getOpenCheh, getRankEvolution } from "@/lib/game";
+import { getListSummary } from "@/lib/lists";
 
 export default async function AccueilPage() {
   const profile = await getCurrentProfile();
@@ -18,13 +19,15 @@ export default async function AccueilPage() {
       </main>
     );
   }
+  const next = await getNextSeason();
   const ruleSetPromise = season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null);
-  const [{ items }, ranking, cheh, deadline, evo] = await Promise.all([
+  const [{ items }, ranking, cheh, deadline, evo, nextList] = await Promise.all([
     getCarton(season, profile.id),
     getRanking(season.id),
-    getOpenCheh(season, profile.id),
+    getOpenCheh(await getOpenSeasons(), profile.id),
     ruleSetPromise.then((r) => getJokerDeadline(season, profile.id, r?.rules.complicitePerPlayer ?? 2)),
     getRankEvolution(season.id),
+    next ? getListSummary(next, profile.id) : Promise.resolve(null),
   ]);
   const me = ranking.find((r) => r.user_id === profile.id);
   const isAdmin = profile.role === "admin";
@@ -50,6 +53,16 @@ export default async function AccueilPage() {
       <span className="text-[13px] text-gris">›</span>
     </Link>
   );
+  // Liste de la saison à venir, à préparer pendant que celle-ci se termine
+  const nextCard = next && nextList && (
+    <Link href="/ma-liste" className="glass ligne-lien flex min-h-11 items-center gap-2.5 border-rose px-3.5 py-1.5 d:min-h-[70px] d:px-6">
+      <span className="min-w-0 flex-1">
+        <span className="block font-label text-[13px] uppercase tracking-[.06em] text-gris">Ma liste {next.year}</span>
+        <span className="block text-sm font-bold d:text-[15px]">{nextList}</span>
+      </span>
+      <span className="text-[13px] text-gris">›</span>
+    </Link>
+  );
   const top = ranking.slice(0, 4);
   const meOutside = me && me.rank > 4 ? me : null;
 
@@ -64,6 +77,7 @@ export default async function AccueilPage() {
           <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
             {/* Mobile : échéances et rang au-dessus du carton */}
             <div className="flex flex-col gap-2.5 d:hidden">
+              {nextCard}
               {deadlineCard}
               {rankCard}
             </div>
@@ -76,6 +90,7 @@ export default async function AccueilPage() {
             )}
             <aside className="hidden flex-col gap-4 d:sticky d:top-6 d:flex">
               {rankCard}
+              {nextCard}
               {deadlineCard}
               {ranking.length > 0 && (
                 <section className="glass">

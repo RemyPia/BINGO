@@ -77,7 +77,11 @@ export const getCurrentProfile = cache(async (): Promise<Profile> => {
   return data as Profile;
 });
 
-export const getCurrentSeason = cache(async (): Promise<Season | null> => {
+/**
+ * Saisons ouvertes (non archivées), de la plus ancienne à la plus récente : la saison en cours,
+ * puis la suivante quand un admin l'a créée pour que les joueurs préparent leur liste.
+ */
+export const getOpenSeasons = cache(async (): Promise<Season[]> => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
@@ -85,11 +89,24 @@ export const getCurrentSeason = cache(async (): Promise<Season | null> => {
       "id, year, status, starts_at, ends_at, rule_set_id, reveal_at, submission_deadline, complicite_deadline, jeando_deadline, cheh_mode, registrations_open",
     )
     .neq("status", "archived")
-    .order("year", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return (data as Season | null) ?? null;
+    .order("year", { ascending: true })
+    .limit(2);
+  return (data as Season[] | null) ?? [];
 });
+
+/** Saison qui se joue : classement, accueil, décès, votes. */
+export const getCurrentSeason = cache(async (): Promise<Season | null> => (await getOpenSeasons())[0] ?? null);
+
+/** Saison à venir, dont les listes se préparent pendant que l'autre se termine. */
+export const getNextSeason = cache(async (): Promise<Season | null> => (await getOpenSeasons())[1] ?? null);
+
+/** Saison dont on compose, soumet et valide les listes : la suivante si elle existe, sinon celle en cours. */
+export const getListSeason = cache(async (): Promise<Season | null> => (await getOpenSeasons()).at(-1) ?? null);
+
+/** Saison choisie dans l'adresse (?saison=2028), parmi les saisons ouvertes. */
+export async function seasonFromParam(value: unknown, fallback: Season | null) {
+  return (await getOpenSeasons()).find((s) => String(s.year) === value) ?? fallback;
+}
 
 export async function getRuleSet(ruleSetId: string) {
   const supabase = await createClient();
@@ -254,7 +271,8 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   const ruleSet = await getRuleSet(season.rule_set_id);
   if (!ruleSet) return null;
 
-  const [participants, selections, jokers, events, awards, categories, birthdays] = await Promise.all([
+  const start = parisDay(season.starts_at);
+  const [participants, selections, jokers, events, awards, categories, birthdays, earlier] = await Promise.all([
     supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id),
     supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider").eq("season_id", season.id),
     supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
@@ -266,9 +284,12 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded").eq("season_id", season.id),
     supabase.from("categories").select("id").eq("is_active", true),
     supabase.from("profiles").select("id, birth_date"),
+    // Morts d'une saison précédente : Zombies s'ils sont encore dans une liste
+    supabase.from("events").select("id, personality_id, death_date").neq("season_id", season.id).eq("status", "confirmed").lt("death_date", start),
   ]);
   // Sans la liste des décès, un calcul effacerait les points de tout le monde
-  if (events.error) throw new Error(events.error.message);
+  const failed = events.error ?? earlier.error;
+  if (failed) throw new Error(failed.message);
 
   // Seules les listes validées ou verrouillées comptent
   const counted = (participants.data ?? [])
@@ -312,6 +333,12 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     });
   }
 
+  const picked = new Set(personalityIds);
+  for (const e of earlier.data ?? []) {
+    if (!picked.has(e.personality_id)) continue;
+    deathEvents.push({ id: e.id, personalityId: e.personality_id, deathDate: e.death_date, announcedDate: null, relativeEventId: null, modifierCodes: [], cheh: null, chehAdminChecked: null });
+  }
+
   return {
     ruleSetId: season.rule_set_id,
     input: {
@@ -339,7 +366,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         awarded: a.awarded,
       })),
       categoriesCount: (categories.data ?? []).length,
-      season: { year: season.year, start: parisDay(season.starts_at), end: parisDay(season.ends_at) },
+      season: { year: season.year, start, end: parisDay(season.ends_at) },
       today: parisDay(),
       birthdays: Object.fromEntries((birthdays.data ?? []).map((p) => [p.id, p.birth_date])),
     },

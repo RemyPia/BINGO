@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export type ValidationState = { error?: string } | undefined;
@@ -10,7 +10,7 @@ export type ValidationState = { error?: string } | undefined;
 async function admin() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") throw new Error("admin_only");
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) throw new Error("no_season");
   return { profile, season, supabase: await createClient() };
 }

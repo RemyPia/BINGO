@@ -29,6 +29,21 @@ export interface BracketDef {
 
 const fmtX = (n: number) => `×${String(Math.round(n * 100) / 100).replace(".", ",")}`;
 
+/** Saison ouverte et son barème : la date du décès décide laquelle compte. */
+export interface DeathSeason {
+  id: string;
+  year: number;
+  start: string;
+  end: string;
+  mods: ModDef[];
+  shared: AutoModDef[];
+  /** Décès déjà confirmés (choix du proche pour « En famille »). */
+  deaths: DeathOption[];
+  brackets: BracketDef[];
+  basePoints: number;
+  combineMode: "multiply" | "add";
+}
+
 /** Formulaire Saisir / Modifier un décès, avec le calcul des points en direct. */
 export function DeathForm({
   eventId,
@@ -38,13 +53,7 @@ export function DeathForm({
   announced: initialAnnounced = "",
   relativeId: initialRelative = "",
   selected: initialSelected,
-  mods,
-  shared,
-  deaths,
-  seasonStart,
-  brackets,
-  basePoints,
-  combineMode,
+  seasons,
 }: {
   eventId?: string;
   confirmed?: boolean;
@@ -53,14 +62,8 @@ export function DeathForm({
   announced?: string;
   relativeId?: string;
   selected: string[];
-  mods: ModDef[];
-  shared: AutoModDef[];
-  /** Décès déjà confirmés (choix du proche pour « En famille »). */
-  deaths: DeathOption[];
-  seasonStart: string;
-  brackets: BracketDef[];
-  basePoints: number;
-  combineMode: "multiply" | "add";
+  /** Saison en cours, puis la suivante si elle se prépare. */
+  seasons: DeathSeason[];
 }) {
   const [person, setPerson] = useState<PersonHit | null>(initialPerson);
   const [searching, setSearching] = useState(!initialPerson);
@@ -74,6 +77,10 @@ export function DeathForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [confirmDel, setConfirmDel] = useState(false);
+
+  const season = seasons.find((s) => date <= s.end) ?? seasons[seasons.length - 1];
+  const { mods, shared, deaths, brackets, basePoints, combineMode, start: seasonStart } = season;
+  const listsOf = (p: PersonHit) => p.lists[season.id] ?? 0;
 
   useEffect(() => {
     if (!searching || q.trim().length < 2) return;
@@ -94,8 +101,8 @@ export function DeathForm({
   if (bracket) factors.push({ code: "age", label: "Tranche d'âge", x: bracket.multiplier ?? 1, group: bracket.stackGroup, note: bracket.label });
   for (const m of mods) if (selected.includes(m.code) && m.multiplier !== null) factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup });
   for (const m of shared)
-    if (person && person.lists >= m.min && m.multiplier !== null)
-      factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup, note: `dans ${person.lists} listes` });
+    if (person && listsOf(person) >= m.min && m.multiplier !== null)
+      factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup, note: `dans ${listsOf(person)} listes` });
   const policies = new Map<string, string>();
   for (const m of [...mods, ...shared]) if (m.stackGroup) policies.set(m.stackGroup, m.stackPolicy);
   const kept: F[] = [];
@@ -139,7 +146,7 @@ export function DeathForm({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-sans text-[15px] font-bold">{person.name}</span>
                   <span className="block font-sans text-xs text-gris d:text-[13px]">
-                    Dans {person.lists} liste{person.lists > 1 ? "s" : ""} · {birthLong(person.birthDate, person.sex)}
+                    Dans {listsOf(person)} liste{listsOf(person) > 1 ? "s" : ""} · {birthLong(person.birthDate, person.sex)}
                   </span>
                 </span>
                 <button type="button" aria-label="Changer de personnalité" onClick={() => setSearching(true)} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
@@ -162,7 +169,7 @@ export function DeathForm({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold">{h.name}</span>
                           <span className="block text-xs text-gris">
-                            Dans {h.lists} liste{h.lists > 1 ? "s" : ""} · {birthLong(h.birthDate, h.sex)}
+                            Dans {listsOf(h)} liste{listsOf(h) > 1 ? "s" : ""} · {birthLong(h.birthDate, h.sex)}
                           </span>
                         </span>
                       </button>
@@ -187,6 +194,7 @@ export function DeathForm({
             </label>
             <p className="self-end pb-3 text-xs leading-tight text-gris d:text-[13px]">Si l&apos;annonce tombe un autre jour : elle compte aussi pour Le Bernadette.</p>
           </div>
+          {seasons.length > 1 && <p className="text-[13px] text-gris">Compté dans la saison {season.year}.</p>}
           {zombie && <p className="border border-jaune px-3 py-2 text-sm text-jaune">Mort avant le début de la saison : Zombie, malus de sélection et aucun point de mort.</p>}
         </section>
 

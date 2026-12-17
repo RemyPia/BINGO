@@ -19,7 +19,10 @@ export default async function SaisonsPage() {
     supabase.from("hall_of_fame").select("year, rank, player_name, points").lte("rank", 3).order("year", { ascending: false }).order("rank"),
   ]);
   const all = seasons ?? [];
-  const current = all.find((s) => s.status !== "archived");
+  // Triées de la plus récente à la plus ancienne : la saison en cours est la dernière non archivée
+  const open = all.filter((s) => s.status !== "archived");
+  const current = open.at(-1);
+  const next = open.length > 1 ? open[0] : null;
   const archived = all.filter((s) => s.status === "archived");
   const ids = all.map((s) => s.id);
   const [{ data: parts }, { data: events }] = await Promise.all([
@@ -49,6 +52,15 @@ export default async function SaisonsPage() {
                   </span>
                   <span className="tag bg-rose text-[13px] text-[#160611]">En cours</span>
                 </Link>
+                {next && (
+                  <Link href="/ma-liste" className="glass ligne-lien flex items-center gap-3 px-3.5 py-3 d:px-6 d:py-4">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-titre text-[22px] uppercase leading-none d:text-[26px]">Saison {next.year}</span>
+                      <span className="text-[13px] text-gris d:text-sm">Prépare ta liste</span>
+                    </span>
+                    <span className="tag border border-jaune text-[13px] text-jaune">À venir</span>
+                  </Link>
+                )}
               </section>
             )}
             <section className="flex flex-col gap-2 d:gap-3">

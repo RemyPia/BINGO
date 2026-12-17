@@ -8,12 +8,12 @@ import { loadDeathContext } from "./load";
 const fmt = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 export default async function DecesEnregistresPage() {
-  const { season } = await loadDeathContext();
+  const { ids } = await loadDeathContext();
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
     .select("id, status, death_date, personalities (display_name, birth_date, photo_path)")
-    .eq("season_id", season.id)
+    .in("season_id", ids)
     .in("status", ["confirmed", "to_verify"])
     .order("death_date", { ascending: false });
   const rows = (data ?? []) as unknown as { id: string; status: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];

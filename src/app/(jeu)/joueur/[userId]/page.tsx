@@ -5,7 +5,7 @@ import { RANK_COLORS } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
 import { JOKER_LABEL } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, seasonFromParam } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +18,8 @@ function jokerDetail(j: PlayerJoker) {
 export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const { userId } = await props.params;
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const current = await getCurrentSeason();
+  const season = await seasonFromParam((await props.searchParams).saison, current);
   const supabase = await createClient();
 
   const { data: player } = await supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, birth_date").eq("id", userId).maybeSingle();
@@ -66,7 +67,12 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
 
   return (
     <Page>
-      <ScreenHeader title="Profil joueur" back="/classement" backLabel="Classement" />
+      <ScreenHeader
+        title="Profil joueur"
+        back="/classement"
+        backLabel="Classement"
+        right={season.id !== current?.id && <span className="tag border border-jaune text-jaune">Saison {season.year}</span>}
+      />
       <Body className="gap-2.5">
         <div className="contents d:grid d:grid-cols-[340px_minmax(0,620px)] d:items-start d:gap-7">
           {/* Colonne gauche : fiche, stats, jokers */}

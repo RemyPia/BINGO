@@ -4,7 +4,7 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getBaremeData } from "@/lib/bareme";
 import { Stele } from "@/components/stele";
 import type { CandidateView } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { getFullList, searchPersonalities } from "@/lib/lists";
 import { Filters, Results } from "./results";
 
@@ -14,7 +14,7 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
   const replace = str("remplacer") || undefined;
 
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) return null;
   const [{ candidates }, { results, categories }, bareme] = await Promise.all([
     getFullList(season, profile.id),

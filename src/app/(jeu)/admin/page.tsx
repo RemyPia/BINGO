@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { DemoButtons } from "./demo-buttons";
 
@@ -18,7 +18,7 @@ function Row({ href, children, badge }: { href: string; children: React.ReactNod
 export default async function AdminPage() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   const supabase = await createClient();
   const [{ count: toValidate }, { count: people }] = await Promise.all([
     season

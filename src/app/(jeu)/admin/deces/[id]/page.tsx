@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { createClient } from "@/lib/supabase/server";
 import { DeathForm } from "../death-form";
+import { countBySeason } from "../count";
 import { loadDeathContext } from "../load";
 
 export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[id]">) {
@@ -15,7 +16,7 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
     .maybeSingle();
   if (!ev) notFound();
   const p = ev.personalities as unknown as { display_name: string; birth_date: string; photo_path: string | null; sex: "F" | "M" | "X" | null };
-  const { data: sels } = await supabase.from("selections").select("user_id").eq("season_id", ctx.season.id).eq("personality_id", ev.personality_id);
+  const { data: sels } = await supabase.from("selections").select("season_id").in("season_id", ctx.ids).eq("personality_id", ev.personality_id);
   return (
     <Page>
       <ScreenHeader title="Modifier un décès" back="/admin/deces" backLabel="Décès" />
@@ -23,18 +24,12 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
         <DeathForm
           eventId={ev.id}
           confirmed={ev.status === "confirmed"}
-          person={{ id: ev.personality_id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: (sels ?? []).length }}
+          person={{ id: ev.personality_id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: countBySeason(sels ?? []) }}
           date={ev.death_date}
           announced={ev.announced_on ?? ""}
           relativeId={ev.relative_event_id ?? ""}
           selected={((ev.event_modifiers ?? []) as { modifier_code: string }[]).map((m) => m.modifier_code)}
-          mods={ctx.mods}
-          shared={ctx.shared}
-          deaths={ctx.deaths}
-          seasonStart={ctx.seasonStart}
-          brackets={ctx.brackets}
-          basePoints={ctx.basePoints}
-          combineMode={ctx.combineMode}
+          seasons={ctx.seasons}
         />
       </Body>
     </Page>

@@ -4,7 +4,7 @@ import { getRuleSet, type Season } from "./data";
 import { ageAt, findAgeBracket } from "./scoring/engine";
 import { evaluateCriteria, selectionTotal, type ListEntry } from "./scoring/criteria";
 import { criteriaProgress, type CriterionProgress } from "./scoring/progress";
-import { parisDay } from "./dates";
+import { parisDay, parisLabel } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
 
 export type ListStatus = "draft" | "submitted" | "refused" | "validated" | "locked";
@@ -80,11 +80,14 @@ interface PersonRow {
   personality_nationalities: { country_code: string }[];
 }
 
-async function confirmedDeaths(ids: string[]) {
+/** Décès confirmés parmi ces personnalités (`until` : jusqu'à ce jour inclus). */
+async function confirmedDeaths(ids: string[], until?: string) {
   const deaths = new Map<string, string>();
   if (!ids.length) return deaths;
   const supabase = await createClient();
-  const { data } = await supabase.from("events").select("personality_id, death_date").eq("status", "confirmed").in("personality_id", ids);
+  let query = supabase.from("events").select("personality_id, death_date").eq("status", "confirmed").in("personality_id", ids);
+  if (until) query = query.lte("death_date", until);
+  const { data } = await query;
   for (const e of data ?? []) deaths.set(e.personality_id, e.death_date);
   return deaths;
 }
@@ -147,7 +150,7 @@ export async function getFullList(season: Season, userId: string) {
   }[];
   const rules = ruleSet?.rules ?? null;
   const categories = new Map(cats.map((c) => [c.id, c.name]));
-  const deaths = await confirmedDeaths(rows.map((r) => r.personalities.id));
+  const deaths = await confirmedDeaths(rows.map((r) => r.personalities.id), parisDay(season.ends_at));
   const ctx = { rules, refDate: seasonRefDate(season), categories, deaths };
   const candidates = rows.map((r) => toCandidate(r.personalities, ctx, r));
   const participant: Participant = {
@@ -157,6 +160,20 @@ export async function getFullList(season: Season, userId: string) {
     rejectionReason: part.data?.rejection_reason ?? null,
   };
   return { candidates, participant, rules, categories: cats };
+}
+
+/** Où en est la liste d'un joueur, en une ligne : « 14 / 20 · à rendre avant le 10 janvier ». */
+export async function getListSummary(season: Season, userId: string) {
+  const supabase = await createClient();
+  const [{ data: part }, { count }] = await Promise.all([
+    supabase.from("season_participants").select("list_status").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
+    supabase.from("selections").select("id", { count: "exact", head: true }).eq("season_id", season.id).eq("user_id", userId),
+  ]);
+  const status = (part?.list_status as ListStatus) ?? "draft";
+  if (status === "submitted") return "Soumise, en attente de validation";
+  if (status === "validated" || status === "locked") return "Validée";
+  const limit = season.submission_deadline ? ` · à rendre avant le ${parisLabel(season.submission_deadline)}` : "";
+  return `${status === "refused" ? "Refusée, à corriger" : `${count ?? 0} / 20`}${limit}`;
 }
 
 const toEntries = (candidates: Candidate[]): ListEntry[] =>

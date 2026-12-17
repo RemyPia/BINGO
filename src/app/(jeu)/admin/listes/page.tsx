@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { getQueue, Queue, STATUS } from "./queue";
@@ -10,7 +10,7 @@ import { getQueue, Queue, STATUS } from "./queue";
 export default async function AdminListesPage() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) redirect("/admin");
   const supabase = await createClient();
   const [rows, { data: sels }] = await Promise.all([getQueue(season.id), supabase.from("selections").select("user_id").eq("season_id", season.id)]);
@@ -19,7 +19,7 @@ export default async function AdminListesPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Valider les listes" />
+      <ScreenHeader title={`Valider les listes ${season.year}`} />
       <Body>
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[350px_minmax(0,1fr)] d:items-start d:gap-7">
           <Queue rows={rows} />

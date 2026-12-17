@@ -1,19 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getListSeason, getOpenSeasons, getRanking } from "@/lib/data";
 import { parisInstant } from "@/lib/dates";
+import { recalculateSeason } from "@/lib/recalculate";
 import { createClient } from "@/lib/supabase/server";
 
 async function admin() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") throw new Error("admin_only");
-  return { profile, season: await getCurrentSeason(), supabase: await createClient() };
+  return { profile, supabase: await createClient() };
 }
 
 /** Nouveau code d'accès (affiché une seule fois : la base n'en garde qu'une empreinte). */
 export async function newAccessCode() {
-  const { season, supabase } = await admin();
+  const { supabase } = await admin();
+  const season = await getListSeason();
   if (!season) return { error: "Aucune saison en cours." };
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(4));
@@ -25,7 +27,8 @@ export async function newAccessCode() {
 }
 
 export async function setRegistrations(open: boolean) {
-  const { season, supabase } = await admin();
+  const { supabase } = await admin();
+  const season = await getListSeason();
   if (!season) return;
   await supabase.from("seasons").update({ registrations_open: open }).eq("id", season.id);
   revalidatePath("/admin/joueurs");
@@ -34,8 +37,9 @@ export async function setRegistrations(open: boolean) {
 const DATE_FIELDS = ["reveal_at", "submission_deadline", "starts_at", "complicite_deadline", "jeando_deadline", "ends_at"] as const;
 
 /** Calendrier de la saison, à l'heure de Paris. */
-export async function setSeasonDate(field: string, date: string) {
-  const { season, supabase } = await admin();
+export async function setSeasonDate(seasonId: string, field: string, date: string) {
+  const { supabase } = await admin();
+  const season = (await getOpenSeasons()).find((s) => s.id === seasonId);
   if (!season || !DATE_FIELDS.includes(field as (typeof DATE_FIELDS)[number])) return { error: "Champ inconnu." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Date invalide." };
   const end = field !== "starts_at" && field !== "reveal_at";
@@ -64,10 +68,14 @@ export async function resetPin(userId: string): Promise<{ pin?: string; error?: 
   return { pin: data as string };
 }
 
-/** Clôture : archive la saison et inscrit le podium au palmarès. */
+/** Clôture : dernier calcul des points, podium au palmarès, puis archivage de la saison en cours. */
 export async function archiveSeason() {
-  const { season, supabase } = await admin();
+  const { supabase } = await admin();
+  const season = await getCurrentSeason();
   if (!season) return { error: "Aucune saison en cours." };
+  // Les points de fin de partie (Voiture balai, Clitis Wood, malus Crève) doivent compter dans le podium
+  const calc = await recalculateSeason(season);
+  if (calc.error) return { error: `Archivage annulé : ${calc.error}` };
   const ranking = await getRanking(season.id);
   const podium = ranking.filter((r) => r.rank <= 3);
   if (podium.length) {
@@ -82,10 +90,14 @@ export async function archiveSeason() {
   return {};
 }
 
+/** Ouvre la saison suivante : barème, calendrier et joueurs repris par la base (create_season). */
 export async function createNextSeason(year: number) {
   const { supabase } = await admin();
   const { error } = await supabase.rpc("create_season", { p_year: year });
-  if (error) return { error: "Création impossible (saison déjà existante ?)." };
+  if (error) {
+    if (error.message.includes("season_not_started")) return { error: "La saison en cours n'a pas encore commencé." };
+    return { error: "Création impossible (saison déjà existante ?)." };
+  }
   revalidatePath("/", "layout");
   return {};
 }

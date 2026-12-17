@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getListSeason, getNextSeason, type Season } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { DemoButtons } from "../demo-buttons";
@@ -32,7 +32,10 @@ function PlayerCode({ known, pin }: { known: boolean; pin?: string | null }) {
 export default async function AdminJoueursPage() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
+  const current = await getCurrentSeason();
+  const next = await getNextSeason();
+  // Code d'accès et état des listes : saison à venir si elle est ouverte
+  const season = await getListSeason();
   const supabase = await createClient();
   const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }, { data: pins }] = await Promise.all([
     supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, role").order("pseudo"),
@@ -46,16 +49,16 @@ export default async function AdminJoueursPage() {
   const list = (players ?? []).sort((a, b) => (a.role === b.role ? a.pseudo.localeCompare(b.pseudo, "fr") : a.role === "admin" ? -1 : 1));
   const admins = list.filter((p) => p.role === "admin").length;
 
-  const calendar = season && (
-    <section className="flex flex-col gap-2 d:glass d:gap-1 d:px-6 d:pb-4 d:pt-[22px]">
-      <h2 className="titre d:mb-1 d:text-[22px]">Calendrier · saison {season.year}</h2>
+  const calendar = (s: Season) => (
+    <section key={s.id} className="flex flex-col gap-2 d:glass d:gap-1 d:px-6 d:pb-4 d:pt-[22px]">
+      <h2 className="titre d:mb-1 d:text-[22px]">Calendrier · saison {s.year}</h2>
       <div className="glass d:border-0 d:bg-transparent">
-        <DateRow field="submission_deadline" label="Clôture des listes" value={season.submission_deadline} past={isPast(season.submission_deadline)} />
-        <DateRow field="reveal_at" label="Révélation des listes" value={season.reveal_at} past={isPast(season.reveal_at)} />
-        <DateRow field="starts_at" label="Début de la saison" value={season.starts_at} past={false} />
-        <DateRow field="complicite_deadline" label="Échéance Complicité" value={season.complicite_deadline} past={isPast(season.complicite_deadline)} />
-        <DateRow field="jeando_deadline" label="Échéance Jeand'O" value={season.jeando_deadline} past={isPast(season.jeando_deadline)} />
-        <DateRow field="ends_at" label="Fin de la saison" value={season.ends_at} past={false} />
+        <DateRow seasonId={s.id} field="submission_deadline" label="Clôture des listes" value={s.submission_deadline} past={isPast(s.submission_deadline)} />
+        <DateRow seasonId={s.id} field="reveal_at" label="Révélation des listes" value={s.reveal_at} past={isPast(s.reveal_at)} />
+        <DateRow seasonId={s.id} field="starts_at" label="Début de la saison" value={s.starts_at} past={false} />
+        <DateRow seasonId={s.id} field="complicite_deadline" label="Échéance Complicité" value={s.complicite_deadline} past={isPast(s.complicite_deadline)} />
+        <DateRow seasonId={s.id} field="jeando_deadline" label="Échéance Jeand'O" value={s.jeando_deadline} past={isPast(s.jeando_deadline)} />
+        <DateRow seasonId={s.id} field="ends_at" label="Fin de la saison" value={s.ends_at} past={false} />
       </div>
     </section>
   );
@@ -66,16 +69,23 @@ export default async function AdminJoueursPage() {
       <Body>
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[420px_minmax(0,1fr)] d:items-start d:gap-7">
           <div className="flex flex-col gap-[18px] d:gap-6">
-            {season ? (
+            {current && season ? (
               <>
                 <section className="flex flex-col gap-2 d:glass d:gap-4 d:px-6 d:pb-5 d:pt-[22px]">
-                  <h2 className="titre d:text-[22px]">Code d&apos;accès</h2>
-                  <AccessCode registrationsOpen={season.registrations_open} hasCode={!!seasonRow?.access_code_hash} />
+                  <h2 className="titre d:text-[22px]">Code d&apos;accès{next ? ` · saison ${next.year}` : ""}</h2>
+                  <AccessCode key={season.id} registrationsOpen={season.registrations_open} hasCode={!!seasonRow?.access_code_hash} />
                 </section>
-                {calendar}
+                {next && calendar(next)}
+                {calendar(current)}
+                {!next && isPast(current.starts_at) && (
+                  <section className="flex flex-col gap-3 d:glass d:px-6 d:pb-6 d:pt-[22px]">
+                    <h2 className="titre d:text-[22px]">Saison suivante</h2>
+                    <CreateSeason year={current.year + 1} preparing />
+                  </section>
+                )}
                 <section className="flex flex-col gap-3 border-rose d:glass d:border d:px-6 d:pb-6 d:pt-[22px]">
                   <h2 className="titre hidden d:block d:text-[22px]">Fin de saison</h2>
-                  <ArchiveButton year={season.year} />
+                  <ArchiveButton year={current.year} ended={isPast(current.ends_at)} />
                 </section>
               </>
             ) : (
@@ -94,7 +104,7 @@ export default async function AdminJoueursPage() {
             <div className="flex items-baseline justify-between d:px-4 d:pb-2 d:pt-[18px]">
               <h2 className="titre d:text-[22px]">Joueurs</h2>
               <span className="label d:font-sans d:text-[13px] d:normal-case d:tracking-normal">
-                {list.length} joueurs · {admins} admin{admins > 1 ? "s" : ""}
+                {next ? `Listes ${next.year} · ` : ""}{list.length} joueurs · {admins} admin{admins > 1 ? "s" : ""}
               </span>
             </div>
             {/* Mobile */}

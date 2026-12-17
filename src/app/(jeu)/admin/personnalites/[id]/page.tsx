@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { FicheForm } from "../fiche-form";
@@ -9,7 +9,7 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
   const { id } = await props.params;
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   const supabase = await createClient();
   const [{ data: p }, { data: cats }] = await Promise.all([
     supabase

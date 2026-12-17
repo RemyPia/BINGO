@@ -2,17 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getOpenSeasons, type Season } from "@/lib/data";
 import { normalizeName } from "@/lib/names";
+import { parisDay } from "@/lib/dates";
+import { recalculateSeason } from "@/lib/recalculate";
 import { createClient } from "@/lib/supabase/server";
-import { recalculate } from "../actions";
+import { countBySeason } from "./count";
 
 async function admin() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") throw new Error("admin_only");
-  const season = await getCurrentSeason();
-  if (!season) throw new Error("no_season");
-  return { profile, season, supabase: await createClient() };
+  const seasons = await getOpenSeasons();
+  if (!seasons.length) throw new Error("no_season");
+  return { profile, seasons, supabase: await createClient() };
+}
+
+/** Recalcule la saison en cours, et la suivante si un de ses décès vient de changer. */
+async function recalculateFor(seasons: Season[], touched: (string | undefined)[]) {
+  let error: string | undefined;
+  for (const [i, s] of seasons.entries()) {
+    if (i === 0 || touched.includes(s.id)) error = (await recalculateSeason(s)).error ?? error;
+  }
+  return { error };
 }
 
 export interface PersonHit {
@@ -21,12 +32,13 @@ export interface PersonHit {
   birthDate: string;
   photo: string | null;
   sex: "F" | "M" | "X" | null;
-  lists: number;
+  /** Nombre de listes où elle figure, par saison ouverte. */
+  lists: Record<string, number>;
 }
 
 /** Recherche d'une personnalité (avec le nombre de listes où elle figure). */
 export async function searchPersons(q: string): Promise<PersonHit[]> {
-  const { season, supabase } = await admin();
+  const { seasons, supabase } = await admin();
   const norm = normalizeName(q);
   if (norm.length < 2) return [];
   const { data } = await supabase
@@ -36,10 +48,9 @@ export async function searchPersons(q: string): Promise<PersonHit[]> {
     .order("display_name")
     .limit(12);
   const ids = (data ?? []).map((p) => p.id);
-  const { data: sels } = ids.length ? await supabase.from("selections").select("personality_id").eq("season_id", season.id).in("personality_id", ids) : { data: [] };
-  const n = new Map<string, number>();
-  for (const s of sels ?? []) n.set(s.personality_id, (n.get(s.personality_id) ?? 0) + 1);
-  return (data ?? []).map((p) => ({ id: p.id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: n.get(p.id) ?? 0 }));
+  const { data: sels } = ids.length ? await supabase.from("selections").select("personality_id, season_id").in("season_id", seasons.map((s) => s.id)).in("personality_id", ids) : { data: [] };
+  const lists = (id: string) => countBySeason((sels ?? []).filter((s) => s.personality_id === id));
+  return (data ?? []).map((p) => ({ id: p.id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: lists(p.id) }));
 }
 
 export interface DeathOption {
@@ -50,11 +61,14 @@ export interface DeathOption {
 
 /** Enregistre (brouillon) ou confirme un décès, puis recalcule les points de tous les joueurs. */
 export async function saveDeath(input: { id?: string; personalityId: string; date: string; announced: string; relativeId: string; modifiers: string[]; confirm: boolean }) {
-  const { profile, season, supabase } = await admin();
+  const { profile, seasons, supabase } = await admin();
   if (!input.personalityId) return { error: "Choisis la personnalité." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Indique la date du décès." };
   if (input.announced && !/^\d{4}-\d{2}-\d{2}$/.test(input.announced)) return { error: "La date de l'annonce est invalide." };
   if (input.announced && input.announced < input.date) return { error: "L'annonce ne peut pas précéder le décès." };
+  // La date décide de la saison : après la fin de la saison en cours, c'est un décès de la suivante
+  const season = seasons.find((s) => input.date <= parisDay(s.ends_at)) ?? seasons[seasons.length - 1];
+  let before: string | undefined;
   const family = input.modifiers.includes("en_famille");
   if (family && !input.relativeId) return { error: "En famille : choisis le proche mort avant." };
   const { data: s } = await supabase.from("seasons").select("cheh_vote_hours").eq("id", season.id).single();
@@ -67,12 +81,15 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
     relative_event_id: family ? input.relativeId : null,
   };
   if (id) {
-    const { data: cur } = await supabase.from("events").select("status, cheh_closes_at").eq("id", id).single();
+    const { data: cur } = await supabase.from("events").select("status, season_id").eq("id", id).single();
+    before = cur?.season_id;
     const confirmNow = input.confirm && cur?.status !== "confirmed";
     const { error } = await supabase
       .from("events")
       .update({
         ...base,
+        // Un décès d'une saison archivée y reste
+        ...(seasons.some((s) => s.id === before) ? { season_id: season.id } : {}),
         ...(confirmNow ? { status: "confirmed", validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: new Date(Date.now() + hours * 3_600_000).toISOString() } : {}),
       })
       .eq("id", id);
@@ -97,17 +114,18 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
   if (input.modifiers.length) {
     await supabase.from("event_modifiers").insert(input.modifiers.map((code) => ({ event_id: id!, modifier_code: code, set_by: profile.id })));
   }
-  const calc = await recalculate();
+  const calc = await recalculateFor(seasons, [season.id, before]);
   revalidatePath("/", "layout");
-  if (calc?.error) return { error: `Enregistré, mais calcul des points impossible : ${calc.error}` };
+  if (calc.error) return { error: `Enregistré, mais calcul des points impossible : ${calc.error}` };
   redirect("/admin/deces");
 }
 
 export async function deleteDeath(id: string) {
-  const { supabase } = await admin();
+  const { seasons, supabase } = await admin();
+  const { data: cur } = await supabase.from("events").select("season_id").eq("id", id).maybeSingle();
   const { error } = await supabase.from("events").delete().eq("id", id);
   if (error) return { error: "Suppression impossible." };
-  await recalculate();
+  await recalculateFor(seasons, [cur?.season_id]);
   revalidatePath("/", "layout");
   redirect("/admin/deces");
 }

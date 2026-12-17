@@ -11,6 +11,8 @@ export interface MenuProps {
   avatarUrl: string | null;
   isAdmin: boolean;
   listValidated: boolean;
+  /** Année de la saison à venir, quand les joueurs préparent déjà leur prochaine liste. */
+  nextYear: number | null;
   unread: number;
   toValidate: number;
   /** Phase de retours : lien vers « Données de démo » pour les admins. */
@@ -57,11 +59,12 @@ export function LogoMenu({ compact = false }: { compact?: boolean }) {
 }
 
 /** Entrées du menu, communes au menu latéral (desktop) et au panneau ☰ (mobile). */
-export function MenuLinks({ isAdmin, listValidated, unread, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
+export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const main: NavItem[] = [
     { href: "/accueil", label: "Accueil", icon: "accueil" },
-    listValidated
+    ...(nextYear ? [{ href: "/ma-liste", label: `Ma liste ${nextYear}`, icon: "liste" } satisfies NavItem] : []),
+    listValidated || nextYear
       ? { href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" }
       : { href: "/ma-liste", label: "Ma liste", icon: "liste" },
     { href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] },

@@ -56,6 +56,17 @@ Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme
 
 Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dépôt. Déposer les `.woff2` dans `public/fonts/` (noms dans `public/fonts/LISEZMOI.txt`). Sans eux, Anton prend le relais.
 
+## Saison suivante : on la prépare pendant que l'autre se termine
+
+Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne est la saison **en cours** (`getCurrentSeason`, `current_season_id()`), l'autre la saison **à venir** (`getNextSeason`). Les listes se composent et se valident toujours pour la plus récente des deux (`getListSeason`).
+
+1. En décembre : Admin › Saison et joueurs › **Préparer la saison 2028**. `create_season()` copie le barème et le calendrier de 2027, inscrit tous les joueurs et ferme les inscriptions 2027. Vérifier les dates, créer un code pour les nouveaux.
+2. Les joueurs composent « Ma liste 2028 » pendant que 2027 se joue encore. Les règles et les jokers ont un onglet par saison.
+3. La date d'un décès décide de sa saison : après le 31 décembre, il compte pour 2028. Un mort de 2027 encore présent dans une liste 2028 est un Zombie.
+4. Début janvier, une fois les derniers décès de décembre saisis : **Clôturer et archiver la saison 2027**. Le dernier calcul part tout seul, le podium entre au palmarès et 2028 devient la saison en cours.
+
+Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

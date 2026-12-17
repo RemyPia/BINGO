@@ -1,5 +1,5 @@
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { getCategories, getFullList } from "@/lib/lists";
 import { CreerForm } from "./creer-form";
 
@@ -7,7 +7,7 @@ export default async function CreerPage(props: PageProps<"/ma-liste/creer">) {
   const sp = await props.searchParams;
   const replace = typeof sp.remplacer === "string" ? sp.remplacer : "";
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) return null;
   const [categories, { candidates }] = await Promise.all([getCategories(), getFullList(season, profile.id)]);
   const insider = candidates.find((c) => c.isInsider && c.selectionId !== replace);

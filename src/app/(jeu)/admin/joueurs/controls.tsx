@@ -54,7 +54,7 @@ export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: 
   );
 }
 
-export function DateRow({ field, label, value, past }: { field: string; label: string; value: string | null; past: boolean }) {
+export function DateRow({ seasonId, field, label, value, past }: { seasonId: string; field: string; label: string; value: string | null; past: boolean }) {
   const router = useRouter();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(value ? parisDay(value) : "");
@@ -75,7 +75,7 @@ export function DateRow({ field, label, value, past }: { field: string; label: s
             className="btn btn-acide min-h-10 px-3 text-sm"
             onClick={() =>
               start(async () => {
-                const res = await setSeasonDate(field, v);
+                const res = await setSeasonDate(seasonId, field, v);
                 if (!res.error) {
                   setEdit(false);
                   router.refresh();
@@ -167,14 +167,14 @@ export function PlayerMenu({ userId, pseudo, role, me }: { userId: string; pseud
   );
 }
 
-export function ArchiveButton({ year }: { year: number }) {
+export function ArchiveButton({ year, ended }: { year: number; ended: boolean }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return confirm ? (
     <div className="flex flex-col gap-2.5">
-      <p className="text-sm">Archiver la saison {year} ? Le podium entre au palmarès et la saison passe en lecture seule.</p>
+      <p className="text-sm">{!ended && <b className="text-jaune">La saison {year} n&apos;est pas finie. </b>}Archiver la saison {year} ? Le podium entre au palmarès et la saison passe en lecture seule.</p>
       <div className="grid grid-cols-2 gap-2.5">
         <button type="button" className="btn btn-contour" onClick={() => setConfirm(false)}>
           Annuler
@@ -198,20 +198,44 @@ export function ArchiveButton({ year }: { year: number }) {
     </div>
   ) : (
     <button type="button" className="btn btn-danger w-full" onClick={() => setConfirm(true)}>
-      Clôturer et archiver la saison
+      Clôturer et archiver la saison {year}
     </button>
   );
 }
 
-export function CreateSeason({ year }: { year: number }) {
+/** `preparing` : la saison en cours continue, les joueurs composent déjà la liste suivante. */
+export function CreateSeason({ year, preparing = false }: { year: number; preparing?: boolean }) {
   const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
+  const create = () =>
+    start(async () => {
+      const r = await createNextSeason(year);
+      if (r.error) setErr(r.error);
+      else router.refresh();
+    });
   return (
-    <div className="flex flex-col gap-2">
-      <button type="button" className="btn btn-acide" disabled={pending} onClick={() => start(async () => { const r = await createNextSeason(year); if (r.error) setErr(r.error); else router.refresh(); })}>
-        Créer la saison {year}
-      </button>
+    <div className="flex flex-col gap-2.5">
+      {confirm ? (
+        <>
+          <p className="text-sm">
+            Ouvrir les listes {year} à tous les joueurs ? La saison {year - 1} continue. Les règles et le calendrier sont repris de {year - 1} : vérifie les dates ensuite.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" className="btn btn-contour" onClick={() => setConfirm(false)}>
+              Annuler
+            </button>
+            <button type="button" className="btn btn-acide" disabled={pending} onClick={create}>
+              Ouvrir
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn btn-acide" disabled={pending} onClick={() => (preparing ? setConfirm(true) : create())}>
+          {preparing ? `Préparer la saison ${year}` : `Créer la saison ${year}`}
+        </button>
+      )}
       {err && <p className="text-sm text-rose">{err}</p>}
     </div>
   );

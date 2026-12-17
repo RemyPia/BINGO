@@ -2,13 +2,13 @@ import { RulesButton } from "@/components/rules-button";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getBaremeData } from "@/lib/bareme";
 import { getCarton } from "@/lib/carton";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason, getNextSeason } from "@/lib/data";
 import { seasonRefDate, selectionPoints, selectionProgress } from "@/lib/lists";
 import { MaListe } from "./ma-liste";
 
 export default async function MaListePage() {
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) {
     return (
       <Page>
@@ -19,6 +19,7 @@ export default async function MaListePage() {
       </Page>
     );
   }
+  const next = await getNextSeason();
   const { items, candidates, participant, rules, categories } = await getCarton(season, profile.id);
   const points = selectionPoints(rules, candidates, categories.length, seasonRefDate(season));
   const bonuses = selectionProgress(rules, candidates, categories, seasonRefDate(season));
@@ -26,7 +27,7 @@ export default async function MaListePage() {
   const categoryOf = Object.fromEntries(candidates.map((c) => [c.selectionId!, c.categoryId ?? ""]));
   return (
     <Page>
-      <ScreenHeader title="Ma liste" right={<RulesButton data={bareme} />} />
+      <ScreenHeader title={next ? `Ma liste ${next.year}` : "Ma liste"} right={<RulesButton data={bareme} />} />
       <MaListe
         items={items}
         categoryOf={categoryOf}

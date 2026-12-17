@@ -1,6 +1,7 @@
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { SeasonTabs } from "@/components/season-tabs";
 import { getPlayerJokers, getProfiles } from "@/lib/carton";
-import { getCurrentProfile, getCurrentSeason, getRuleSet } from "@/lib/data";
+import { getCurrentProfile, getListSeason, getOpenSeasons, getRuleSet, seasonFromParam } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { isDemoMode } from "@/lib/demo";
 import { jokerDeadlines } from "@/lib/game";
@@ -9,9 +10,9 @@ import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { JokerCards, type Option, type TargetPlayer } from "./joker-cards";
 
-export default async function JokersPage() {
+export default async function JokersPage(props: PageProps<"/jokers">) {
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const season = await seasonFromParam((await props.searchParams).saison, await getListSeason());
   if (!season) {
     return (
       <Page>
@@ -28,7 +29,7 @@ export default async function JokersPage() {
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     supabase.from("selections").select("id, user_id, personality_id, personalities (display_name)").eq("season_id", season.id).neq("user_id", profile.id),
-    supabase.from("events").select("personality_id").eq("season_id", season.id).in("status", ["confirmed", "to_verify"]),
+    supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
     supabase.from("jokers").select("target_selection_id").eq("season_id", season.id).in("type", ["countdown", "complicite"]),
     isDemoMode(),
   ]);
@@ -54,7 +55,9 @@ export default async function JokersPage() {
     <Page>
       <ScreenHeader title="Mes jokers" back="/accueil" backLabel="Accueil" />
       <Body className="gap-2.5 pt-2 d:pt-0">
+        <SeasonTabs path="/jokers" seasons={await getOpenSeasons()} year={season.year} />
         <JokerCards
+          key={season.id}
           played={played}
           photos={Object.fromEntries(candidates.map((c) => [c.selectionId!, c.photo]))}
           own={own}

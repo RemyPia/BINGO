@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-// Faux client Supabase : filtre les lignes avec eq / in, comme l'API
+// Faux client Supabase : filtre les lignes avec eq / in / lte, comme l'API
 const tables: Record<string, Record<string, unknown>[]> = {};
 function query(table: string) {
   let rows = tables[table] ?? [];
@@ -12,6 +12,7 @@ function query(table: string) {
     limit: () => q,
     eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q),
     in: (k: string, v: unknown[]) => ((rows = rows.filter((r) => v.includes(r[k]))), q),
+    lte: (k: string, v: string) => ((rows = rows.filter((r) => String(r[k]) <= v)), q),
     maybeSingle: async () => ({ data: rows[0] ?? null }),
     then: (ok: (r: { data: unknown[] }) => unknown) => Promise.resolve({ data: rows }).then(ok),
   };
@@ -30,7 +31,7 @@ vi.mock("@/lib/lists", () => ({
 import { getCarton, getPlayerJokers } from "@/lib/carton";
 import type { Season } from "@/lib/data";
 
-const season = { id: "2027" } as Season;
+const season = { id: "2027", ends_at: "2027-12-31T22:59:59Z" } as Season;
 const death = { id: "e1", season_id: "2027", personality_id: "p1", death_date: "2027-03-12", status: "confirmed" };
 
 beforeEach(() => {

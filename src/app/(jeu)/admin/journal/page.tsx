@@ -107,6 +107,7 @@ export default async function JournalPage(props: PageProps<"/admin/journal">) {
         if (a.photo_path !== b.photo_path) return `a modifié la photo de ${name(a.id)}.`;
         return `a modifié la fiche de ${name(a.id ?? b.id)}.`;
       case "seasons":
+        if (l.action === "insert") return `a créé la saison ${a.year}.`;
         if (a.access_code_hash !== b.access_code_hash) return "a généré un nouveau code d'accès.";
         if (a.status === "archived" && b.status !== "archived") return `a archivé la saison ${a.year}.`;
         return "a modifié la saison.";

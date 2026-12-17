@@ -1,17 +1,21 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { getCurrentProfile, getCurrentSeason, getRuleSet } from "@/lib/data";
+import { getCurrentProfile, getOpenSeasons, getRuleSet, type Season } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import type { DeathOption } from "./actions";
-import type { AutoModDef, BracketDef, ModDef } from "./death-form";
+import type { AutoModDef, BracketDef, DeathSeason, ModDef } from "./death-form";
 
-/** Contexte des écrans Décès (admin) : saison et barème, en forme pour le formulaire. */
+/** Contexte des écrans Décès (admin) : saisons ouvertes et leur barème, en forme pour le formulaire. */
 export async function loadDeathContext() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getCurrentSeason();
-  if (!season) redirect("/admin");
+  const open = await getOpenSeasons();
+  if (!open.length) redirect("/admin");
+  return { ids: open.map((s) => s.id), seasons: await Promise.all(open.map(loadSeason)) };
+}
+
+async function loadSeason(season: Season): Promise<DeathSeason> {
   const rs = season.rule_set_id ? await getRuleSet(season.rule_set_id) : null;
   const rules = rs?.rules;
   const mods: ModDef[] = (rules?.modifiers ?? [])
@@ -29,5 +33,5 @@ export async function loadDeathContext() {
     name: e.personalities.display_name,
     date: e.death_date,
   }));
-  return { season, mods, shared, deaths, seasonStart: parisDay(season.starts_at), brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
+  return { id: season.id, year: season.year, start: parisDay(season.starts_at), end: parisDay(season.ends_at), mods, shared, deaths, brackets, basePoints: rules?.basePoints ?? 10, combineMode: rules?.combineMode ?? ("multiply" as const) };
 }

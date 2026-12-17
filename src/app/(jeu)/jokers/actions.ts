@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { JokerType } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getOpenSeasons } from "@/lib/data";
 import { jokerDeadlines } from "@/lib/game";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,13 +21,15 @@ const ERRORS: Record<string, string> = {
 /** Joue un joker. Définitif : la base vérifie le nombre, la cible et les échéances. */
 export async function playJoker(type: JokerType, selectionId: string, predictedDate?: string) {
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
-  if (!season) return { error: "Aucune saison en cours." };
   if (!selectionId) return { error: "Choisis un candidat." };
   if (type === "countdown" && !predictedDate) return { error: "Choisis une date." };
+  const supabase = await createClient();
+  // Le joker se joue dans la saison du candidat visé (en cours ou à venir)
+  const { data: target } = await supabase.from("selections").select("season_id").eq("id", selectionId).maybeSingle();
+  const season = (await getOpenSeasons()).find((s) => s.id === target?.season_id);
+  if (!season) return { error: "Aucune saison en cours." };
   const deadline = jokerDeadlines(season)[type];
   if (deadline && new Date(deadline).getTime() < Date.now()) return { error: ERRORS.joker_deadline_passed };
-  const supabase = await createClient();
   const { error } = await supabase.from("jokers").insert({
     season_id: season.id,
     user_id: profile.id,

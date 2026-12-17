@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ export type ListActionState = { error?: string; ok?: string; insider?: boolean }
 
 async function context() {
   const profile = await getCurrentProfile();
-  const season = await getCurrentSeason();
+  const season = await getListSeason();
   if (!season) throw new Error("no_season");
   const supabase = await createClient();
   const { data: part } = await supabase

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Season } from "./data";
+import { parisDay } from "./dates";
 import { getFullList } from "./lists";
 import { shortName } from "./names";
 import { createClient } from "./supabase/server";
@@ -57,7 +58,7 @@ export async function getCarton(season: Season, userId: string) {
 
   const [events, pickRows, jokerRows, deathPts] = await Promise.all([
     personIds.length
-      ? supabase.from("events").select("id, personality_id, death_date").eq("status", "confirmed").in("personality_id", personIds)
+      ? supabase.from("events").select("id, personality_id, death_date").eq("status", "confirmed").lte("death_date", parisDay(season.ends_at)).in("personality_id", personIds)
       : Promise.resolve({ data: [] as { id: string; personality_id: string; death_date: string }[] }),
     // Joueurs qui ont choisi les mêmes candidats, puis leurs profils (enchaînés, sans attendre le reste)
     (async () => {
