@@ -55,11 +55,12 @@ export async function setRole(userId: string, role: "admin" | "user") {
   return {};
 }
 
-/** Code oublié : tire un nouveau code pour le joueur (affiché une seule fois, à lui transmettre). */
+/** Code oublié : tire un nouveau code pour le joueur (à lui transmettre). */
 export async function resetPin(userId: string): Promise<{ pin?: string; error?: string }> {
   const { supabase } = await admin();
   const { data, error } = await supabase.rpc("reset_player_pin", { p_user_id: userId });
   if (error) return { error: error.message === "no_login" ? "Faux joueur de démo : pas de code." : "Modification impossible." };
+  revalidatePath("/admin/joueurs");
   return { pin: data as string };
 }
 

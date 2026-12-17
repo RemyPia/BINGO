@@ -19,18 +19,30 @@ const LIST: Record<string, { label: string; cls: string }> = {
 
 const isPast = (d: string | null) => !!d && new Date(d).getTime() < Date.now();
 
+/** Code de connexion. « ? » : compte créé avant que les codes soient gardés, rempli à sa prochaine connexion. */
+function PlayerCode({ known, pin }: { known: boolean; pin?: string | null }) {
+  if (pin) return <span className="font-titre text-xl tracking-[.08em] text-acide">{pin}</span>;
+  return (
+    <span className="text-gris">
+      {known ? "?" : "—"}
+    </span>
+  );
+}
+
 export default async function AdminJoueursPage() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
   const season = await getCurrentSeason();
   const supabase = await createClient();
-  const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }] = await Promise.all([
+  const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }, { data: pins }] = await Promise.all([
     supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, role").order("pseudo"),
     season ? supabase.from("seasons").select("access_code_hash").eq("id", season.id).single() : Promise.resolve({ data: null }),
     season ? supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id) : Promise.resolve({ data: [] }),
     supabase.from("seasons").select("year").order("year", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("admin_player_pins"),
   ]);
   const status = new Map((parts ?? []).map((p) => [p.user_id, p.list_status as string]));
+  const codes = new Map(((pins ?? []) as { user_id: string; pin: string | null }[]).map((p) => [p.user_id, p.pin]));
   const list = (players ?? []).sort((a, b) => (a.role === b.role ? a.pseudo.localeCompare(b.pseudo, "fr") : a.role === "admin" ? -1 : 1));
   const admins = list.filter((p) => p.role === "admin").length;
 
@@ -90,16 +102,17 @@ export default async function AdminJoueursPage() {
               {list.map((p) => {
                 const st = LIST[status.get(p.id) ?? "none"];
                 return (
-                  <div key={p.id} className="ligne flex min-h-14 items-center gap-3 px-3.5 py-1.5">
+                  <div key={p.id} className="ligne flex min-h-14 items-center gap-3 px-3.5 py-2.5">
                     <Avatar pseudo={p.pseudo} url={p.avatar_path} size={32} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{p.pseudo}</span>
+                      <span className="block text-sm font-bold">{p.pseudo}</span>
                       <span className="block text-xs text-gris">{shortName(p.first_name, p.last_name, "—")}</span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {p.role === "admin" && <span className="tag bg-acide text-[#0B1405]">Admin</span>}
+                        {season && <span className={`tag ${st.cls}`}>{st.label}</span>}
+                      </span>
                     </span>
-                    <span className="flex flex-col items-end gap-1">
-                      {p.role === "admin" && <span className="tag bg-acide text-[#0B1405]">Admin</span>}
-                      {season && <span className={`tag ${st.cls}`}>{st.label}</span>}
-                    </span>
+                    <PlayerCode known={codes.has(p.id)} pin={codes.get(p.id)} />
                     <PlayerMenu userId={p.id} pseudo={p.pseudo} role={p.role} me={p.id === profile.id} />
                   </div>
                 );
@@ -111,6 +124,7 @@ export default async function AdminJoueursPage() {
                 <tr className="border-b border-[rgba(120,140,220,.3)] text-left font-label text-xs uppercase tracking-[.08em] text-gris">
                   <th className="px-4 py-3 font-normal">Pseudo</th>
                   <th className="px-4 py-3 font-normal">Nom</th>
+                  <th className="px-4 py-3 font-normal">Code</th>
                   <th className="px-4 py-3 font-normal">Rôle</th>
                   <th className="px-4 py-3 font-normal">Liste</th>
                   <th className="w-16 px-4 py-3" />
@@ -127,7 +141,10 @@ export default async function AdminJoueursPage() {
                           {p.pseudo}
                         </Link>
                       </td>
-                      <td className="px-4 text-[#C9C3B6]">{shortName(p.first_name, p.last_name, "—")}</td>
+                      <td className="whitespace-nowrap px-4 text-[#C9C3B6]">{shortName(p.first_name, p.last_name, "—")}</td>
+                      <td className="px-4">
+                        <PlayerCode known={codes.has(p.id)} pin={codes.get(p.id)} />
+                      </td>
                       <td className="px-4">{p.role === "admin" && <span className="tag bg-acide text-[#0B1405]">Admin</span>}</td>
                       <td className="px-4">{season && <span className={`tag ${st.cls}`}>{st.label}</span>}</td>
                       <td className="px-4">
@@ -138,6 +155,9 @@ export default async function AdminJoueursPage() {
                 })}
               </tbody>
             </table>
+            {[...codes.values()].includes(null) && (
+              <p className="text-xs text-gris d:border-t d:border-[rgba(120,140,220,.14)] d:px-4 d:py-3">? : le code s&apos;affichera à la prochaine connexion du joueur.</p>
+            )}
           </section>
         </div>
       </Body>

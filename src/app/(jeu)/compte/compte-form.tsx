@@ -155,6 +155,7 @@ export function CompteForm({
             Nouveau code
             <PinInput name="next" visible />
           </label>
+          <p className="-mt-2 text-xs text-gris">Les admins voient ce code : ne mets pas celui de ta carte ou de ton téléphone.</p>
           {pinState?.error && (
             <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
               {pinState.error}

@@ -37,8 +37,8 @@ On s'inscrit sans le code du bingo et on choisit **Joueur** ou **Admin**. La con
 Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme dans Supabase (le fournisseur **Email** doit juste rester activé, comme par défaut).
 
 - La base crée le compte avec une adresse interne (`<id>@joueur.invalid`) et un mot de passe aléatoire renouvelé à chaque connexion : `create_player()`, `pin_login()` (migration `20261216000001_pseudo_pin.sql`).
-- Les codes sont hachés dans `player_pins`, illisible par l'API. 5 essais ratés bloquent le pseudo 5 min, puis 10, 20, 40 et 60 min.
-- Code oublié : Admin › Saison, joueurs et accès › ⋯ › **Donner un nouveau code**. Chacun peut changer le sien dans Mon compte.
+- Les codes sont dans `player_pins`, illisible par l'API ; seuls les admins les lisent, par `admin_player_pins()` (migration `20261217000001_codes_admin.sql`). En mode démo, tout le monde peut s'inscrire comme admin, donc voir les codes. 5 essais ratés bloquent le pseudo 5 min, puis 10, 20, 40 et 60 min.
+- Code oublié : Admin › Saison, joueurs et accès, colonne **Code**. Un « ? » se remplit à la prochaine connexion du joueur. Pseudo bloqué ou code inconnu : ⋯ › **Donner un nouveau code**. Chacun peut changer le sien dans Mon compte.
 
 ### Premier compte et code d'accès
 

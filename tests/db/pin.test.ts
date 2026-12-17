@@ -102,6 +102,38 @@ describe("pseudo + code à 4 chiffres (mode démo)", () => {
     expect((await login("Agathe", pin)).status).toBe("ok");
   });
 
+  it("montre tous les codes aux admins, et à eux seuls", async () => {
+    await create("Chef", "1111", { role: "admin" });
+    await create("Agathe", "0042");
+    const [chef, agathe] = [await idOf("Chef"), await idOf("Agathe")];
+    const codes = async () => {
+      await asUser(db, chef);
+      const { rows } = await db.query<{ user_id: string; pin: string | null }>(`select * from admin_player_pins()`);
+      return Object.fromEntries(rows.map((r) => [r.user_id, r.pin]));
+    };
+    expect(await codes()).toEqual({ [chef]: "1111", [agathe]: "0042" });
+
+    // Changé par le joueur, puis redonné par un admin
+    await asUser(db, agathe);
+    await db.query(`select change_my_pin('0042', '3333')`);
+    expect((await codes())[agathe]).toBe("3333");
+    const pin = (await db.query<{ p: string }>(`select reset_player_pin($1) p`, [agathe])).rows[0].p;
+    expect((await codes())[agathe]).toBe(pin);
+
+    // Compte d'avant la migration : un mauvais code ne remplit rien, le bon oui
+    await asSuperuser(db);
+    await db.query(`update player_pins set pin = null where user_id = $1`, [agathe]);
+    await login("Agathe", pin === "9999" ? "8888" : "9999");
+    expect((await codes())[agathe]).toBeNull();
+    await login("Agathe", pin);
+    expect((await codes())[agathe]).toBe(pin);
+
+    await asUser(db, agathe);
+    await expect(db.query(`select * from admin_player_pins()`)).rejects.toThrow(/admin_only/);
+    await asAnon();
+    await expect(db.query(`select * from admin_player_pins()`)).rejects.toThrow(/permission denied/);
+  });
+
   it("ne montre ni les codes ni les fonctions internes", async () => {
     await create("Rémy", "1111");
     const id = await idOf("Rémy");
