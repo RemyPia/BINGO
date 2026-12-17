@@ -53,7 +53,8 @@ export function Filters({ categories, values, replace }: { categories: Category[
           ["etranger", "Étranger"],
         ])}
         <select name="tri" defaultValue={values.tri} aria-label="Tri" onChange={submit} className={selectCls} style={arrow}>
-          <option value="">Tri A→Z</option>
+          <option value="">Plus connus</option>
+          <option value="az">Tri A→Z</option>
           <option value="age">Plus âgés</option>
           <option value="jeunes">Plus jeunes</option>
           <option value="points">Plus de points</option>

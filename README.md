@@ -29,7 +29,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 On s'inscrit sans le code du bingo et on choisit **Joueur** ou **Admin**. La connexion est la même que pour les vrais comptes.
 
 - Pour passer en fonctionnement normal : `update app_settings set demo_mode = false;`
-- Admin › **Base de personnalités** : import Wikidata (personnalités connues avec photo, par paquets, depuis le navigateur de l'admin) : les vivants, puis les morts des 10 dernières années. Relançable sans doublons.
+- Admin › **Base de personnalités** : refait la base depuis le navigateur de l'admin (voir ci-dessous).
 - Admin › **Démo** : `seed_demo()` crée 8 faux joueurs aux listes verrouillées et 11 décès dans leurs listes (âges variés, candidats partagés, Pas naturel, Cheh, Délit d'initié, Complicité, Jeando), passe la saison en cours, puis l'appli calcule le classement ; `clear_demo()` efface tout.
 
 ### Connexion : pseudo + code à 4 chiffres
@@ -81,6 +81,15 @@ La page « Saisons et palmarès » est masquée pendant la saison 2027 (menu et 
 La page admin « Journal et export » est masquée elle aussi (menu, `/admin/journal` et exports CSV `/admin-export/…`). Pour la remettre : `JOURNAL_VISIBLE = true` dans le même fichier. La base continue d'enregistrer le journal (`audit_logs`).
 
 Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
+
+## Base de personnalités (20 000 noms)
+
+Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minutes, page ouverte ; un import interrompu reprend où il en était (7 jours).
+
+1. **Viviers** (`src/lib/wikidata.ts`) : un appel QLever par nationalité, vivants et morts des 10 dernières années, avec photo, date de naissance et page Wikipédia en français.
+2. **Notoriété** (`src/lib/pageviews.ts`) : consultations de la page Wikipédia en français sur 60 jours, gardées dans `personalities.notoriety`. La recherche affiche les plus connus d'abord.
+3. **Choix** (`src/lib/selection.ts`) : 18 000 places au prorata du tableau des nationalités (`weight` dans `BATCHES`), 2 000 pour les autres pays (200 par pays au plus). Dans chaque nationalité, 25 % de sportifs au maximum, dont 5 % de footballeurs. Un binational compte une seule fois.
+4. **Enregistrement** (`import_personalities()` puis `finish_import()`, migration `20261217000010_import_20000.sql`) : les anciennes fiches non retenues sont supprimées à la toute fin, et seulement si l'import est complet. Restent toujours celles d'une liste ou d'un décès, créées par un joueur ou corrigées par un admin.
 
 ## Candidats déjà morts (Zombie : −1 chacun)
 

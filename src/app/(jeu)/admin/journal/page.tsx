@@ -105,6 +105,7 @@ export default async function JournalPage(props: PageProps<"/admin/journal">) {
       case "player_pins":
         return `a donné un nouveau code à ${pseudo(String(a.user_id))}.`;
       case "personalities":
+        if (l.action === "import") return `a refait la base de personnalités (${Number(a.kept).toLocaleString("fr-FR")} fiches, ${Number(a.removed).toLocaleString("fr-FR")} anciennes supprimées).`;
         if (a.photo_path !== b.photo_path) return `a modifié la photo de ${name(a.id)}.`;
         return `a modifié la fiche de ${name(a.id ?? b.id)}.`;
       case "seasons":

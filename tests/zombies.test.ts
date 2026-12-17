@@ -72,8 +72,8 @@ describe("import des morts récents", () => {
     expect(deathRange("2028-02-29").from).toBe("2018-02-28");
     const q = buildQuery(BATCHES[0], deathRange("2026-12-17"));
     expect(q).toContain('?d >= "2016-12-17T00:00:00Z"');
-    expect(q).not.toContain("NOT EXISTS");
-    expect(buildQuery(BATCHES[0])).toContain("NOT EXISTS");
+    // Les vivants viennent dans le même appel
+    expect(q).toContain("!BOUND(?d)");
   });
 
   it("garde la date, pas les indices dans la description", () => {

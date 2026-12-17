@@ -267,7 +267,9 @@ export async function searchPersonalities(
   if (range) query = query.lte("birth_date", born(range[0])).gt("birth_date", born(range[1] + 1));
   if (opts.sort === "age") query = query.order("birth_date", { ascending: true });
   else if (opts.sort === "jeunes") query = query.order("birth_date", { ascending: false });
-  else query = query.order("display_name");
+  else if (opts.sort === "az") query = query.order("display_name");
+  // Par défaut (et avant le tri par points) : les plus connus d'abord
+  else query = query.order("notoriety", { ascending: false }).order("display_name");
   const { data } = await query.limit(opts.nat === "etranger" ? 200 : (opts.limit ?? 40));
   let rows = (data ?? []) as unknown as PersonRow[];
   if (opts.nat === "etranger") rows = rows.filter((r) => !r.personality_nationalities.some((n) => n.country_code === "FR")).slice(0, opts.limit ?? 40);
