@@ -3,17 +3,11 @@ import { Avatar } from "@/components/avatar";
 import { Podium, RankRow, RankStone } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
-import { getRankEvolution } from "@/lib/game";
-
-function Evo({ n }: { n: number | undefined }) {
-  if (!n) return <span className="text-gris">=</span>;
-  return n > 0 ? <span className="font-bold text-acide">▲ {n}</span> : <span className="font-bold text-rose">▼ {-n}</span>;
-}
 
 export default async function ClassementPage() {
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
-  const [ranking, evo] = season ? await Promise.all([getRanking(season.id), getRankEvolution(season.id)]) : [[], new Map<string, number>()];
+  const ranking = season ? await getRanking(season.id) : [];
 
   return (
     <Page>
@@ -34,11 +28,7 @@ export default async function ClassementPage() {
                   <RankRow
                     r={r}
                     me={r.user_id === profile.id}
-                    sub={
-                      <>
-                        {r.deaths_count} décès · <Evo n={evo.get(r.user_id)} />
-                      </>
-                    }
+                    sub={`${r.deaths_count} décès`}
                     right={<span className="font-titre text-xl">{Number(r.total_points)}</span>}
                   />
                 </li>
@@ -53,7 +43,6 @@ export default async function ClassementPage() {
                     <th scope="col" className="px-4 py-3 font-normal">Rang</th>
                     <th scope="col" className="px-4 py-3 font-normal">Joueur</th>
                     <th scope="col" className="px-4 py-3 font-normal">Décès</th>
-                    <th scope="col" className="px-4 py-3 font-normal">Évolution</th>
                     <th scope="col" className="px-4 py-3 text-right font-normal">Points</th>
                   </tr>
                 </thead>
@@ -73,9 +62,6 @@ export default async function ClassementPage() {
                           </Link>
                         </td>
                         <td className="px-4 text-[#C9C3B6]">{r.deaths_count}</td>
-                        <td className="px-4">
-                          <Evo n={evo.get(r.user_id)} />
-                        </td>
                         <td className="px-4 text-right font-titre text-lg">{Number(r.total_points)}</td>
                       </tr>
                     );
