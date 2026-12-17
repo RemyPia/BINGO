@@ -84,6 +84,8 @@ export interface Selection {
   /** Catégorie choisie par le joueur (sinon celle de la personnalité). */
   categoryId?: string | null;
   isInsider: boolean;
+  /** Case du carton, de 1 à 20 (succès Quine). */
+  slot?: number;
 }
 
 export interface Joker {

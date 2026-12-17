@@ -92,6 +92,25 @@ Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.
 
 « Soumettre ma liste » ouvre un panneau avec un message facultatif aux admins (500 caractères), pour signaler les bonus qu'ils jugent eux-mêmes (critères `evaluation = 'admin'` : Nepo baby, Méta Grosses Têtes…). Il s'affiche en haut de « Valider une liste ». Table `list_messages` (migration `20261217000008_message_liste.sql`), lisible seulement par son auteur et les admins, figée une fois la liste soumise et reprise si la liste est refusée.
 
+## Succès
+
+27 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
+
+- Noms, emojis et conditions affichées : `src/lib/succes.ts`. Règles : `computeAchievements()` (`src/lib/scoring/achievements.ts`), fonction pure testée comme le moteur de points.
+- Enregistrés dans `achievements` (migration `20261217000009_succes.sql`) à chaque recalcul des points et à chaque validation ou refus de liste. Un décès corrigé ou supprimé retire donc les succès qui en dépendaient.
+- Mêmes droits de lecture que les points : ceux des autres n'apparaissent qu'à la révélation des listes.
+
+| Point | Choix |
+|---|---|
+| Candidats déjà morts (Zombies) | Ne comptent pour aucun succès, même pour Quine et Carton plein |
+| Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
+| Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
+| Tour du monde | Double nationalité : une seule retenue par mort, comme pour Auberge espagnole |
+| Jackpot, Tout ça pour ça | Total gagné sur le décès, jokers et événements spéciaux compris (un Bernadette réussi donne donc aussi le Jackpot) |
+| Sur le trône | À partir du premier décès de la saison : avant, le classement ne tient qu'aux bonus de sélection |
+| Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |
+| Poulidor, Grande Faucheuse | Attribués après la fin de la saison. Les ex æquo gagnent tous |
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

@@ -3,9 +3,11 @@ import { Avatar } from "@/components/avatar";
 import { CartonView, JokerBadge } from "@/components/carton";
 import { RANK_COLORS } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
 import { JOKER_LABEL } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, seasonFromParam } from "@/lib/data";
+import { getAchievements } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,10 +44,11 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const revealed = !!season.reveal_at && new Date(season.reveal_at) <= new Date();
   const canSeeList = me || profile.role === "admin" || revealed;
 
-  const [{ data: rankRow }, carton, allJokers] = await Promise.all([
+  const [{ data: rankRow }, carton, allJokers, unlocked] = await Promise.all([
     supabase.from("current_ranking").select("rank, total_points, deaths_count").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     canSeeList ? getCarton(season, userId) : Promise.resolve(null),
     canSeeList ? getPlayerJokers(season.id, userId) : Promise.resolve([] as PlayerJoker[]),
+    getAchievements(season.id, userId),
   ]);
   // Un Jeand'O ne s'affiche qu'au décès, même sur le profil de son auteur (il le retrouve dans « Mes jokers »)
   const jokers = allJokers.filter((j) => !j.secret);
@@ -129,22 +132,24 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
           {/* Carton */}
           <div className="flex flex-col gap-2.5 d:gap-3.5">
             {!canSeeList ? secret : items.length === 0 ? <p className="glass px-3.5 py-3 text-sm">Liste vide.</p> : <CartonView items={items} label={me ? "Mon carton" : `Carton de ${player.pseudo}`} />}
+
+            {/* Mobile : jokers en 3 cartes sous le carton */}
+            {jokers.length > 0 && (
+              <section className="grid grid-cols-3 gap-2 d:hidden">
+                {jokers.map((j) => (
+                  <div key={j.id} className="glass flex flex-col items-center justify-center gap-[3px] px-1.5 py-2.5 text-center">
+                    <JokerBadge type={j.type} size={22} />
+                    <span className="font-label text-xs uppercase tracking-[.06em] text-rose">{JOKER_LABEL[j.type]}</span>
+                    <span className="text-[13px] font-bold leading-tight">{j.name}</span>
+                    <span className="text-xs text-gris">{jokerDetail(j)}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {canSeeList && <SuccesJoueur unlocked={unlocked} me={me} />}
           </div>
         </div>
-
-        {/* Mobile : jokers en 3 cartes sous le carton */}
-        {jokers.length > 0 && (
-          <section className="grid grid-cols-3 gap-2 d:hidden">
-            {jokers.map((j) => (
-              <div key={j.id} className="glass flex flex-col items-center justify-center gap-[3px] px-1.5 py-2.5 text-center">
-                <JokerBadge type={j.type} size={22} />
-                <span className="font-label text-xs uppercase tracking-[.06em] text-rose">{JOKER_LABEL[j.type]}</span>
-                <span className="text-[13px] font-bold leading-tight">{j.name}</span>
-                <span className="text-xs text-gris">{jokerDetail(j)}</span>
-              </div>
-            ))}
-          </section>
-        )}
       </Body>
     </Page>
   );

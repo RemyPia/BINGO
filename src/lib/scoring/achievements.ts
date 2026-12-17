@@ -1,0 +1,178 @@
+// Succès des joueurs. Fonction pure, comme le moteur de points : tout se déduit des listes, des décès et des points
+// calculés, donc un décès corrigé ou supprimé corrige aussi les succès. Aucun point n'est attribué ici.
+
+import { parisDay } from "../dates";
+import type { SuccesCode } from "../succes";
+import { distinctNationalities } from "./criteria";
+import { ageAt, rank } from "./engine";
+import type { ScoringInput, ScoringResult } from "./types";
+
+/** Une liste rendue. `validated` : acceptée par un admin (sinon, encore à valider). */
+export interface ListSubmission {
+  userId: string;
+  /** Instant ISO. */
+  submittedAt: string;
+  validated: boolean;
+}
+
+export interface UnlockedAchievement {
+  userId: string;
+  code: SuccesCode;
+  /** Jour où la condition a été remplie (AAAA-MM-JJ). */
+  date: string;
+}
+
+const DAY = 86_400_000;
+const daysBetween = (a: string, b: string) => Math.abs(Date.parse(b) - Date.parse(a)) / DAY;
+
+const DEATH_STEPS: [number, SuccesCode][] = [
+  [1, "premiere_pelletee"],
+  [3, "caveau_familial"],
+  [5, "fosse_commune"],
+  [10, "hecatombe"],
+  [20, "carton_plein"],
+];
+/** Carton : 4 colonnes × 5 lignes. */
+const COLUMNS = 4;
+
+export function computeAchievements(
+  input: ScoringInput,
+  result: ScoringResult,
+  lists: { submissions: ListSubmission[]; deadline: string | null },
+): UnlockedAchievement[] {
+  const { season } = input;
+  const players = new Set(input.participants);
+  const unlocked = new Map<string, UnlockedAchievement>();
+  /** Garde le premier jour où la condition est remplie. */
+  const unlock = (userId: string, code: SuccesCode, date: string) => {
+    const key = `${userId}:${code}`;
+    const known = unlocked.get(key);
+    if (players.has(userId) && (!known || date < known.date)) unlocked.set(key, { userId, code, date });
+  };
+
+  const people = new Map(input.personalities.map((p) => [p.id, p]));
+  const selections = input.selections.filter((s) => players.has(s.userId));
+  const selectionById = new Map(selections.map((s) => [s.id, s]));
+  // Comme pour les points : les Zombies (morts avant la saison) ne comptent pas
+  const events = input.events
+    .filter((e) => e.deathDate >= season.start && e.deathDate <= season.end && people.has(e.personalityId))
+    .sort((a, b) => a.deathDate.localeCompare(b.deathDate));
+  const eventByPerson = new Map(events.map((e) => [e.personalityId, e]));
+  const holders = new Map<string, number>();
+  for (const s of selections) holders.set(s.personalityId, (holders.get(s.personalityId) ?? 0) + 1);
+
+  // 1. Ma liste
+  const submittedOn = new Map(lists.submissions.map((s) => [s.userId, parisDay(s.submittedAt)]));
+  // La première liste rendue attend sa validation : en attendant, personne d'autre ne prend sa place
+  const firstAt = Math.min(...lists.submissions.map((s) => Date.parse(s.submittedAt)));
+  const deadline = lists.deadline ? Date.parse(lists.deadline) : null;
+  for (const s of lists.submissions) {
+    if (!s.validated) continue;
+    const at = Date.parse(s.submittedAt);
+    if (at === firstAt) unlock(s.userId, "presse", parisDay(s.submittedAt));
+    if (deadline !== null && at >= deadline - DAY && at <= deadline) unlock(s.userId, "dernieres_volontes", parisDay(s.submittedAt));
+  }
+  const bonuses = new Set(input.ruleSet.criteria.filter((c) => c.points > 0).map((c) => c.code));
+  for (const line of result.scores) {
+    if (line.kind !== "selection") continue;
+    const codes = (line.detail.criteria as string[] | undefined) ?? [];
+    if (codes.filter((c) => bonuses.has(c)).length >= 5) unlock(line.userId, "cumulard", submittedOn.get(line.userId) ?? season.start);
+  }
+
+  // 2. Les décès et le tableau de chasse
+  const pointsOn = new Map<string, number>();
+  for (const line of result.scores) {
+    if (!line.eventId) continue;
+    const key = `${line.userId}:${line.eventId}`;
+    pointsOn.set(key, (pointsOn.get(key) ?? 0) + line.points);
+  }
+  for (const [key, points] of pointsOn) {
+    if (points < 50) continue;
+    const [userId, ...id] = key.split(":");
+    const event = events.find((e) => e.id === id.join(":"));
+    if (event) unlock(userId, "jackpot", event.deathDate);
+  }
+  for (const userId of players) {
+    const dead = selections
+      .filter((s) => s.userId === userId && eventByPerson.has(s.personalityId))
+      .map((s) => {
+        const event = eventByPerson.get(s.personalityId)!;
+        const person = people.get(s.personalityId)!;
+        return { slot: s.slot, event, person, date: event.deathDate, age: ageAt(person.birthDate, event.deathDate) };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const lines = new Map<number, number>();
+    let fullLines = 0;
+    dead.forEach((d, i) => {
+      const soFar = dead.slice(0, i + 1);
+      for (const [count, code] of DEATH_STEPS) if (soFar.length === count) unlock(userId, code, d.date);
+
+      if (d.slot) {
+        const line = Math.floor((d.slot - 1) / COLUMNS);
+        lines.set(line, (lines.get(line) ?? 0) + 1);
+        if (lines.get(line) === COLUMNS) fullLines += 1;
+        if (fullLines >= 1) unlock(userId, "quine", d.date);
+        if (fullLines >= 2) unlock(userId, "double_quine", d.date);
+      }
+
+      if (holders.get(d.person.id) === 1) unlock(userId, "nez_creux", d.date);
+      if (d.age >= 100) unlock(userId, "vin_de_garde", d.date);
+      if (d.age < 40) unlock(userId, "parti_trop_tot", d.date);
+      if (soFar.some((o) => Math.abs(o.age - d.age) >= 50)) unlock(userId, "grand_ecart", d.date);
+      // Double nationalité : une seule retenue par candidat, comme pour Auberge espagnole
+      if (distinctNationalities(soFar.map((o) => o.person.nationalities)) >= 5) unlock(userId, "tour_du_monde", d.date);
+      if (i >= 2 && daysBetween(dead[i - 2].date, d.date) <= 30) unlock(userId, "loi_des_series", d.date);
+      if ((pointsOn.get(`${userId}:${d.event.id}`) ?? 0) < 2) unlock(userId, "tout_ca_pour_ca", d.date);
+    });
+  }
+
+  // 3. Jokers
+  const paid = new Map<string, string[]>();
+  for (const line of result.scores) {
+    if (line.kind !== "joker" || !line.date) continue;
+    if (line.detail.joker === "countdown") unlock(line.userId, "madame_irma", line.date);
+    if (line.detail.joker === "creve" && !line.detail.survived) unlock(line.userId, "voeu_exauce", line.date);
+    if (line.detail.joker === "complicite" && line.points > 0) paid.set(line.userId, [...(paid.get(line.userId) ?? []), line.date]);
+  }
+  for (const [userId, dates] of paid) if (dates.length >= 2) unlock(userId, "bons_comptes", dates.sort()[1]);
+  for (const j of input.jokers) {
+    const target = selectionById.get(j.targetSelectionId);
+    const event = target && eventByPerson.get(target.personalityId);
+    if (!event) continue;
+    if (j.type === "jeando") unlock(j.userId, "coup_de_poignard", event.deathDate);
+    if (j.type === "countdown" && j.predictedDate && target.userId === j.userId) {
+      const days = [event.deathDate, event.announcedDate].filter((d): d is string => !!d).map((d) => daysBetween(j.predictedDate!, d));
+      const missedBy = Math.min(...days);
+      if (missedBy > 0 && missedBy <= 3) unlock(j.userId, "trois_jours_pres", event.deathDate);
+    }
+  }
+
+  // 4. Classement, rejoué jour par jour. Avant le premier décès, il ne tient qu'aux bonus de sélection : pas de trône.
+  const rankingOn = (day: string | null) =>
+    rank(
+      input.participants,
+      result.scores.filter((s) => s.date === null || (day !== null && s.date <= day)),
+      day === null ? [] : events.filter((e) => e.deathDate <= day),
+      selectionById,
+    );
+  const dated = (kind?: string) => result.scores.filter((s) => s.date !== null && (!kind || s.kind === kind)).map((s) => s.date!);
+  const firstDeath = dated("death").sort()[0];
+  let previous = new Map(rankingOn(null).map((r) => [r.userId, r.rank]));
+  for (const day of [...new Set(dated())].sort()) {
+    const ranking = rankingOn(day);
+    for (const r of ranking) {
+      if (r.rank === 1 && firstDeath && day >= firstDeath) unlock(r.userId, "sur_le_trone", day);
+      if (previous.get(r.userId)! - r.rank >= 15) unlock(r.userId, "remontada", day);
+    }
+    previous = new Map(ranking.map((r) => [r.userId, r.rank]));
+  }
+  if (input.today > season.end) {
+    for (const r of result.rankings) {
+      if (r.rank === 1) unlock(r.userId, "grande_faucheuse", season.end);
+      if (r.rank === 2) unlock(r.userId, "poulidor", season.end);
+    }
+  }
+
+  return [...unlocked.values()];
+}

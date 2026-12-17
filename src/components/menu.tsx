@@ -74,6 +74,7 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
   ];
   const jeu: NavItem[] = [
     { href: "/jokers", label: "Mes jokers", icon: "jokers" },
+    { href: "/succes", label: "Succès", icon: "succes" },
     ...(SAISONS_VISIBLES ? [{ href: "/saisons", label: "Saisons et palmarès", icon: "saisons" } satisfies NavItem] : []),
     { href: "/regles", label: "Règles du jeu", icon: "regles" },
     { href: "/notifications", label: "Notifications", icon: "notifications", badge: unread },

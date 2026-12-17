@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
+import { refreshAchievements } from "@/lib/recalculate";
 import { createClient } from "@/lib/supabase/server";
 
 export type ValidationState = { error?: string } | undefined;
@@ -32,6 +33,7 @@ export async function decideList(_: ValidationState, form: FormData): Promise<Va
     .eq("season_id", season.id)
     .eq("user_id", userId);
   if (error) return { error: "Enregistrement impossible." };
+  await refreshAchievements(season);
   revalidatePath("/admin/listes");
   redirect("/admin/listes");
 }

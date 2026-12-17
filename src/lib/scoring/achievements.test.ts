@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import { SUCCES, TOUS_LES_SUCCES, type SuccesCode } from "../succes";
+import { computeAchievements, type ListSubmission } from "./achievements";
+import { DEFAULT_RULE_SET } from "./defaults";
+import { computeScores } from "./engine";
+import type { DeathEvent, Joker, Personality, ScoringInput, Selection } from "./types";
+
+const person = (id: string, birthDate = "1950-01-01", nationalities = ["FR"]): Personality => ({ id, displayName: id, birthDate, sex: "M", categoryId: "c1", nationalities });
+const sel = (userId: string, personalityId: string, slot: number): Selection => ({ id: `${userId}-${personalityId}`, userId, personalityId, isInsider: false, slot });
+const death = (personalityId: string, deathDate: string, extra: Partial<DeathEvent> = {}): DeathEvent => ({ id: `e-${personalityId}`, personalityId, deathDate, modifierCodes: [], ...extra });
+
+function run(partial: Partial<ScoringInput>, lists: { submissions?: ListSubmission[]; deadline?: string | null } = {}) {
+  const input: ScoringInput = {
+    ruleSet: { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [] },
+    chehMode: "vote",
+    participants: ["zoe", "tonton"],
+    personalities: [],
+    selections: [],
+    jokers: [],
+    events: [],
+    adminAwards: [],
+    categoriesCount: 10,
+    season: { year: 2027, start: "2027-01-01", end: "2027-12-31" },
+    today: "2027-07-01",
+    ...partial,
+  };
+  const all = computeAchievements(input, computeScores(input), { submissions: lists.submissions ?? [], deadline: lists.deadline ?? null });
+  const of = (userId: string) => Object.fromEntries(all.filter((a) => a.userId === userId).map((a) => [a.code, a.date])) as Partial<Record<SuccesCode, string>>;
+  return { zoe: of("zoe"), tonton: of("tonton"), of };
+}
+
+/** Zoé a 20 candidats (p1 à p20, cases 1 à 20) ; `deaths` : cases des morts, un par mois puis le même jour. */
+const twenty = Array.from({ length: 20 }, (_, i) => person(`p${i + 1}`));
+const zoeList = twenty.map((p, i) => sel("zoe", p.id, i + 1));
+const withDeaths = (slots: number[], gap = 1) =>
+  run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
+
+describe("catalogue", () => {
+  it("27 succès, sans code en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(27);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(27);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([3, 7, 8, 5, 4]);
+  });
+});
+
+describe("ma liste", () => {
+  const s = (userId: string, submittedAt: string, validated = true): ListSubmission => ({ userId, submittedAt, validated });
+  const deadline = "2027-01-10T22:59:59Z";
+
+  it("premier à rendre, et dernières 24 h", () => {
+    const r = run({}, { deadline, submissions: [s("zoe", "2027-01-02T10:00:00Z"), s("tonton", "2027-01-10T08:00:00Z")] });
+    expect(r.zoe).toEqual({ presse: "2027-01-02" });
+    expect(r.tonton).toEqual({ dernieres_volontes: "2027-01-10" });
+  });
+
+  it("la première liste rendue garde sa place tant qu'elle attend sa validation", () => {
+    const r = run({ participants: ["tonton"] }, { deadline, submissions: [s("zoe", "2027-01-02T10:00:00Z", false), s("tonton", "2027-01-03T10:00:00Z")] });
+    expect(r.tonton).toEqual({});
+    expect(r.zoe).toEqual({});
+  });
+
+  it("la veille de la dernière journée, ou sans date de clôture : rien", () => {
+    const early = s("zoe", "2027-01-02T10:00:00Z");
+    expect(run({}, { deadline, submissions: [early, s("tonton", "2027-01-09T22:00:00Z")] }).tonton).toEqual({});
+    expect(run({}, { submissions: [early, s("tonton", "2027-01-10T08:00:00Z")] }).tonton).toEqual({});
+  });
+
+  it("Cumulard : 5 bonus, sans compter les malus", () => {
+    const criteria = (n: number) => [
+      ...Array.from({ length: n }, (_, i) => ({ code: `b${i}`, label: "", points: 1, evaluation: "admin" as const, params: {} })),
+      { code: "malus", label: "", points: -1, evaluation: "admin" as const, params: {} },
+    ];
+    const go = (n: number) =>
+      run({
+        ruleSet: { ...DEFAULT_RULE_SET, criteria: criteria(n), specialEvents: [] },
+        adminAwards: [...criteria(n)].map((c) => ({ userId: "zoe", criterionCode: c.code, awarded: true })),
+      }).zoe;
+    expect(go(4).cumulard).toBeUndefined();
+    expect(go(5).cumulard).toBe("2027-01-01");
+  });
+});
+
+describe("les décès", () => {
+  it("paliers 1, 3, 5 et 10, au bon jour", () => {
+    const r = withDeaths([1, 6, 11, 16, 2, 7, 12, 17, 3, 8]);
+    expect(r).toMatchObject({ premiere_pelletee: "2027-01-05", caveau_familial: "2027-01-07", fosse_commune: "2027-01-09", hecatombe: "2027-01-14" });
+    expect(r.quine).toBeUndefined();
+    expect(withDeaths([1, 6]).caveau_familial).toBeUndefined();
+  });
+
+  it("Quine : une ligne du carton, pas quatre cases à la suite", () => {
+    expect(withDeaths([5, 6, 7, 8]).quine).toBe("2027-01-08");
+    expect(withDeaths([3, 4, 5, 6]).quine).toBeUndefined();
+    expect(withDeaths([1, 5, 9, 13]).quine).toBeUndefined();
+  });
+
+  it("Double quine et Carton plein", () => {
+    const eight = withDeaths([1, 2, 3, 4, 17, 18, 19, 20]);
+    expect(eight).toMatchObject({ quine: "2027-01-08", double_quine: "2027-01-12" });
+    expect(eight.carton_plein).toBeUndefined();
+    expect(withDeaths(twenty.map((_, i) => i + 1)).carton_plein).toBe("2027-01-24");
+  });
+
+  it("un Zombie ne compte pas", () => {
+    expect(run({ personalities: twenty, selections: zoeList, events: [death("p1", "2026-12-20")] }).zoe).toEqual({});
+  });
+});
+
+describe("tableau de chasse", () => {
+  it("Nez creux : personne d'autre ne l'avait", () => {
+    const r = run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("tonton", "p1", 1)], events: [death("p1", "2027-02-01")] });
+    expect(r.zoe.nez_creux).toBeUndefined();
+    expect(run({ personalities: twenty, selections: [sel("zoe", "p1", 1)], events: [death("p1", "2027-02-01")] }).zoe.nez_creux).toBe("2027-02-01");
+  });
+
+  it("centenaire, moins de 40 ans, grand écart", () => {
+    const go = (...births: string[]) =>
+      run({ personalities: births.map((b, i) => person(`x${i}`, b)), selections: births.map((_, i) => sel("zoe", `x${i}`, i + 1)), events: births.map((_, i) => death(`x${i}`, "2027-06-01")) }).zoe;
+    expect(go("1927-06-01").vin_de_garde).toBe("2027-06-01");
+    expect(go("1927-06-02").vin_de_garde).toBeUndefined();
+    expect(go("1987-06-02").parti_trop_tot).toBe("2027-06-01");
+    expect(go("1987-06-01").parti_trop_tot).toBeUndefined();
+    expect(go("1930-01-01", "1980-01-01").grand_ecart).toBe("2027-06-01");
+    expect(go("1930-01-01", "1979-01-01").grand_ecart).toBeUndefined();
+  });
+
+  it("Tour du monde : une seule nationalité par mort", () => {
+    const go = (nats: string[][]) =>
+      run({ personalities: nats.map((n, i) => person(`x${i}`, "1950-01-01", n)), selections: nats.map((_, i) => sel("zoe", `x${i}`, i + 1)), events: nats.map((_, i) => death(`x${i}`, `2027-0${i + 1}-01`)) }).zoe;
+    expect(go([["FR"], ["BE"], ["US"], ["IT"], ["FR", "ES"]]).tour_du_monde).toBe("2027-05-01");
+    expect(go([["FR", "BE"], ["US", "IT"], ["ES", "PT"]]).tour_du_monde).toBeUndefined();
+  });
+
+  it("Loi des séries : 3 décès en 30 jours", () => {
+    expect(withDeaths([1, 6, 11], 15).loi_des_series).toBe("2027-02-04");
+    expect(withDeaths([1, 6, 11], 16).loi_des_series).toBeUndefined();
+  });
+
+  it("Jackpot et Tout ça pour ça", () => {
+    const one = (birth: string, codes: string[]) =>
+      run({ personalities: [person("x", birth)], selections: [sel("zoe", "x", 1)], events: [death("x", "2027-06-01", { modifierCodes: codes })] }).zoe;
+    expect(one("1992-01-01", ["pas_naturel"]).jackpot).toBe("2027-06-01");
+    expect(one("1950-01-01", []).jackpot).toBeUndefined();
+    expect(one("1950-01-01", []).tout_ca_pour_ca).toBeUndefined();
+    expect(one("1950-01-01", ["injection_letale"]).tout_ca_pour_ca).toBe("2027-06-01");
+  });
+});
+
+describe("jokers", () => {
+  const go = (jokers: Joker[], events: DeathEvent[]) =>
+    run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("tonton", "p3", 1), sel("tonton", "p4", 2)], jokers, events });
+  const bernadette = (predictedDate: string): Joker => ({ userId: "zoe", type: "countdown", targetSelectionId: "zoe-p1", predictedDate });
+
+  it("Bernadette réussi, raté de peu, raté de loin", () => {
+    const e = [death("p1", "2027-03-10")];
+    expect(go([bernadette("2027-03-10")], e).zoe).toMatchObject({ madame_irma: "2027-03-10" });
+    expect(go([bernadette("2027-03-10")], e).zoe.trois_jours_pres).toBeUndefined();
+    expect(go([bernadette("2027-03-13")], e).zoe.trois_jours_pres).toBe("2027-03-10");
+    expect(go([bernadette("2027-03-14")], e).zoe.trois_jours_pres).toBeUndefined();
+    expect(go([bernadette("2027-03-14")], [death("p1", "2027-03-10", { announcedDate: "2027-03-12" })]).zoe.trois_jours_pres).toBe("2027-03-10");
+  });
+
+  it("Crève, salaud.e ! : réussi seulement s'il meurt", () => {
+    const j: Joker = { userId: "zoe", type: "creve", targetSelectionId: "zoe-p1" };
+    expect(go([j], [death("p1", "2027-03-10")]).zoe.voeu_exauce).toBe("2027-03-10");
+    const survived = run({ personalities: twenty, selections: [sel("zoe", "p1", 1)], jokers: [j], today: "2028-01-01" });
+    expect(survived.zoe.voeu_exauce).toBeUndefined();
+  });
+
+  it("Les bons comptes : les deux Complicités", () => {
+    const js: Joker[] = ["p3", "p4"].map((p) => ({ userId: "zoe", type: "complicite", targetSelectionId: `tonton-${p}` }));
+    expect(go(js, [death("p3", "2027-03-10")]).zoe.bons_comptes).toBeUndefined();
+    expect(go(js, [death("p3", "2027-03-10"), death("p4", "2027-04-10")]).zoe.bons_comptes).toBe("2027-04-10");
+  });
+
+  it("Coup de poignard : seulement au décès, pour l'auteur du Jeand'O", () => {
+    const j: Joker = { userId: "zoe", type: "jeando", targetSelectionId: "tonton-p3" };
+    expect(go([j], []).zoe).toEqual({});
+    const r = go([j], [death("p3", "2027-03-10")]);
+    expect(r.zoe.coup_de_poignard).toBe("2027-03-10");
+    expect(r.tonton.coup_de_poignard).toBeUndefined();
+  });
+});
+
+describe("classement", () => {
+  it("Sur le trône : le jour où l'on passe premier, même dépassé ensuite", () => {
+    const r = run({
+      personalities: twenty,
+      selections: [sel("zoe", "p1", 1), sel("tonton", "p2", 1), sel("tonton", "p3", 2)],
+      events: [death("p1", "2027-02-01"), death("p2", "2027-03-01"), death("p3", "2027-03-02")],
+    });
+    expect(r.zoe.sur_le_trone).toBe("2027-02-01");
+    expect(r.tonton.sur_le_trone).toBeDefined();
+    expect(run({ personalities: twenty, selections: zoeList }).zoe.sur_le_trone).toBeUndefined();
+  });
+
+  it("Remontada : 15 places d'un coup", () => {
+    // n joueurs ont chacun un mort ; « zoe », dernière, en a deux le même jour et passe en tête
+    const go = (n: number) => {
+      const others = Array.from({ length: n }, (_, i) => `j${i}`);
+      return run({
+        participants: [...others, "zoe"],
+        personalities: [...others.map((u) => person(u)), person("a"), person("b")],
+        selections: [...others.map((u) => sel(u, u, 1)), sel("zoe", "a", 1), sel("zoe", "b", 2)],
+        events: [...others.map((u) => death(u, "2027-02-01")), death("a", "2027-03-01"), death("b", "2027-03-01")],
+      }).zoe;
+    };
+    expect(go(15).remontada).toBe("2027-03-01");
+    expect(go(14).remontada).toBeUndefined();
+  });
+
+  it("Grande Faucheuse et Poulidor : une fois la saison finie", () => {
+    const season = { personalities: twenty, selections: [sel("zoe", "p1", 1), sel("tonton", "p2", 1)], events: [death("p1", "2027-02-01")] };
+    expect(run(season).zoe.grande_faucheuse).toBeUndefined();
+    const end = run({ ...season, today: "2028-01-01" });
+    expect(end.zoe.grande_faucheuse).toBe("2027-12-31");
+    expect(end.tonton.poulidor).toBe("2027-12-31");
+    expect(end.tonton.grande_faucheuse).toBeUndefined();
+  });
+});

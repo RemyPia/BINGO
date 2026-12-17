@@ -2,6 +2,7 @@ import "server-only";
 import type { JokerType } from "./carton-types";
 import type { Season } from "./data";
 import { parisInstant, parisLabel } from "./dates";
+import type { SuccesCode } from "./succes";
 import { createClient } from "./supabase/server";
 
 export interface ChehOpen {
@@ -79,14 +80,21 @@ export async function isRecalcDue(season: Season): Promise<boolean> {
       .eq("status", "confirmed")
       .gt("cheh_closes_at", run.created_at)
       .lte("cheh_closes_at", new Date(now).toISOString()),
-    // Le barème se change par migration SQL : le journal d'audit en garde la trace
+    // Le barème se change par migration SQL : le journal d'audit en garde la trace (« achievements » : mise en place des succès)
     supabase
       .from("audit_logs")
       .select("id", { count: "exact", head: true })
-      .in("entity", ["rule_sets", "age_brackets", "modifiers", "selection_criteria", "special_events"])
+      .in("entity", ["rule_sets", "age_brackets", "modifiers", "selection_criteria", "special_events", "achievements"])
       .gt("created_at", run.created_at),
   ]);
   return (closed ?? 0) > 0 || (rules ?? 0) > 0;
+}
+
+/** Succès débloqués par un joueur pendant une saison : code → jour (AAAA-MM-JJ). Vide si ses succès ne sont pas encore visibles. */
+export async function getAchievements(seasonId: string, userId: string): Promise<Map<SuccesCode, string>> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("achievements").select("code, unlocked_on").eq("season_id", seasonId).eq("user_id", userId);
+  return new Map((data ?? []).map((a) => [a.code as SuccesCode, a.unlocked_on as string]));
 }
 
 /** Évolution du rang d'un joueur entre les deux derniers calculs (positif = gagne des places). */

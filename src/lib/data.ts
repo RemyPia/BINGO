@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { parisDay } from "./dates";
 import { createClient } from "./supabase/server";
+import type { ListSubmission } from "./scoring/achievements";
 import type {
   AgeBracket,
   DeathEvent,
@@ -265,7 +266,7 @@ export async function getRanking(seasonId: string): Promise<RankingEntry[]> {
 }
 
 /** Toutes les données d'une saison, dans le format attendu par le moteur. (Admin : lit toutes les listes.) */
-export async function loadScoringInput(season: Season): Promise<{ input: ScoringInput; ruleSetId: string } | null> {
+export async function loadScoringInput(season: Season): Promise<{ input: ScoringInput; ruleSetId: string; submissions: ListSubmission[] } | null> {
   if (!season.rule_set_id) return null;
   const supabase = await createClient();
   const ruleSet = await getRuleSet(season.rule_set_id);
@@ -273,8 +274,8 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
 
   const start = parisDay(season.starts_at);
   const [participants, selections, jokers, events, awards, categories, birthdays, earlier] = await Promise.all([
-    supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id),
-    supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider").eq("season_id", season.id),
+    supabase.from("season_participants").select("user_id, list_status, submitted_at").eq("season_id", season.id),
+    supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider, slot").eq("season_id", season.id),
     supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date").eq("season_id", season.id),
     supabase
       .from("events")
@@ -292,9 +293,12 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   if (failed) throw new Error(failed.message);
 
   // Seules les listes validées ou verrouillées comptent
-  const counted = (participants.data ?? [])
-    .filter((p) => p.list_status === "validated" || p.list_status === "locked")
-    .map((p) => p.user_id as string);
+  const isCounted = (p: { list_status: string }) => p.list_status === "validated" || p.list_status === "locked";
+  const counted = (participants.data ?? []).filter(isCounted).map((p) => p.user_id as string);
+  // Une liste refusée ou reprise n'est plus rendue
+  const submissions = (participants.data ?? [])
+    .filter((p) => p.submitted_at && (p.list_status === "submitted" || isCounted(p)))
+    .map((p) => ({ userId: p.user_id as string, submittedAt: p.submitted_at as string, validated: isCounted(p) }));
 
   const personalityIds = [...new Set((selections.data ?? []).map((s) => s.personality_id as string))];
   const people: Personality[] = [];
@@ -347,6 +351,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
 
   return {
     ruleSetId: season.rule_set_id,
+    submissions,
     input: {
       ruleSet: ruleSet.rules,
       chehMode: season.cheh_mode,
@@ -358,6 +363,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         personalityId: s.personality_id,
         categoryId: s.category_id,
         isInsider: s.is_insider,
+        slot: s.slot,
       })),
       jokers: (jokers.data ?? []).map((j) => ({
         userId: j.user_id,
