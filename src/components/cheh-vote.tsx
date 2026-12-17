@@ -82,7 +82,7 @@ export function ChehVote({
           <span aria-hidden="true" className="absolute -bottom-[3px] -top-[3px] w-0.5 bg-os" style={{ left: `${threshold * 100}%` }} />
         </div>
         <span className="text-xs font-semibold d:text-[13px]">
-          {count} oui sur {players} joueurs · bonus au-delà de {Math.round(threshold * 100)} %
+          {count} oui sur {players} joueurs
         </span>
       </div>
     </section>
