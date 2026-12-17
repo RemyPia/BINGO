@@ -32,18 +32,18 @@ const maxCount = (values: string[]) => {
   return Math.max(0, ...counts.values());
 };
 
-const categoryOf = (e: ListEntry) => e.selection.categoryId ?? e.person.categoryId;
+export const categoryOf = (e: ListEntry) => e.selection.categoryId ?? e.person.categoryId;
 
-const lastNameInitial = (p: Personality) => {
+export const lastNameInitial = (p: Personality) => {
   const name = normalizeName(p.lastName || p.displayName.split(" ").slice(-1)[0] || "");
   return name.charAt(0);
 };
 
 /**
- * Nombre maximum de nationalités représentées quand chaque candidat n'en retient qu'une
- * (double nationalité : on prend celle qui arrange le plus la liste). Couplage biparti.
+ * Nationalités représentées quand chaque candidat n'en retient qu'une (double nationalité : on prend celle
+ * qui arrange le plus la liste). Couplage biparti : pays → position du candidat retenu.
  */
-export function distinctNationalities(people: string[][]): number {
+export function matchNationalities(people: string[][]): Map<string, number> {
   const takenBy = new Map<string, number>();
   const assign = (i: number, seen: Set<string>): boolean => {
     for (const country of people[i]) {
@@ -57,8 +57,12 @@ export function distinctNationalities(people: string[][]): number {
     }
     return false;
   };
-  return people.reduce((n, _, i) => n + (assign(i, new Set()) ? 1 : 0), 0);
+  people.forEach((_, i) => assign(i, new Set()));
+  return takenBy;
 }
+
+/** Nombre maximum de nationalités représentées. */
+export const distinctNationalities = (people: string[][]) => matchNationalities(people).size;
 
 const categoriesOf = (e: ListEntry[]) => new Set(e.map(categoryOf).filter(Boolean));
 

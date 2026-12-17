@@ -3,6 +3,7 @@ import { createClient } from "./supabase/server";
 import { getRuleSet, type Season } from "./data";
 import { ageAt, findAgeBracket } from "./scoring/engine";
 import { evaluateCriteria, selectionTotal, type ListEntry } from "./scoring/criteria";
+import { criteriaProgress, type CriterionProgress } from "./scoring/progress";
 import { parisDay } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
 
@@ -158,13 +159,8 @@ export async function getFullList(season: Season, userId: string) {
   return { candidates, participant, rules, categories: cats };
 }
 
-/**
- * Points de sélection d'une liste, avec le détail des critères obtenus. Les critères qui comparent toutes
- * les listes (Hipster, Midi les zouzous, Des chiffres et des lettres) n'arrivent qu'au calcul des points.
- */
-export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], categoriesCount: number, seasonStart: string, awards: AdminAward[] = []) {
-  if (!rules) return { total: 0, awarded: [] as { code: string; label: string; points: number }[] };
-  const entries: ListEntry[] = candidates.map((c) => ({
+const toEntries = (candidates: Candidate[]): ListEntry[] =>
+  candidates.map((c) => ({
     selection: { id: c.selectionId ?? c.personalityId, userId: "", personalityId: c.personalityId, categoryId: c.categoryId, isInsider: c.isInsider },
     person: {
       id: c.personalityId,
@@ -176,8 +172,25 @@ export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], 
       nationalities: c.nationalities,
     },
   }));
-  const zombies = new Set(candidates.filter((c) => c.deathDate && c.deathDate < seasonStart).map((c) => c.personalityId));
-  const { awarded } = evaluateCriteria(rules, entries, { categoriesCount, zombies }, awards);
+
+/** Candidats déjà morts avant le début de la saison. */
+const zombiesOf = (candidates: Candidate[], seasonStart: string) =>
+  new Set(candidates.filter((c) => c.deathDate && c.deathDate < seasonStart).map((c) => c.personalityId));
+
+/** Avancement de chaque bonus de sélection, pour composer sa liste. */
+export function selectionProgress(rules: RuleSet | null, candidates: Candidate[], categories: Category[], seasonStart: string): CriterionProgress[] {
+  if (!rules) return [];
+  return criteriaProgress(rules, toEntries(candidates), { categories: categories.map((c) => c.id), zombies: zombiesOf(candidates, seasonStart) });
+}
+
+/**
+ * Points de sélection d'une liste, avec le détail des critères obtenus. Les critères qui comparent toutes
+ * les listes (Hipster, Midi les zouzous, Des chiffres et des lettres) n'arrivent qu'au calcul des points.
+ */
+export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], categoriesCount: number, seasonStart: string, awards: AdminAward[] = []) {
+  if (!rules) return { total: 0, awarded: [] as { code: string; label: string; points: number }[] };
+  const entries = toEntries(candidates);
+  const { awarded } = evaluateCriteria(rules, entries, { categoriesCount, zombies: zombiesOf(candidates, seasonStart) }, awards);
   return { total: selectionTotal(rules, awarded).total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.total })) };
 }
 

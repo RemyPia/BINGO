@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { CandidatePanelContent } from "@/components/candidate-panel";
 import { JokerBadge } from "@/components/carton";
 import { Jeton } from "@/components/jeton";
@@ -10,15 +10,18 @@ import { Sheet } from "@/components/sheet";
 import { fmtMult, fmtPts, type CandidateView } from "@/lib/carton-types";
 import { birthShort } from "@/lib/identity";
 import type { Category, ListStatus } from "@/lib/lists";
+import type { CriterionProgress } from "@/lib/scoring/progress";
 import { removeCandidate, setCategory, submitList } from "./actions";
+import { Bonuses, countLabel } from "./bonuses";
 
-function Cell({ c, onOpen }: { c: CandidateView; onOpen: () => void }) {
+/** `dim` : estompé quand un bonus est sélectionné et que ce candidat n'y compte pas. */
+function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () => void }) {
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label={c.name}
-      className={`relative flex h-[116px] flex-col items-center justify-start gap-[3px] px-1 pt-[7px] transition-colors d:h-[160px] d:gap-1 d:pt-3 ${c.dead ? "bg-parti" : "bg-creme hover:bg-[#F7F1E2]"}`}
+      className={`relative flex h-[116px] flex-col items-center justify-start gap-[3px] px-1 pt-[7px] transition d:h-[160px] d:gap-1 d:pt-3 ${dim ? "opacity-25" : ""} ${c.dead ? "bg-parti" : "bg-creme hover:bg-[#F7F1E2]"}`}
     >
       {c.photo ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -70,6 +73,7 @@ export function MaListe({
   rejectionReason,
   categories,
   selectionPoints,
+  bonuses,
 }: {
   items: CandidateView[];
   categoryOf: Record<string, string>;
@@ -77,11 +81,15 @@ export function MaListe({
   rejectionReason: string | null;
   categories: Category[];
   selectionPoints: number;
+  bonuses: CriterionProgress[];
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [bonusCode, setBonusCode] = useState<string | null>(null);
+  const carton = useRef<HTMLElement>(null);
+  const bonus = bonuses.find((b) => b.code === bonusCode && b.ids.length > 0) ?? null;
   const editable = status === "draft" || status === "refused";
   const open = items.find((c) => c.selectionId === openId) ?? null;
   const slots = Array.from({ length: 20 }, (_, i) => items.find((c) => c.slot === i + 1) ?? null);
@@ -95,6 +103,15 @@ export function MaListe({
       else if (close) setOpenId(null);
       router.refresh();
     });
+
+  const selectBonus = (code: string | null) => {
+    setBonusCode(code);
+    // Mobile : le carton est au-dessus des bonus, on y remonte pour voir les candidats concernés
+    if (code && carton.current && carton.current.getBoundingClientRect().top < 0) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      carton.current.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    }
+  };
 
   const banner =
     status === "submitted" ? (
@@ -136,13 +153,23 @@ export function MaListe({
         <div className="flex flex-col gap-2 d:gap-4">
           <div className="d:hidden">{counter}</div>
           {banner}
-          <section aria-label="Ma liste" className="bg-creme shadow-[0_6px_0_rgba(0,0,0,.6),0_16px_26px_rgba(0,0,0,.55)] d:shadow-[0_8px_0_rgba(0,0,0,.6),0_22px_36px_rgba(0,0,0,.55)]">
+          <section ref={carton} aria-label="Ma liste" className="scroll-mt-2 bg-creme shadow-[0_6px_0_rgba(0,0,0,.6),0_16px_26px_rgba(0,0,0,.55)] d:shadow-[0_8px_0_rgba(0,0,0,.6),0_22px_36px_rgba(0,0,0,.55)]">
+            {bonus && (
+              <div className="flex min-h-11 items-center gap-2.5 bg-rose pl-3.5 text-[#160611]">
+                <span role="status" className="min-w-0 flex-1 truncate font-titre text-base uppercase tracking-[.04em]">
+                  {bonus.label} · {countLabel(bonus)}
+                </span>
+                <button type="button" aria-label="Revoir toute la liste" onClick={() => selectBonus(null)} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-lg font-bold">
+                  ✕
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-4 gap-px bg-anthracite">
-              {slots.map((c, i) => (c ? <Cell key={i} c={c} onOpen={() => setOpenId(c.selectionId)} /> : <AddCell key={i} slot={i + 1} editable={editable} />))}
+              {slots.map((c, i) => (c ? <Cell key={i} c={c} dim={!!bonus && !bonus.ids.includes(c.selectionId)} onOpen={() => setOpenId(c.selectionId)} /> : <AddCell key={i} slot={i + 1} editable={editable} />))}
             </div>
           </section>
         </div>
-        <div className="flex flex-col gap-2 d:sticky d:top-6 d:gap-4">
+        <div className="flex flex-col gap-2 d:sticky d:top-6 d:row-span-2 d:gap-4">
           <div className="hidden d:block">{counter}</div>
           <section className="glass flex items-center justify-between px-3.5 py-2.5 d:px-[22px] d:py-5">
             <p className="label text-os d:font-sans d:text-[15px] d:normal-case d:tracking-normal d:text-[#C9C3B6]">Points de sélection estimés</p>
@@ -160,6 +187,7 @@ export function MaListe({
           )}
           {submit}
         </div>
+        {bonuses.length > 0 && <Bonuses items={bonuses} categories={categories} active={bonus?.code ?? null} onSelect={selectBonus} />}
       </div>
 
       <Sheet open={!!open} onClose={() => setOpenId(null)} label={open?.name ?? "Candidat"}>

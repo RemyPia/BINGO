@@ -25,3 +25,6 @@ export function countryName(code: string) {
 }
 
 export const countries = (codes: string[]) => codes.map(countryName).join(" / ");
+
+/** « mars » pour 3. */
+export const monthName = (month: number) => MOIS[month - 1] ?? "";
