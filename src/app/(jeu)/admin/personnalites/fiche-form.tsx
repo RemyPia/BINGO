@@ -9,6 +9,7 @@ export interface FicheData {
   id: string | null;
   name: string;
   birthDate: string;
+  deathDate: string;
   countries: string;
   categoryId: string;
   description: string;
@@ -89,6 +90,10 @@ export function FicheForm({ data, categories, banner }: { data: FicheData; categ
                 <input name="birth_date" type="date" defaultValue={data.birthDate} required className="champ normal-case tracking-normal" />
               </label>
               <label className={fld}>
+                Décès
+                <input name="death_date" type="date" defaultValue={data.deathDate} className="champ normal-case tracking-normal" />
+              </label>
+              <label className={`${fld} col-span-2`}>
                 Pays
                 <input name="countries" defaultValue={data.countries} placeholder="FR, BE" className="champ normal-case tracking-normal" />
               </label>

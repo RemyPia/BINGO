@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BATCHES, ENDPOINTS, buildQuery, parseResults } from "@/lib/wikidata";
+import { BATCHES, DEAD_YEARS, ENDPOINTS, buildQuery, deathRange, parseResults } from "@/lib/wikidata";
 import { importRows } from "./actions";
 
 const CHUNK = 150;
+/** Chaque pays passe deux fois : les vivants, puis les morts récents. */
+const STEPS = [...BATCHES.map((batch) => ({ batch, dead: false })), ...BATCHES.map((batch) => ({ batch, dead: true }))];
 
 async function fetchBatch(query: string) {
   let last = "";
@@ -36,9 +38,11 @@ export function Importer() {
     setSaved(0);
     setLog([]);
     let total = 0;
-    for (const [i, batch] of BATCHES.entries()) {
+    const range = deathRange(new Date().toISOString().slice(0, 10));
+    for (const [i, { batch, dead }] of STEPS.entries()) {
+      const label = dead ? `${batch.label}, décédés` : batch.label;
       try {
-        const json = await fetchBatch(buildQuery(batch));
+        const json = await fetchBatch(buildQuery(batch, dead ? range : undefined));
         const rows = parseResults(json.results.bindings);
         let batchSaved = 0;
         for (let k = 0; k < rows.length; k += CHUNK) {
@@ -48,9 +52,9 @@ export function Importer() {
         }
         total += batchSaved;
         setSaved(total);
-        setLog((l) => [...l, `✓ ${batch.label} : ${batchSaved}`]);
+        setLog((l) => [...l, `✓ ${label} : ${batchSaved}`]);
       } catch (e) {
-        setLog((l) => [...l, `⚠ ${batch.label} : ${(e as Error).message}`]);
+        setLog((l) => [...l, `⚠ ${label} : ${(e as Error).message}`]);
       }
       setDone(i + 1);
     }
@@ -58,11 +62,11 @@ export function Importer() {
     router.refresh();
   }
 
-  const pct = Math.round((done / BATCHES.length) * 100);
+  const pct = Math.round((done / STEPS.length) * 100);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-gris">
-        Personnalités vivantes, avec photo, triées par notoriété. L&apos;import se relance sans créer de doublons : les fiches existantes sont mises à jour.
+        Personnalités connues, avec photo : les vivants, puis les morts des {DEAD_YEARS} dernières années (Zombie : −1 par candidat déjà mort). L&apos;import se relance sans créer de doublons : les fiches existantes sont mises à jour.
       </p>
       <button type="button" className="btn btn-acide" disabled={running} onClick={run}>
         {running ? `Import… ${pct} %` : "Importer la base"}
@@ -73,7 +77,7 @@ export function Importer() {
             <div className="h-full bg-acide transition-all" style={{ width: `${pct}%` }} />
           </div>
           <p className="font-label text-sm uppercase tracking-[.06em]">
-            {done} / {BATCHES.length} paquets · {saved} personnalités
+            {done} / {STEPS.length} paquets · {saved} personnalités
           </p>
           <ul className="glass max-h-72 overflow-y-auto px-3.5 py-2 text-sm">
             {log.map((l, i) => (
@@ -84,7 +88,7 @@ export function Importer() {
           </ul>
         </>
       )}
-      {!running && done === BATCHES.length && <p className="text-sm text-acide">Import terminé. Tu peux relancer si un paquet a échoué.</p>}
+      {!running && done === STEPS.length && <p className="text-sm text-acide">Import terminé. Tu peux relancer si un paquet a échoué.</p>}
     </div>
   );
 }

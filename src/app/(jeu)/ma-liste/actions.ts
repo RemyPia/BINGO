@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
+import { parisDay } from "@/lib/dates";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -49,6 +50,14 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
   const list = sels ?? [];
   if (list.some((s) => s.personality_id === personalityId)) return { error: "Déjà dans ta liste." };
 
+  // Mort avant la saison : permis, sans le dire (Zombie). Mort depuis son début : trop tard.
+  const start = parisDay(season.starts_at);
+  const [{ data: person }, { count: diedInSeason }] = await Promise.all([
+    supabase.from("personalities").select("category_id, death_date").eq("id", personalityId).single(),
+    supabase.from("events").select("id", { count: "exact", head: true }).eq("personality_id", personalityId).eq("status", "confirmed").gte("death_date", start),
+  ]);
+  if (diedInSeason || (person?.death_date && person.death_date >= start)) return { error: "Trop tard : mort depuis le début de la saison." };
+
   let slot: number | undefined;
   if (replaceSelectionId) {
     const old = list.find((s) => s.id === replaceSelectionId);
@@ -63,7 +72,6 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
   }
   if (!slot) return { error: "Ta liste est complète (20 / 20)." };
 
-  const { data: person } = await supabase.from("personalities").select("category_id").eq("id", personalityId).single();
   const { error } = await supabase.from("selections").insert({
     season_id: season.id,
     user_id: profile.id,

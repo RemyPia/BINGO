@@ -298,12 +298,15 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
 
   const personalityIds = [...new Set((selections.data ?? []).map((s) => s.personality_id as string))];
   const people: Personality[] = [];
+  // Morts avant la saison d'après leur fiche (import Wikidata, correction d'un admin)
+  const knownDeaths = new Map<string, string>();
   if (personalityIds.length) {
     const { data } = await supabase
       .from("personalities")
-      .select("id, display_name, last_name, birth_date, sex, category_id, personality_nationalities (country_code)")
+      .select("id, display_name, last_name, birth_date, death_date, sex, category_id, personality_nationalities (country_code)")
       .in("id", personalityIds);
     for (const p of data ?? []) {
+      if (p.death_date && p.death_date < start) knownDeaths.set(p.id, p.death_date);
       people.push({
         id: p.id,
         displayName: p.display_name,
@@ -334,10 +337,12 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   }
 
   const picked = new Set(personalityIds);
-  for (const e of earlier.data ?? []) {
-    if (!picked.has(e.personality_id)) continue;
-    deathEvents.push({ id: e.id, personalityId: e.personality_id, deathDate: e.death_date, announcedDate: null, relativeEventId: null, modifierCodes: [], cheh: null, chehAdminChecked: null });
-  }
+  const before = (id: string, personalityId: string, deathDate: string) =>
+    deathEvents.push({ id, personalityId, deathDate, announcedDate: null, relativeEventId: null, modifierCodes: [], cheh: null, chehAdminChecked: null });
+  for (const e of earlier.data ?? []) if (picked.has(e.personality_id)) before(e.id, e.personality_id, e.death_date);
+  // Un décès saisi dans l'appli l'emporte sur la date de la fiche
+  const recorded = new Set(deathEvents.map((e) => e.personalityId));
+  for (const [id, date] of knownDeaths) if (!recorded.has(id)) before(`fiche:${id}`, id, date);
 
   return {
     ruleSetId: season.rule_set_id,

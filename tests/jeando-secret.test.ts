@@ -31,7 +31,7 @@ vi.mock("@/lib/lists", () => ({
 import { getCarton, getPlayerJokers } from "@/lib/carton";
 import type { Season } from "@/lib/data";
 
-const season = { id: "2027", ends_at: "2027-12-31T22:59:59Z" } as Season;
+const season = { id: "2027", starts_at: "2026-12-31T23:00:00Z", ends_at: "2027-12-31T22:59:59Z" } as Season;
 const death = { id: "e1", season_id: "2027", personality_id: "p1", death_date: "2027-03-12", status: "confirmed" };
 
 beforeEach(() => {

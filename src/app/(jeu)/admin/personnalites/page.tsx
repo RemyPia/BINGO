@@ -33,22 +33,23 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     supabase.from("personalities").select("id", { count: "exact", head: true }).eq("is_active", true).is("photo_path", null),
     supabase.from("events").select("personality_id, death_date").in("status", ["confirmed", "corrected"]),
   ]);
-  const deaths = new Map((deadRows ?? []).map((e) => [e.personality_id, e.death_date]));
+  const deaths = new Map<string, string>((deadRows ?? []).map((e) => [e.personality_id, e.death_date]));
   const catName = new Map((cats ?? []).map((c) => [c.id, c.name]));
 
   let query = supabase
     .from("personalities")
-    .select("id, display_name, birth_date, photo_path, category_id, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
+    .select("id, display_name, birth_date, death_date, photo_path, category_id, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
     .eq("is_active", true);
   if (q) query = query.ilike("name_normalized", `%${normalizeName(q).replace(/\s+/g, "%")}%`);
   if (filter === "verifier") query = query.or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)");
   if (filter === "photo") query = query.is("photo_path", null);
-  if (filter === "decedees") query = query.in("id", [...deaths.keys()].slice(0, 300));
+  if (filter === "decedees") query = query.or(["death_date.not.is.null", ...(deaths.size ? [`id.in.(${[...deaths.keys()].slice(0, 300).join(",")})`] : [])].join(","));
   const { data: people, count } = tab === "personnalites" ? await query.order("display_name").limit(100) : { data: [], count: 0 };
   const rows = (people ?? []) as unknown as {
     id: string;
     display_name: string;
     birth_date: string;
+    death_date: string | null;
     photo_path: string | null;
     category_id: string | null;
     created_by: string | null;
@@ -56,6 +57,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     photo_needs_review: boolean;
     personality_nationalities: { country_code: string }[];
   }[];
+  for (const r of rows) if (r.death_date && !deaths.has(r.id)) deaths.set(r.id, r.death_date);
   const today = new Date().toISOString().slice(0, 10);
   const href = (patch: Record<string, string>) => {
     const p = new URLSearchParams({ ...(q ? { q } : {}), ...(filter ? { filtre: filter } : {}), ...patch });

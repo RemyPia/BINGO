@@ -64,13 +64,15 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 const PERSON_FIELDS =
-  "id, display_name, last_name, birth_date, sex, category_id, photo_path, description, is_private, created_by, personality_nationalities (country_code)";
+  "id, display_name, last_name, birth_date, death_date, sex, category_id, photo_path, description, is_private, created_by, personality_nationalities (country_code)";
 
 interface PersonRow {
   id: string;
   display_name: string;
   last_name: string | null;
   birth_date: string;
+  /** Mort connue par la fiche. Celles survenues en cours de saison passent par events. */
+  death_date: string | null;
   sex: "F" | "M" | "X" | null;
   category_id: string | null;
   photo_path: string | null;
@@ -91,6 +93,8 @@ async function confirmedDeaths(ids: string[], until?: string) {
   for (const e of data ?? []) deaths.set(e.personality_id, e.death_date);
   return deaths;
 }
+
+const isRevealed = (status: ListStatus) => status === "validated" || status === "locked";
 
 function toCandidate(
   p: PersonRow,
@@ -122,8 +126,12 @@ function toCandidate(
   };
 }
 
-/** Liste complète d'un joueur (lue avec ses droits : la sienne, ou toutes pour un admin). */
-export async function getFullList(season: Season, userId: string) {
+/**
+ * Liste complète d'un joueur (lue avec ses droits : la sienne, ou toutes pour un admin).
+ * Un candidat mort avant la saison passe pour vivant tant que la liste n'est pas validée : c'est au joueur de
+ * le savoir (Zombie). `showZombies` : écran de validation des admins.
+ */
+export async function getFullList(season: Season, userId: string, { showZombies = false } = {}) {
   const supabase = await createClient();
   const [ruleSet, cats, part, sels] = await Promise.all([
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
@@ -151,6 +159,12 @@ export async function getFullList(season: Season, userId: string) {
   const rules = ruleSet?.rules ?? null;
   const categories = new Map(cats.map((c) => [c.id, c.name]));
   const deaths = await confirmedDeaths(rows.map((r) => r.personalities.id), parisDay(season.ends_at));
+  const start = seasonRefDate(season);
+  const reveal = showZombies || isRevealed((part.data?.list_status as ListStatus) ?? "draft");
+  for (const { personalities: p } of rows) {
+    if (!deaths.has(p.id) && p.death_date && p.death_date < start) deaths.set(p.id, p.death_date);
+    if (!reveal && (deaths.get(p.id) ?? start) < start) deaths.delete(p.id);
+  }
   const ctx = { rules, refDate: seasonRefDate(season), categories, deaths };
   const candidates = rows.map((r) => toCandidate(r.personalities, ctx, r));
   const participant: Participant = {
@@ -171,7 +185,7 @@ export async function getListSummary(season: Season, userId: string) {
   ]);
   const status = (part?.list_status as ListStatus) ?? "draft";
   if (status === "submitted") return "Soumise, en attente de validation";
-  if (status === "validated" || status === "locked") return "Validée";
+  if (isRevealed(status)) return "Validée";
   const limit = season.submission_deadline ? ` · à rendre avant le ${parisLabel(season.submission_deadline)}` : "";
   return `${status === "refused" ? "Refusée, à corriger" : `${count ?? 0} / 20`}${limit}`;
 }
@@ -211,7 +225,10 @@ export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], 
   return { total: selectionTotal(rules, awarded).total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.total })) };
 }
 
-/** Recherche de personnalités pour « Ajouter un candidat ». */
+/**
+ * Recherche de personnalités pour « Ajouter un candidat ». Rien ne signale celles mortes avant la saison (Zombie) ;
+ * celles mortes depuis son début restent marquées décédées et ne s'ajoutent pas.
+ */
 export async function searchPersonalities(
   season: Season,
   opts: { q?: string; categoryId?: string; age?: string; nat?: string; sort?: string; limit?: number },
@@ -248,6 +265,11 @@ export async function searchPersonalities(
   let rows = (data ?? []) as unknown as PersonRow[];
   if (opts.nat === "etranger") rows = rows.filter((r) => !r.personality_nationalities.some((n) => n.country_code === "FR")).slice(0, opts.limit ?? 40);
   const deaths = await confirmedDeaths(rows.map((r) => r.id));
+  const start = seasonRefDate(season);
+  for (const p of rows) {
+    if (!deaths.has(p.id) && p.death_date) deaths.set(p.id, p.death_date);
+    if ((deaths.get(p.id) ?? start) < start) deaths.delete(p.id);
+  }
   const ctx = { rules: ruleSet?.rules ?? null, refDate: seasonRefDate(season), categories: new Map(cats.map((c) => [c.id, c.name])), deaths };
   let results = rows.map((r) => toCandidate(r, ctx));
   if (opts.sort === "points") results = results.sort((a, b) => b.points - a.points);

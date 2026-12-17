@@ -47,7 +47,14 @@ describe("mode démo", () => {
         [`Star ${i}`, `star ${i}`, `19${30 + (i % 60)}-05-0${(i % 9) + 1}`, i % 2 ? "F" : "M", 200 - i],
       );
     }
+    // Les plus connus de tous sont morts il y a des années : la démo ne doit pas les piocher
+    await db.query(
+      `insert into personalities (display_name, name_normalized, birth_date, death_date, sex, photo_path, notoriety)
+       select 'Mort ' || i, 'mort ' || i, '1950-05-01', '2019-05-01', 'M', 'https://x/p.jpg', 900 from generate_series(1, 40) i`,
+    );
     const out = await db.query<{ seed_demo: string }>(`select seed_demo()`);
+    const ghosts = await db.query<{ n: number }>(`select count(*)::int n from selections s join personalities p on p.id = s.personality_id where p.death_date is not null`);
+    expect(ghosts.rows[0].n).toBe(0);
     expect(out.rows[0].seed_demo).toMatch(/8 faux joueurs/);
 
     const lists = await db.query<{ list_status: string; n: number }>(

@@ -75,7 +75,10 @@ export async function getCarton(season: Season, userId: string) {
     deathPtsPromise,
   ]);
 
-  const eventByPerson = new Map((events.data ?? []).map((e) => [e.personality_id as string, e]));
+  // getFullList tait les morts d'avant la saison tant que la liste n'est pas validée : le carton aussi
+  const start = parisDay(season.starts_at);
+  const known = new Set(candidates.filter((c) => c.deathDate).map((c) => c.personalityId));
+  const eventByPerson = new Map((events.data ?? []).filter((e) => e.death_date >= start || known.has(e.personality_id)).map((e) => [e.personality_id as string, e]));
   const { picks, profiles } = pickRows;
   const pickers = new Map<string, PlayerChip[]>();
   for (const p of picks) {

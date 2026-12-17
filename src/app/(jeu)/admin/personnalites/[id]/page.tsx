@@ -14,7 +14,7 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
   const [{ data: p }, { data: cats }] = await Promise.all([
     supabase
       .from("personalities")
-      .select("id, display_name, birth_date, category_id, description, photo_path, photo_focus_x, photo_focus_y, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)")
+      .select("id, display_name, birth_date, death_date, category_id, description, photo_path, photo_focus_x, photo_focus_y, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order"),
@@ -49,6 +49,7 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
             id: p.id,
             name: p.display_name,
             birthDate: p.birth_date,
+            deathDate: p.death_date ?? "",
             countries: ((p.personality_nationalities ?? []) as { country_code: string }[]).map((n) => n.country_code).join(", "),
             categoryId: p.category_id ?? "",
             description: p.description ?? "",

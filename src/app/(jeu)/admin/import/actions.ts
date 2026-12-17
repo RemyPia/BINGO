@@ -9,6 +9,7 @@ const rowSchema = z.object({
   wikidataId: z.string().regex(/^Q\d+$/),
   name: z.string().min(1).max(200),
   birthDate: z.iso.date(),
+  deathDate: z.iso.date().optional(),
   sex: z.enum(["F", "M", "X"]).nullable(),
   photo: z.url(),
   photoPage: z.url(),
@@ -46,6 +47,8 @@ export async function importRows(rows: unknown[], primaryIso?: string): Promise<
       last_name: parts[parts.length - 1],
       name_normalized: normalizeName(r.name),
       birth_date: r.birthDate,
+      // Vivants : colonne non envoyée, une date saisie par un admin reste en place
+      ...(r.deathDate ? { death_date: r.deathDate } : {}),
       sex: r.sex,
       category_id: r.category ? (catId.get(r.category) ?? null) : null,
       description: r.description ? r.description.charAt(0).toUpperCase() + r.description.slice(1) : null,

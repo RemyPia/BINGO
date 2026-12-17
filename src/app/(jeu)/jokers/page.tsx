@@ -28,18 +28,18 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     getPlayerJokers(season.id, profile.id),
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
-    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name)").eq("season_id", season.id).neq("user_id", profile.id),
+    supabase.from("selections").select("id, user_id, personality_id, personalities (display_name, death_date)").eq("season_id", season.id).neq("user_id", profile.id),
     supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
     supabase.from("jokers").select("target_selection_id").eq("season_id", season.id).in("type", ["countdown", "complicite"]),
     isDemoMode(),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const own: Option[] = candidates.filter((c) => !c.deathDate).map((c) => ({ id: c.selectionId!, label: c.name, photo: c.photo }));
-  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string } }[];
+  const rows = (sels ?? []) as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; death_date: string | null } }[];
   const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id))]);
   const players = new Map<string, TargetPlayer>();
   for (const r of rows) {
-    if (dead.has(r.personality_id)) continue;
+    if (dead.has(r.personality_id) || r.personalities.death_date) continue;
     const p = profiles.get(r.user_id);
     const entry = players.get(r.user_id) ?? { id: r.user_id, label: p ? shortName(p.first_name, p.last_name, p.pseudo) : "?", candidates: [] };
     entry.candidates.push({ id: r.id, label: r.personalities.display_name, photo: null });

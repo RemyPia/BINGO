@@ -37,7 +37,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
   if (!player) notFound();
 
   const [{ candidates, participant, rules, categories }, { data: awardRows }, queue] = await Promise.all([
-    getFullList(season, userId),
+    getFullList(season, userId, { showZombies: true }),
     supabase.from("selection_bonus_awards").select("criterion_code, awarded").eq("season_id", season.id).eq("user_id", userId),
     getQueue(season.id),
   ]);
@@ -92,7 +92,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                   {created.length === 0 ? "Fiches complètes" : `${created.length} personnalité${created.length > 1 ? "s" : ""} créée${created.length > 1 ? "s" : ""} par le joueur à vérifier`}
                 </Check>
                 <Check ok={dead.length === 0} warn>
-                  {dead.length === 0 ? "Aucun candidat décédé" : `${dead.length} candidat${dead.length > 1 ? "s" : ""} déjà décédé${dead.length > 1 ? "s" : ""}`}
+                  {dead.length === 0 ? "Aucun candidat décédé" : `${dead.length} candidat${dead.length > 1 ? "s" : ""} déjà décédé${dead.length > 1 ? "s" : ""} (malus Zombie, la liste reste valable)`}
                 </Check>
                 <Check ok={insider.length <= 1}>{insider.length === 0 ? "Pas de délit d'initié" : `Délit d'initié : ${insider[0].name}`}</Check>
               </ul>

@@ -11,7 +11,7 @@ export interface WikidataBatch {
   to: number;
 }
 
-/** Personnalités vivantes, avec photo et date de naissance, filtrées par notoriété (nombre de pages Wikipédia). */
+/** Personnalités avec photo et date de naissance, filtrées par notoriété (nombre de pages Wikipédia). */
 export const BATCHES: WikidataBatch[] = [
   { label: "France", country: "Q142", iso: "FR", minSitelinks: 22, from: 1915, to: 2006 },
   { label: "Belgique", country: "Q31", iso: "BE", minSitelinks: 18, from: 1915, to: 2006 },
@@ -45,18 +45,35 @@ PREFIX schema: <http://schema.org/>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 `;
 
-export function buildQuery(b: WikidataBatch) {
+/** Morts des 10 dernières années seulement : au-delà, plus personne ne se fait piéger. */
+export const DEAD_YEARS = 10;
+
+export interface DeathRange {
+  from: string; // AAAA-MM-JJ
+  to: string;
+}
+
+export function deathRange(today: string): DeathRange {
+  return { from: `${Number(today.slice(0, 4)) - DEAD_YEARS}${today.slice(4).replace("-02-29", "-02-28")}`, to: today };
+}
+
+/** Sans `dead` : les vivants. Avec : les morts de cette période. */
+export function buildQuery(b: WikidataBatch, dead?: DeathRange) {
   const country = b.country ? `?p wdt:P27 wd:${b.country} .` : "";
-  return `${PREFIXES}SELECT ?p ?birth ?image ?sl ?gender ?label ?labelEn ?desc
+  return `${PREFIXES}SELECT ?p ?birth ${dead ? "?death " : ""}?image ?sl ?gender ?label ?labelEn ?desc
   (GROUP_CONCAT(DISTINCT ?iso; separator=",") AS ?isos)
   (GROUP_CONCAT(DISTINCT ?occLabel; separator="|") AS ?occs)
 WHERE {
-  { SELECT ?p (MIN(?b) AS ?birth) (SAMPLE(?img) AS ?image) (MAX(?s) AS ?sl) WHERE {
+  { SELECT ?p (MIN(?b) AS ?birth) ${dead ? "(MIN(?d) AS ?death) " : ""}(SAMPLE(?img) AS ?image) (MAX(?s) AS ?sl) WHERE {
       ${country}
       ?p wdt:P31 wd:Q5 ; wdt:P569 ?b ; wdt:P18 ?img .
       ?p wikibase:sitelinks ?s . FILTER(?s >= ${b.minSitelinks})
       FILTER(?b >= "${b.from}-01-01T00:00:00Z"^^xsd:dateTime && ?b <= "${b.to}-12-31T23:59:59Z"^^xsd:dateTime)
-      FILTER NOT EXISTS { ?p wdt:P570 ?d }
+      ${
+        dead
+          ? `?p wdt:P570 ?d . FILTER(?d >= "${dead.from}T00:00:00Z"^^xsd:dateTime && ?d <= "${dead.to}T23:59:59Z"^^xsd:dateTime)`
+          : "FILTER NOT EXISTS { ?p wdt:P570 ?d }"
+      }
     } GROUP BY ?p }
   OPTIONAL { ?p wdt:P21 ?gender }
   OPTIONAL { ?p wdt:P27 ?c . ?c wdt:P297 ?iso }
@@ -65,13 +82,15 @@ WHERE {
   OPTIONAL { ?p rdfs:label ?labelEn FILTER(lang(?labelEn) = "en") }
   OPTIONAL { ?p schema:description ?desc FILTER(lang(?desc) = "fr") }
 }
-GROUP BY ?p ?birth ?image ?sl ?gender ?label ?labelEn ?desc`;
+GROUP BY ?p ?birth ${dead ? "?death " : ""}?image ?sl ?gender ?label ?labelEn ?desc`;
 }
 
 export interface ImportRow {
   wikidataId: string;
   name: string;
   birthDate: string;
+  /** Absente pour les vivants. */
+  deathDate?: string;
   sex: "F" | "M" | "X" | null;
   photo: string;
   photoPage: string;
@@ -105,6 +124,16 @@ export function categoryFor(occupations: string[]): string | null {
   return null;
 }
 
+/** Description d'un mort sans rien qui le trahisse : « acteur français (1943-2021) » devient « acteur français ». */
+export function neutralDescription(desc: string | null): string | null {
+  if (!desc) return null;
+  const s = desc
+    .replace(/\s*\([^)]*\d{4}[^)]*\)/g, "")
+    .replace(/[\s,;]+$/, "")
+    .trim();
+  return !s || /\d{4}|†|(?<!\p{L})(morte?s?|mourut|meurt|décès|décédée?s?|défunte?s?|feue?|assassinée?s?|tuée?s?|suicidée?s?)(?!\p{L})/iu.test(s) ? null : s;
+}
+
 interface SparqlBinding {
   [k: string]: { value: string } | undefined;
 }
@@ -117,6 +146,7 @@ export function parseResults(bindings: SparqlBinding[]): ImportRow[] {
     const id = uri.split("/").pop() ?? "";
     const name = b.label?.value ?? b.labelEn?.value;
     const birth = b.birth?.value?.slice(0, 10);
+    const death = b.death?.value?.slice(0, 10);
     const image = b.image?.value;
     if (!id || !name || !birth || !image || /^Q\d+$/.test(name)) continue;
     if (byId.has(id)) continue;
@@ -127,10 +157,11 @@ export function parseResults(bindings: SparqlBinding[]): ImportRow[] {
       wikidataId: id,
       name,
       birthDate: birth,
+      ...(death ? { deathDate: death } : {}),
       sex: gender === "Q6581072" || gender === "Q1052281" ? "F" : gender === "Q6581097" || gender === "Q2449503" ? "M" : gender ? "X" : null,
       photo: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=300`,
       photoPage: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
-      description: b.desc?.value ?? null,
+      description: death ? neutralDescription(b.desc?.value ?? null) : (b.desc?.value ?? null),
       countries: (b.isos?.value ?? "").split(",").filter((c) => /^[A-Z]{2}$/.test(c)),
       category: categoryFor(occupations),
       sitelinks: Number(b.sl?.value ?? 0),

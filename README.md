@@ -29,7 +29,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 On s'inscrit sans le code du bingo et on choisit **Joueur** ou **Admin**. La connexion est la même que pour les vrais comptes.
 
 - Pour passer en fonctionnement normal : `update app_settings set demo_mode = false;`
-- Admin › **Base de personnalités** : import Wikidata (personnalités vivantes avec photo, par paquets, depuis le navigateur de l'admin). Relançable sans doublons.
+- Admin › **Base de personnalités** : import Wikidata (personnalités connues avec photo, par paquets, depuis le navigateur de l'admin) : les vivants, puis les morts des 10 dernières années. Relançable sans doublons.
 - Admin › **Démo** : `seed_demo()` crée 8 faux joueurs aux listes verrouillées et 11 décès dans leurs listes (âges variés, candidats partagés, Pas naturel, Cheh, Délit d'initié, Complicité, Jeando), passe la saison en cours, puis l'appli calcule le classement ; `clear_demo()` efface tout.
 
 ### Connexion : pseudo + code à 4 chiffres
@@ -66,6 +66,12 @@ Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne e
 4. Début janvier, une fois les derniers décès de décembre saisis : **Clôturer et archiver la saison 2027**. Le dernier calcul part tout seul, le podium entre au palmarès et 2028 devient la saison en cours.
 
 Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
+
+## Candidats déjà morts (Zombie : −1 chacun)
+
+- `personalities.death_date` (migration `20261217000003_deces_connus.sql`) : mort d'avant la saison, remplie par l'import ou par un admin sur la fiche (cas d'un candidat créé par un joueur). Les décès survenus pendant une saison passent toujours par `events`.
+- Le joueur n'est pas prévenu : recherche, Ma liste, accueil et jokers montrent le candidat comme un vivant jusqu'à la validation de sa liste. La date de mort est aussi retirée des descriptions importées. Les admins voient « Décédé » à la validation.
+- Mort depuis le début de la saison : marqué décédé dans la recherche et impossible à ajouter.
 
 ## Barème : il se change par migration SQL
 

@@ -73,5 +73,17 @@ describe("mort en 2027, encore dans une liste 2028", () => {
     expect(loaded!.input.events.map((e) => e.id)).toEqual(["e"]);
     const { rankings } = computeScores({ ...loaded!.input, today: "2028-02-01" });
     expect(rankings[0]).toMatchObject({ userId: "zoe", totalPoints: -1, deathPoints: 0, deathsCount: 0 });
+
+    // Même résultat quand seule la fiche connaît le décès (import Wikidata), et jamais deux fois le malus
+    tables.personalities[0].death_date = "2019-05-01";
+    expect((await loadScoringInput((await getNextSeason())!))!.input.events.map((e) => e.id)).toEqual(["e"]);
+    tables.events = [];
+    const known = await loadScoringInput((await getNextSeason())!);
+    expect(known!.input.events).toMatchObject([{ personalityId: "p", deathDate: "2019-05-01" }]);
+    expect(computeScores({ ...known!.input, today: "2028-02-01" }).rankings[0]).toMatchObject({ totalPoints: -1, deathsCount: 0 });
+
+    // Fiche datée d'après le début de la saison : pas un Zombie, le décès doit être saisi par un admin
+    tables.personalities[0].death_date = "2028-01-15";
+    expect((await loadScoringInput((await getNextSeason())!))!.input.events).toEqual([]);
   });
 });
