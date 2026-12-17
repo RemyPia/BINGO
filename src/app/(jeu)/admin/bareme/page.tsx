@@ -46,8 +46,6 @@ export default async function AdminBaremePage() {
     <Page>
       <ScreenHeader
         title={`Barème ${season?.year ?? ""}`}
-        back="/plus"
-        backLabel="Plus"
         right={
           <>
             {status && <span className={`tag text-xs d:text-[13px] ${status.cls}`}>{status.label}</span>}

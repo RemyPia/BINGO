@@ -129,7 +129,7 @@ export default async function NotificationsPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Notifications" back="/plus" backLabel="Plus" right={toutLu} />
+      <ScreenHeader title="Notifications" right={toutLu} />
       <Body className="gap-[18px]">
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[minmax(0,1fr)_360px] d:items-start d:gap-7">
           <div className="flex flex-col gap-[18px] d:gap-7">

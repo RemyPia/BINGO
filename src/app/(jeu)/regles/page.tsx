@@ -8,7 +8,7 @@ export default async function ReglesPage() {
   const data = season?.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
   return (
     <Page>
-      <ScreenHeader title="Règles du jeu" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Règles du jeu" />
       <Body>{data ? <Bareme data={data} editable={false} /> : <p className="glass p-4 text-sm">Pas encore de barème.</p>}</Body>
     </Page>
   );

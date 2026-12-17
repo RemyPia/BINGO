@@ -33,7 +33,7 @@ export default async function SaisonsPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Saisons et palmarès" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Saisons et palmarès" />
       <Body className="gap-[18px] d:gap-6">
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[400px_minmax(0,1fr)] d:items-start d:gap-7">
           <div className="flex flex-col gap-[18px] d:gap-7">

@@ -142,20 +142,27 @@ body {
       padding: 0 22px;
     }
   }
-  /* Menu latéral (desktop) */
+  /* Entrées du menu : 44 px au doigt (panneau mobile), 38 px dans le menu latéral desktop */
   .nv {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 38px;
+    min-height: 44px;
+    flex-shrink: 0;
     padding: 0 12px;
     color: #c9c3b6;
     font-family: var(--font-label);
-    font-size: 14px;
+    font-size: 15px;
     letter-spacing: 0.05em;
     white-space: nowrap;
     text-transform: uppercase;
     transition: background 0.12s, color 0.12s;
+  }
+  @media (min-width: 60rem) {
+    .nv {
+      min-height: 38px;
+      font-size: 14px;
+    }
   }
   .nv:hover {
     background: rgba(120, 140, 220, 0.12);
@@ -349,6 +356,13 @@ body {
 .anim-panneau {
   animation: monte 0.2s ease-out;
 }
+@keyframes menu {
+  from { transform: translateX(-40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.anim-menu {
+  animation: menu 0.22s ease-out;
+}
 @media (min-width: 60rem) {
   .anim-panneau {
     animation: tiroir 0.22s ease-out;
@@ -368,6 +382,7 @@ body {
   .nuage-2,
   .nuage-d1,
   .nuage-d2,
+  .anim-menu,
   .anim-panneau {
     animation: none;
   }

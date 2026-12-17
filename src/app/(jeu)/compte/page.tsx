@@ -7,7 +7,7 @@ export default async function ComptePage() {
   const profile = await getCurrentProfile();
   return (
     <Page>
-      <ScreenHeader title="Mon compte" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Mon compte" />
       <Body className="gap-3.5 d:gap-6">
         <CompteForm
           pseudo={profile.pseudo}

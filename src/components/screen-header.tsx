@@ -20,7 +20,7 @@ export function ScreenHeader({
 }) {
   return (
     <header
-      className={`flex h-[72px] items-center gap-1 pt-3.5 d:h-auto d:min-h-[54px] d:items-end d:justify-between d:gap-6 d:px-0 d:pt-0 ${back ? "pl-2 pr-5" : "px-5"} ${hideTitleOnMobile ? "max-d:hidden" : ""}`}
+      className={`flex h-14 items-center gap-1 pt-1 d:h-auto d:min-h-[54px] d:items-end d:justify-between d:gap-6 d:px-0 d:pt-0 ${back ? "pl-2 pr-5" : "px-5"} ${hideTitleOnMobile ? "max-d:hidden" : ""}`}
     >
       {back && (
         <Link href={back} aria-label="Retour" className="flex h-11 w-11 items-center justify-center text-2xl d:hidden">

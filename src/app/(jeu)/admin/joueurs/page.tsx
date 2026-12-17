@@ -62,7 +62,7 @@ export default async function AdminJoueursPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Saison, joueurs et accès" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Saison, joueurs et accès" />
       <Body>
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[420px_minmax(0,1fr)] d:items-start d:gap-7">
           <div className="flex flex-col gap-[18px] d:gap-6">

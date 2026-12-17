@@ -28,7 +28,7 @@ export default async function AdminPage() {
   ]);
   return (
     <Page>
-      <ScreenHeader title="Données de démo" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Données de démo" />
       <Body className="d:max-w-[560px]">
         <div className="glass border-acide">
           <Row href="/admin/listes" badge={toValidate ?? 0}>

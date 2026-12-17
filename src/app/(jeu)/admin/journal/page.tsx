@@ -135,7 +135,7 @@ export default async function JournalPage(props: PageProps<"/admin/journal">) {
 
   return (
     <Page>
-      <ScreenHeader title="Journal et export" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Journal et export" />
       <Body>
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[340px_minmax(0,1fr)] d:items-start d:gap-7">
           <section className="flex flex-col gap-2 d:glass d:gap-0">

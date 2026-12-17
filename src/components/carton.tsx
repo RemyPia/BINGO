@@ -43,18 +43,18 @@ function CellPhoto({ c }: { c: CandidateView }) {
           src={c.photo}
           alt=""
           loading="lazy"
-          className={`block h-[58px] w-[50px] shrink-0 object-cover object-top d:h-[92px] d:w-[78px] ${c.dead ? "grayscale contrast-[1.05]" : ""}`}
-          style={{ borderRadius: "28px 28px 3px 3px" }}
+          className={`block h-[67px] w-[58px] shrink-0 object-cover object-top d:h-[92px] d:w-[78px] ${c.dead ? "grayscale contrast-[1.05]" : ""}`}
+          style={{ borderRadius: "32px 32px 3px 3px" }}
         />
       ) : (
         <span
-          className="flex h-[58px] w-[50px] items-center justify-center bg-[#D9CFB6] px-1 text-center text-[9px] font-bold leading-tight text-anthracite d:h-[92px] d:w-[78px] d:text-[11px]"
-          style={{ borderRadius: "28px 28px 3px 3px" }}
+          className="flex h-[67px] w-[58px] items-center justify-center bg-[#D9CFB6] px-1 text-center text-[9px] font-bold leading-tight text-anthracite d:h-[92px] d:w-[78px] d:text-[11px]"
+          style={{ borderRadius: "32px 32px 3px 3px" }}
         >
           {c.name}
         </span>
       )}
-      {c.dead && <Jeton index={c.deathIndex} className="h-[68px] w-[64px] d:h-[100px] d:w-[92px]" />}
+      {c.dead && <Jeton index={c.deathIndex} className="h-[79px] w-[74px] d:h-[100px] d:w-[92px]" />}
       {c.jokers.map((j, i) => (
         <span key={j} className="absolute right-[5px] z-[3] d:right-2" style={{ top: 3 + i * 22 }}>
           <JokerBadge type={j} size={18} />
@@ -88,12 +88,12 @@ export function CartonGrid({
               type="button"
               onClick={() => onOpen(c)}
               aria-label={`${c.name}${c.dead ? ", parti" : ""}`}
-              className={`relative flex h-[72px] cursor-pointer items-center justify-center transition-colors d:h-[112px] ${c.dead ? "bg-parti hover:bg-[#BEB7AB]" : "bg-creme hover:bg-[#F7F1E2]"}`}
+              className={`relative flex h-[84px] cursor-pointer items-center justify-center transition-colors d:h-[112px] ${c.dead ? "bg-parti hover:bg-[#BEB7AB]" : "bg-creme hover:bg-[#F7F1E2]"}`}
             >
               <CellPhoto c={c} />
             </button>
           ) : (
-            <div key={i} className="flex h-[72px] items-center justify-center bg-creme d:h-[112px]">
+            <div key={i} className="flex h-[84px] items-center justify-center bg-creme d:h-[112px]">
               {emptyCell ? emptyCell(i + 1) : <span className="font-label text-[11px] text-[#9C9483]">{i + 1}</span>}
             </div>
           ),
@@ -107,7 +107,7 @@ export function CartonGrid({
 export function CandidateList({ items, onOpen, potentialLabel = "PTS POT." }: { items: CandidateView[]; onOpen: (c: CandidateView) => void; potentialLabel?: string }) {
   const sorted = [...items].sort((a, b) => a.slot - b.slot);
   return (
-    <div className="glass h-[366px] overflow-y-auto [scrollbar-color:#3C4266_transparent] [scrollbar-width:thin] d:h-[565px]">
+    <div className="glass h-[424px] overflow-y-auto [scrollbar-color:#3C4266_transparent] [scrollbar-width:thin] d:h-[565px]">
       {sorted.map((c) => (
         <button
           key={c.selectionId}

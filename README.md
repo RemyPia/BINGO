@@ -12,7 +12,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 | Schéma complet de la base, RLS, journal d'audit | Ma liste (ajout, soumission), Ajouter un candidat |
 | Inscription par code d'accès (vérifié par la base), connexion par pseudo + code à 4 chiffres | Validation des listes, saisie des décès, vote Cheh |
 | Moteur de calcul paramétrable + tests | Jokers, Stats, Hall of Fame, profils, notifications |
-| Accueil (rang, points, carton), Classement, Plus, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
+| Accueil (rang, points, carton), Classement, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
 | Barème admin : modification, activation, versions, recalcul | Déploiement |
 
 ## Installation
@@ -102,6 +102,6 @@ src/lib/scoring/       moteur de calcul (fonction pure) et ses tests
 src/lib/data.ts        accès aux données côté serveur
 src/app/(auth)/        connexion, inscription
 src/app/(jeu)/         écrans du jeu et administration
-src/components/        ciel de nuit, logo, carton, barre d'onglets, barème
+src/components/        ciel de nuit, logo, carton, menu (latéral en desktop, barre du haut + ☰ en mobile), barème
 tests/db/              tests de la base
 ```

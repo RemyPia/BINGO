@@ -56,16 +56,14 @@ export default async function AccueilPage() {
   return (
     <main className="d:px-12 d:pt-8">
       <div className="mx-auto flex w-full flex-col d:max-w-[1120px] d:gap-6">
-        <header className="px-5 pt-4 d:hidden">
-          <Logo />
-        </header>
-        <h1 className="titre-ecran hidden min-h-[54px] items-end d:flex">Accueil</h1>
+        {/* Mobile : le logo est dans la barre du haut, le titre reste pour les lecteurs d'écran */}
+        <h1 className="titre-ecran min-h-[54px] items-end max-d:sr-only d:flex">Accueil</h1>
 
-        <div className="flex flex-col gap-[7px] px-5 pt-2.5 d:gap-6 d:px-0 d:pt-0">
+        <div className="flex flex-col gap-2.5 px-5 pt-3.5 d:gap-6 d:px-0 d:pt-0">
           {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} closesAt={cheh.closesAt} />}
           <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
             {/* Mobile : échéances et rang au-dessus du carton */}
-            <div className="flex flex-col gap-[7px] d:hidden">
+            <div className="flex flex-col gap-2.5 d:hidden">
               {deadlineCard}
               {rankCard}
             </div>
@@ -108,8 +106,8 @@ export default async function AccueilPage() {
             </aside>
           </div>
           {isAdmin && (
-            <Link href="/admin/deces/nouveau" className="mt-1 flex min-h-11 items-center justify-center bg-acide text-[15px] font-bold text-[#0B1405] d:hidden">
-              + Ajouter un décès<span className="ml-1.5 font-normal text-[#1E3A12]">· admin</span>
+            <Link href="/admin/deces/nouveau" className="btn btn-acide d:hidden">
+              + Ajouter un décès
             </Link>
           )}
         </div>

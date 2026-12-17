@@ -5,7 +5,8 @@ export const ICONS = {
   hof: "M6 21V10a6 6 0 0 1 12 0v11zM3 21h18M12 11v5M9.5 13h5",
   classement: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6",
   stats: "M4 20V11M10 20V5M16 20v-6M21 20H3",
-  plus: "M5 12h.01M12 12h.01M19 12h.01",
+  ajouter: "M12 5v14M5 12h14",
+  demo: "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   jokers: "M7 3h10l3 4-8 14L4 7z M4 7h16 M10 3l2 4 2-4",
   saisons: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   regles: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
@@ -32,7 +33,7 @@ export function Icon({ name, size = 20, strokeWidth = 1.8, className }: { name: 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "plus" ? 3 : strokeWidth}
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

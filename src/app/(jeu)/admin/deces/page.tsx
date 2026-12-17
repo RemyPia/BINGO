@@ -27,7 +27,7 @@ export default async function DecesEnregistresPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Décès" back="/plus" backLabel="Plus" right={add} />
+      <ScreenHeader title="Décès" right={add} />
       <Body>
         <section className="flex flex-col gap-2 d:gap-3">
           <h2 className="titre">Décès enregistrés</h2>

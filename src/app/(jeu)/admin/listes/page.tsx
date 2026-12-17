@@ -19,7 +19,7 @@ export default async function AdminListesPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Valider les listes" back="/plus" backLabel="Plus" />
+      <ScreenHeader title="Valider les listes" />
       <Body>
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[350px_minmax(0,1fr)] d:items-start d:gap-7">
           <Queue rows={rows} />

@@ -1,5 +1,5 @@
 // Squelette affiché tout de suite à chaque changement d'écran, pendant que le serveur charge les données.
-// La navigation (menu du bas / menu latéral) reste en place : seul le contenu est remplacé.
+// La navigation (barre du haut / menu latéral) reste en place : seul le contenu est remplacé.
 export default function Loading() {
   return (
     <main aria-busy="true" aria-label="Chargement" className="d:px-12 d:pt-8">

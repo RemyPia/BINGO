@@ -79,8 +79,6 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     <Page>
       <ScreenHeader
         title="Personnalités et catégories"
-        back="/plus"
-        backLabel="Plus"
         right={
           tab === "personnalites" && (
             <Link href="/admin/personnalites/nouvelle" className="btn btn-acide min-h-9 px-3 text-sm d:min-h-[46px] d:px-[22px] d:text-base">
