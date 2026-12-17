@@ -65,7 +65,7 @@ Dans un navigateur mobile, l'accueil affiche une carte « Installer l'app » (�
 - iPhone et iPad : Apple ne permet pas de bouton, un panneau montre les étapes. Autres navigateurs Android : idem.
 - Navigateurs intégrés à une autre app (Messenger, Teams…) : le panneau propose de copier le lien.
 
-Fiche de l'app : `src/app/manifest.ts`. Icônes : `public/icones/`, `src/app/apple-icon.png`, `src/app/favicon.ico`. Pas de mode hors ligne.
+Fiche de l'app : `src/app/manifest.ts`. Icônes (tête de mort du logo) : `public/icones/` (dessin d'origine : `source.svg`), `src/app/apple-icon.png` ; onglet du navigateur, en version simplifiée : `src/app/icon.svg` et `src/app/favicon.ico`. Pas de mode hors ligne.
 
 ## Saison suivante : on la prépare pendant que l'autre se termine
 
