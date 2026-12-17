@@ -13,7 +13,7 @@ const ERRORS: Record<string, string> = {
   joker_deadline_passed: "La date limite est passée.",
   jeando_not_open: "Le Jeand'O se pose une fois les Complicités closes.",
   jeando_target_already_jokered: "Ce candidat porte un Bernadette ou une Complicité : choisis-en un autre.",
-  jeando_list_full: "Cette liste a déjà son maximum de Jeand'O : choisis un autre joueur.",
+  jeando_list_full: "Tu ne peux pas viser cette liste : choisis un autre joueur.",
   complicite_same_candidate: "Tu as déjà une Complicité sur ce candidat.",
   complicite_limit: "Tu as déjà joué toutes tes Complicités.",
 };

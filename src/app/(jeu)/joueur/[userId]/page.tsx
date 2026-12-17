@@ -41,11 +41,13 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const revealed = !!season.reveal_at && new Date(season.reveal_at) <= new Date();
   const canSeeList = me || profile.role === "admin" || revealed;
 
-  const [{ data: rankRow }, carton, jokers] = await Promise.all([
+  const [{ data: rankRow }, carton, allJokers] = await Promise.all([
     supabase.from("current_ranking").select("rank, total_points, deaths_count").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     canSeeList ? getCarton(season, userId) : Promise.resolve(null),
     canSeeList ? getPlayerJokers(season.id, userId) : Promise.resolve([] as PlayerJoker[]),
   ]);
+  // Un Jeand'O ne s'affiche qu'au décès, même sur le profil de son auteur (il le retrouve dans « Mes jokers »)
+  const jokers = allJokers.filter((j) => !j.secret);
   const items = carton?.items ?? [];
   const deaths = rankRow?.deaths_count ?? items.filter((i) => i.dead).length;
   const rank = rankRow?.rank ?? null;

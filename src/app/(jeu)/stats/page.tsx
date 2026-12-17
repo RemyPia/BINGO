@@ -96,7 +96,12 @@ export default async function StatsPage() {
   const countdowns = js
     .filter((j) => j.type === "countdown" && j.predicted_date && j.predicted_date >= today && selById.has(j.target_selection_id))
     .sort((a, b) => a.predicted_date!.localeCompare(b.predicted_date!));
-  const targeted = (t: JokerType) => js.filter((j) => j.type === t && selById.has(j.target_selection_id));
+  // Un Jeand'O n'apparaît qu'au décès du candidat, même pour celui qui l'a posé
+  const targeted = (t: JokerType) =>
+    js.filter((j) => {
+      const s = j.type === t && selById.get(j.target_selection_id);
+      return !!s && (t !== "jeando" || dead.has(s.personality_id));
+    });
   // Événements spéciaux : qui les a décrochés (total par joueur et par événement)
   const specials = (ruleSet?.rules.specialEvents ?? []).map((e) => {
     const won = new Map<string, number>();

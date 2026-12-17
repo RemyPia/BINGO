@@ -15,6 +15,8 @@ export interface PlayerJoker {
   targetPlayer: string | null;
   targetPlayerId: string | null;
   predictedDate: string | null;
+  /** Jeand'O dont le candidat vit encore : à ne montrer que dans « Mes jokers » de son auteur. */
+  secret: boolean;
 }
 
 /** Identifiant du dernier calcul des points de la saison. */
@@ -81,9 +83,12 @@ export async function getCarton(season: Season, userId: string) {
     list.push({ id: p.user_id, pseudo: prof?.pseudo ?? "?", avatar: prof?.avatar_path ?? null });
     pickers.set(p.personality_id, list);
   }
+  const personBySel = new Map(candidates.map((c) => [c.selectionId!, c.personalityId]));
   const jokersBySel = new Map<string, JokerType[]>();
   for (const j of (jokerRows.data ?? []) as { user_id: string; type: JokerType; target_selection_id: string }[]) {
     // ⌚ et 😡 : posés par le joueur sur son propre candidat ; 🤝 et ¿ : joués par un autre joueur sur un de ses candidats
+    // Jeand'O : invisible tant que le candidat vit, même pour celui qui l'a posé
+    if (j.type === "jeando" && !eventByPerson.has(personBySel.get(j.target_selection_id) ?? "")) continue;
     const own = j.user_id === userId;
     const list = jokersBySel.get(j.target_selection_id) ?? [];
     if (own === OWN_LIST_JOKERS.includes(j.type) && !list.includes(j.type)) jokersBySel.set(j.target_selection_id, [...list, j.type]);
@@ -140,7 +145,7 @@ export async function getPlayerJokers(seasonId: string, userId: string): Promise
   const supabase = await createClient();
   const { data } = await supabase
     .from("jokers")
-    .select("id, type, target_selection_id, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personalities (display_name))")
+    .select("id, type, target_selection_id, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personality_id, personalities (display_name))")
     .eq("season_id", seasonId)
     .eq("user_id", userId);
   const rows = (data ?? []) as unknown as {
@@ -148,9 +153,16 @@ export async function getPlayerJokers(seasonId: string, userId: string): Promise
     target_selection_id: string;
     type: JokerType;
     predicted_date: string | null;
-    selections: { user_id: string; personalities: { display_name: string } } | null;
+    selections: { user_id: string; personality_id: string; personalities: { display_name: string } } | null;
   }[];
-  const profiles = await getProfiles([...new Set(rows.map((j) => j.selections?.user_id).filter((x): x is string => !!x))]);
+  const cursed = rows.filter((j) => j.type === "jeando").map((j) => j.selections?.personality_id).filter((x): x is string => !!x);
+  const [profiles, { data: deaths }] = await Promise.all([
+    getProfiles([...new Set(rows.map((j) => j.selections?.user_id).filter((x): x is string => !!x))]),
+    cursed.length
+      ? supabase.from("events").select("personality_id").eq("season_id", seasonId).eq("status", "confirmed").in("personality_id", cursed)
+      : Promise.resolve({ data: [] as { personality_id: string }[] }),
+  ]);
+  const dead = new Set((deaths ?? []).map((e) => e.personality_id as string));
   const order: JokerType[] = ["countdown", "creve", "complicite", "jeando"];
   return rows
     .map((j) => {
@@ -165,6 +177,7 @@ export async function getPlayerJokers(seasonId: string, userId: string): Promise
         targetPlayer: own || !prof ? null : shortName(prof.first_name, prof.last_name, prof.pseudo),
         targetPlayerId: own ? null : target,
         predictedDate: j.predicted_date,
+        secret: j.type === "jeando" && !dead.has(j.selections?.personality_id ?? ""),
       };
     })
     .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));

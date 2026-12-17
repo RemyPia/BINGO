@@ -68,6 +68,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Pas naturel + Déloyal | Seul le plus favorable compte |
 | L'évidence même + Normie | Se cumulent : ×0,15 (confirmé par Rémy le 17 déc.) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
+| Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès, Stats et export |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort |

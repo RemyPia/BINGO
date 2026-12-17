@@ -101,7 +101,7 @@ export function JokerCards({
   const detail = (j: PlayerJoker) => {
     if (j.type === "countdown") return `Prédit le ${j.predictedDate ? fmt(j.predictedDate) : "?"} · ${fmtPts(rules.countdown)} pts si c'est le bon jour`;
     if (j.type === "creve") return `${pts(rules.creveBonus)} s'il meurt · ${pts(rules.creveMalus)} s'il finit l'année`;
-    return `chez ${j.targetPlayer ?? "?"}`;
+    return `chez ${j.targetPlayer ?? "?"}${j.secret ? " · secret jusqu'à sa mort" : ""}`;
   };
   const playedCard = (j: PlayerJoker) => (
     <div key={j.id} className="flex items-center gap-3 d:border d:border-[rgba(120,140,220,.25)] d:px-3.5 d:py-3">
