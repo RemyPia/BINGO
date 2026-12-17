@@ -272,15 +272,17 @@ export function Bareme({
                   editable={editable}
                 />
               </div>
-              <Choice
-                name="countdown_adds_to_death"
-                value={String(data.countdownAddsToDeath)}
-                options={[
-                  ["true", "S'ajoute au décès"],
-                  ["false", "Remplace le décès"],
-                ]}
-                editable={editable}
-              />
+              {save && (
+                <Choice
+                  name="countdown_adds_to_death"
+                  value={String(data.countdownAddsToDeath)}
+                  options={[
+                    ["true", "S'ajoute au décès"],
+                    ["false", "Remplace le décès"],
+                  ]}
+                  editable={editable}
+                />
+              )}
             </Section>
             <Section title="Joker 😡 Crève, salaud.e !">
               <div className="glass">
