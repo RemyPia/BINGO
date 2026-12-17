@@ -7,7 +7,7 @@ import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
-export type ListActionState = { error?: string; ok?: string } | undefined;
+export type ListActionState = { error?: string; ok?: string; insider?: boolean } | undefined;
 
 async function context() {
   const profile = await getCurrentProfile();
@@ -34,6 +34,10 @@ function done() {
 
 /** Ajoute une personnalité à la première case libre, ou à la place d'un candidat (Remplacer). */
 export async function addCandidate(personalityId: string, replaceSelectionId?: string) {
+  return insertCandidate(personalityId, replaceSelectionId, false);
+}
+
+async function insertCandidate(personalityId: string, replaceSelectionId: string | undefined, isInsider: boolean) {
   const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
 
@@ -66,6 +70,7 @@ export async function addCandidate(personalityId: string, replaceSelectionId?: s
     personality_id: personalityId,
     slot,
     category_id: person?.category_id ?? null,
+    is_insider: isInsider,
   });
   if (error) return { error: "Ajout impossible. Réessaie." };
   done();
@@ -84,20 +89,6 @@ export async function setCategory(selectionId: string, categoryId: string) {
   const { supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise." };
   await supabase.from("selections").update({ category_id: categoryId }).eq("id", selectionId);
-  done();
-  return { ok: "saved" };
-}
-
-/** Délit d'initié : un seul candidat par liste. */
-export async function toggleInsider(selectionId: string) {
-  const { profile, season, supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise." };
-  const { data: sel } = await supabase.from("selections").select("is_insider").eq("id", selectionId).single();
-  const next = !sel?.is_insider;
-  if (next) {
-    await supabase.from("selections").update({ is_insider: false }).eq("season_id", season.id).eq("user_id", profile.id).eq("is_insider", true);
-  }
-  await supabase.from("selections").update({ is_insider: next }).eq("id", selectionId);
   done();
   return { ok: "saved" };
 }
@@ -133,16 +124,32 @@ const createSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z]{2}$/, "Pays : code à 2 lettres (FR, BE…)"),
   is_private: z.enum(["on"]).optional(),
+  is_insider: z.enum(["on"]).optional(),
   replace: z.string().optional(),
 });
 
-/** « Créer un candidat » : nouvelle fiche, vérifiée par un admin à la validation de la liste. */
+/**
+ * « Créer un candidat » : nouvelle fiche, vérifiée par un admin à la validation de la liste.
+ * C'est le seul endroit où se déclare le Délit d'initié (un seul par liste).
+ */
 export async function createCandidate(_: ListActionState, form: FormData): Promise<ListActionState> {
+  const res = await create(form);
+  // Le formulaire se vide après une erreur : on garde le choix du Délit d'initié.
+  return { ...res, insider: form.get("is_insider") === "on" };
+}
+
+async function create(form: FormData): Promise<ListActionState> {
   const parsed = createSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
-  const { profile, supabase, editable } = await context();
+  const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+
+  const isInsider = d.is_insider === "on";
+  if (isInsider) {
+    const { data: insiders } = await supabase.from("selections").select("id").eq("season_id", season.id).eq("user_id", profile.id).eq("is_insider", true);
+    if (insiders?.some((s) => s.id !== d.replace)) return { error: "Tu as déjà un délit d'initié dans ta liste." };
+  }
 
   const display = [d.first_name, d.last_name].filter(Boolean).join(" ");
   const { data: person, error } = await supabase
@@ -164,7 +171,7 @@ export async function createCandidate(_: ListActionState, form: FormData): Promi
     return { error: error?.code === "23505" ? "Cette personnalité existe déjà : cherche-la." : "Création impossible." };
   }
   await supabase.from("personality_nationalities").insert({ personality_id: person.id, country_code: d.country });
-  const res = await addCandidate(person.id, d.replace || undefined);
+  const res = await insertCandidate(person.id, d.replace || undefined, isInsider);
   if (res.error) return res;
   redirect("/ma-liste");
 }

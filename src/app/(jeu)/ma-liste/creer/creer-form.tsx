@@ -6,7 +6,7 @@ import { createCandidate } from "../actions";
 
 const label = "flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]";
 
-export function CreerForm({ categories, replace }: { categories: Category[]; replace: string }) {
+export function CreerForm({ categories, replace, insiderName }: { categories: Category[]; replace: string; insiderName?: string }) {
   const [state, action, pending] = useActionState(createCandidate, undefined);
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -55,6 +55,13 @@ export function CreerForm({ categories, replace }: { categories: Category[]; rep
       <label className="flex items-center gap-3 text-sm">
         <input type="checkbox" name="is_private" className="h-5 w-5 accent-[#FF3FA4]" />
         Personne privée (je la connais personnellement)
+      </label>
+      <label className="flex items-center justify-between gap-3">
+        <span className="text-sm">
+          <b className="font-label uppercase tracking-[.06em]">Délit d&apos;initié</b>
+          <span className="block text-xs text-gris">{insiderName ? `Déjà utilisé pour ${insiderName}.` : "Un seul par liste."}</span>
+        </span>
+        <input type="checkbox" name="is_insider" className="interrupteur disabled:cursor-not-allowed disabled:opacity-40" defaultChecked={state?.insider ?? false} disabled={!!insiderName} />
       </label>
       {state?.error && (
         <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">

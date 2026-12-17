@@ -10,7 +10,7 @@ import { Sheet } from "@/components/sheet";
 import { fmtMult, fmtPts, type CandidateView } from "@/lib/carton-types";
 import { birthShort } from "@/lib/identity";
 import type { Category, ListStatus } from "@/lib/lists";
-import { removeCandidate, setCategory, submitList, toggleInsider } from "./actions";
+import { removeCandidate, setCategory, submitList } from "./actions";
 
 function Cell({ c, onOpen }: { c: CandidateView; onOpen: () => void }) {
   return (
@@ -179,13 +179,6 @@ export function MaListe({
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    <span className="text-sm">
-                      <b className="font-label uppercase tracking-[.06em]">Délit d&apos;initié</b>
-                      <span className="block text-xs text-gris">Un seul par liste.</span>
-                    </span>
-                    <input type="checkbox" className="interrupteur" checked={open.isInsider} disabled={pending} onChange={() => run(() => toggleInsider(open.selectionId))} />
                   </label>
                   {error && (
                     <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
