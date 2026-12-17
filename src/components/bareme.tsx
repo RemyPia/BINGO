@@ -369,33 +369,40 @@ export function Bareme({
                       editable={editable}
                     />
                   ))}
-                <Row
-                  label="Seuil de oui"
-                  hint="Le Cheh passe strictement au-dessus"
-                  name="cheh_threshold"
-                  value={data.chehThreshold}
-                  prefix=""
-                  editable={editable}
-                />
+                {save && (
+                  <Row
+                    label="Seuil de oui"
+                    hint="Le Cheh passe strictement au-dessus"
+                    name="cheh_threshold"
+                    value={data.chehThreshold}
+                    prefix=""
+                    editable={editable}
+                  />
+                )}
               </div>
-              <Choice
-                name="cheh_base"
-                value={data.chehBase}
-                options={[
-                  ["players", "% des joueurs"],
-                  ["voters", "% des votants"],
-                ]}
-                editable={editable}
-              />
-              <Choice
-                name="cheh_bonus_includes_holder"
-                value={String(data.chehBonusIncludesHolder)}
-                options={[
-                  ["true", "+1 pour tous"],
-                  ["false", "Sauf titulaires"],
-                ]}
-                editable={editable}
-              />
+              {/* Réglages des admins : absents des Règles du jeu */}
+              {save && (
+                <>
+                  <Choice
+                    name="cheh_base"
+                    value={data.chehBase}
+                    options={[
+                      ["players", "% des joueurs"],
+                      ["voters", "% des votants"],
+                    ]}
+                    editable={editable}
+                  />
+                  <Choice
+                    name="cheh_bonus_includes_holder"
+                    value={String(data.chehBonusIncludesHolder)}
+                    options={[
+                      ["true", "+1 pour tous"],
+                      ["false", "Sauf titulaires"],
+                    ]}
+                    editable={editable}
+                  />
+                </>
+              )}
             </Section>
           </div>
 
