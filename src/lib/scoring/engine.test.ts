@@ -259,10 +259,16 @@ describe("Cheh", () => {
     expect(total(r, "b")).toBe(0);
   });
 
-  it("au-dessus de 50 % : ×2 et 1 point pour chacun", () => {
+  it("au-dessus de 50 % : ×2 pour qui l'a, 1 point pour tous les autres", () => {
     const r = computeScores(input(3, 1));
-    expect(total(r, "a")).toBe(21);
-    expect(total(r, "b")).toBe(1);
+    expect(["a", "b", "c", "d"].map((u) => total(r, u))).toEqual([20, 1, 1, 1]);
+  });
+
+  it("plusieurs joueurs ont le candidat : ×2 pour chacun, sans le +1", () => {
+    const base = input(3, 1);
+    const r = computeScores({ ...base, selections: [sel("s", "a", "p"), sel("t", "b", "p")] });
+    // 10 × 2 (Cheh) × 0,5 (L'évidence même)
+    expect(["a", "b", "c", "d"].map((u) => total(r, u))).toEqual([10, 10, 1, 1]);
   });
 
   it("en mode « l'admin coche », seule la case compte", () => {
@@ -271,7 +277,7 @@ describe("Cheh", () => {
       chehMode: "admin",
       events: [death("p", "2027-05-01", { chehAdminChecked: true })],
     });
-    expect(total(r, "a")).toBe(21);
+    expect(total(r, "a")).toBe(20);
   });
 });
 

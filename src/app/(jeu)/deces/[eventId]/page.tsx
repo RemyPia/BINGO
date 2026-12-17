@@ -24,17 +24,18 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, season_id, death_date, cheh_closes_at, status, personalities (display_name, birth_date, photo_path, description)")
+    .select("id, season_id, death_date, cheh_closes_at, cheh_admin_checked, status, personalities (display_name, birth_date, photo_path, description)")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) notFound();
   const person = ev.personalities as unknown as { display_name: string; birth_date: string; photo_path: string | null; description: string | null };
-  const { data: season } = await supabase.from("seasons").select("rule_set_id").eq("id", ev.season_id).single();
+  const { data: season } = await supabase.from("seasons").select("rule_set_id, cheh_mode").eq("id", ev.season_id).single();
+  const voting = season?.cheh_mode === "vote";
   const [ruleSet, runId, { data: tally }, { data: myVote }, { data: mods }] = await Promise.all([
     season?.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     latestRunId(ev.season_id),
-    supabase.rpc("cheh_tally", { p_event_id: eventId }),
-    supabase.from("cheh_votes").select("vote").eq("event_id", eventId).eq("user_id", profile.id).maybeSingle(),
+    voting ? supabase.rpc("cheh_tally", { p_event_id: eventId }) : { data: null },
+    voting ? supabase.from("cheh_votes").select("vote").eq("event_id", eventId).eq("user_id", profile.id).maybeSingle() : { data: null },
     supabase.from("event_modifiers").select("modifier_code").eq("event_id", eventId),
   ]);
   const rules = ruleSet?.rules ?? null;
@@ -55,8 +56,8 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
     const age = ageAt(person.birth_date, ev.death_date);
     const b = rules?.ageBrackets.find((br) => (br.minAge === null || age >= br.minAge) && (br.maxAge === null || age <= br.maxAge));
     if (b) factorMap.set(b.code, b.multiplier ?? 1);
-    for (const m of mods ?? []) {
-      const def = rules?.modifiers.find((mm) => mm.code === m.modifier_code);
+    for (const code of [...(mods ?? []).map((m) => m.modifier_code as string), ...(!voting && ev.cheh_admin_checked ? ["cheh"] : [])]) {
+      const def = rules?.modifiers.find((mm) => mm.code === code);
       if (def) factorMap.set(def.code, def.multiplier ?? 1);
     }
   }
@@ -122,7 +123,7 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
         <div className="flex flex-col gap-3.5 d:grid d:grid-cols-[440px_minmax(0,1fr)] d:items-start d:gap-7">
           <div className="flex flex-col gap-3.5 d:gap-[30px]">
             {tomb}
-            {(open || t.yes + t.no > 0) && (
+            {voting && (open || t.yes + t.no > 0) && (
               <ChehVote
                 eventId={eventId}
                 name={person.display_name}

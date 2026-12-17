@@ -60,7 +60,7 @@ export interface DeathOption {
 }
 
 /** Enregistre (brouillon) ou confirme un décès, puis recalcule les points de tous les joueurs. */
-export async function saveDeath(input: { id?: string; personalityId: string; date: string; announced: string; relativeId: string; modifiers: string[]; confirm: boolean }) {
+export async function saveDeath(input: { id?: string; personalityId: string; date: string; announced: string; relativeId: string; modifiers: string[]; cheh: boolean; confirm: boolean }) {
   const { profile, seasons, supabase } = await admin();
   if (!input.personalityId) return { error: "Choisis la personnalité." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Indique la date du décès." };
@@ -71,14 +71,17 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
   let before: string | undefined;
   const family = input.modifiers.includes("en_famille");
   if (family && !input.relativeId) return { error: "En famille : choisis le proche mort avant." };
-  const { data: s } = await supabase.from("seasons").select("cheh_vote_hours").eq("id", season.id).single();
-  const hours = s?.cheh_vote_hours ?? 24;
+  const { data: s } = await supabase.from("seasons").select("cheh_mode, cheh_vote_hours").eq("id", season.id).single();
+  // Cheh : case cochée par l'admin. L'ancien vote des joueurs ne s'ouvre qu'en mode « vote ».
+  const byAdmin = s?.cheh_mode !== "vote";
+  const closesAt = byAdmin ? null : new Date(Date.now() + (s?.cheh_vote_hours ?? 24) * 3_600_000).toISOString();
   let id = input.id;
   const base = {
     personality_id: input.personalityId,
     death_date: input.date,
     announced_on: input.announced || null,
     relative_event_id: family ? input.relativeId : null,
+    ...(byAdmin ? { cheh_admin_checked: input.cheh } : {}),
   };
   if (id) {
     const { data: cur } = await supabase.from("events").select("status, season_id").eq("id", id).single();
@@ -90,7 +93,7 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
         ...base,
         // Un décès d'une saison archivée y reste
         ...(seasons.some((s) => s.id === before) ? { season_id: season.id } : {}),
-        ...(confirmNow ? { status: "confirmed", validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: new Date(Date.now() + hours * 3_600_000).toISOString() } : {}),
+        ...(confirmNow ? { status: "confirmed", validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: closesAt } : {}),
       })
       .eq("id", id);
     if (error) return { error: "Enregistrement impossible." };
@@ -102,7 +105,7 @@ export async function saveDeath(input: { id?: string; personalityId: string; dat
         season_id: season.id,
         created_by: profile.id,
         status: input.confirm ? "confirmed" : "to_verify",
-        ...(input.confirm ? { validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: new Date(Date.now() + hours * 3_600_000).toISOString() } : {}),
+        ...(input.confirm ? { validated_by: profile.id, validated_at: new Date().toISOString(), cheh_closes_at: closesAt } : {}),
       })
       .select("id")
       .single();

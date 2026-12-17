@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 const csv = (rows: (string | number | null | undefined)[][]) =>
   "﻿" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
 
-/** Exports CSV (admins) : classement, listes, décès, votes Cheh, jokers. */
+/** Exports CSV (admins) : classement, listes, décès, jokers. */
 export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">) {
   if (!JOURNAL_VISIBLE) return new NextResponse("Page introuvable.", { status: 404 });
   const { type } = await ctx.params;
@@ -29,21 +29,16 @@ export async function GET(_: Request, ctx: RouteContext<"/admin-export/[type]">)
     rows = [["Joueur", "Case", "Candidat", "Naissance", "Délit d'initié"], ...list.map((s) => [p.get(s.user_id)?.pseudo ?? "?", s.slot, s.personalities.display_name, s.personalities.birth_date, s.is_insider ? "oui" : ""])];
   } else if (type === "deces") {
     const { data: run } = await supabase.from("score_runs").select("id").eq("season_id", season.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const { data: evs } = await supabase.from("events").select("id, death_date, status, personalities (display_name)").eq("season_id", season.id).order("death_date");
+    const { data: evs } = await supabase.from("events").select("id, death_date, status, cheh_admin_checked, personalities (display_name)").eq("season_id", season.id).order("death_date");
     const { data: scores } = run ? await supabase.from("scores").select("event_id, user_id, kind, points").eq("score_run_id", run.id).not("event_id", "is", null) : { data: [] };
     const p = await getProfiles([...new Set((scores ?? []).map((s) => s.user_id))]);
-    const e = (evs ?? []) as unknown as { id: string; death_date: string; status: string; personalities: { display_name: string } }[];
-    rows = [["Date", "Personnalité", "État", "Joueur", "Type", "Points"]];
+    const e = (evs ?? []) as unknown as { id: string; death_date: string; status: string; cheh_admin_checked: boolean | null; personalities: { display_name: string } }[];
+    rows = [["Date", "Personnalité", "État", "Cheh", "Joueur", "Type", "Points"]];
     for (const ev of e) {
       const sc = (scores ?? []).filter((s) => s.event_id === ev.id);
-      if (!sc.length) rows.push([ev.death_date, ev.personalities.display_name, ev.status, "", "", ""]);
-      for (const s of sc) rows.push([ev.death_date, ev.personalities.display_name, ev.status, p.get(s.user_id)?.pseudo ?? "?", s.kind, Number(s.points)]);
+      if (!sc.length) rows.push([ev.death_date, ev.personalities.display_name, ev.status, ev.cheh_admin_checked ? "oui" : "", "", "", ""]);
+      for (const s of sc) rows.push([ev.death_date, ev.personalities.display_name, ev.status, ev.cheh_admin_checked ? "oui" : "", p.get(s.user_id)?.pseudo ?? "?", s.kind, Number(s.points)]);
     }
-  } else if (type === "cheh") {
-    const { data } = await supabase.from("cheh_votes").select("user_id, vote, voted_at, events!inner (season_id, personalities (display_name))").eq("events.season_id", season.id);
-    const list = (data ?? []) as unknown as { user_id: string; vote: boolean; voted_at: string; events: { personalities: { display_name: string } } }[];
-    const p = await getProfiles([...new Set(list.map((v) => v.user_id))]);
-    rows = [["Décès", "Joueur", "Vote", "Date"], ...list.map((v) => [v.events.personalities.display_name, p.get(v.user_id)?.pseudo ?? "?", v.vote ? "oui" : "non", v.voted_at])];
   } else if (type === "jokers") {
     const { data } = await supabase.from("jokers").select("user_id, type, predicted_date, selections!jokers_target_selection_id_fkey (user_id, personality_id, personalities (display_name))").eq("season_id", season.id);
     const { data: evs } = await supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed");

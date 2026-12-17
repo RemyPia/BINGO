@@ -4,7 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { setSetting } from "./actions";
 
 const LABELS: [string, string][] = [
-  ["deaths", "Décès et vote Cheh"],
+  ["deaths", "Décès"],
   ["jokers", "Jokers joués sur mes candidats"],
   ["points", "Points gagnés"],
   ["deadlines", "Échéances"],

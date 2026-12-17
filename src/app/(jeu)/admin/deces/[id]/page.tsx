@@ -11,7 +11,7 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, status, death_date, announced_on, relative_event_id, personality_id, personalities (display_name, birth_date, photo_path, sex), event_modifiers (modifier_code)")
+    .select("id, status, death_date, announced_on, relative_event_id, cheh_admin_checked, personality_id, personalities (display_name, birth_date, photo_path, sex), event_modifiers (modifier_code)")
     .eq("id", id)
     .maybeSingle();
   if (!ev) notFound();
@@ -29,6 +29,7 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
           announced={ev.announced_on ?? ""}
           relativeId={ev.relative_event_id ?? ""}
           selected={((ev.event_modifiers ?? []) as { modifier_code: string }[]).map((m) => m.modifier_code)}
+          cheh={ev.cheh_admin_checked === true}
           seasons={ctx.seasons}
         />
       </Body>

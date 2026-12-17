@@ -1,6 +1,6 @@
 # Bingo de la Mort — v2
 
-Appli web privée, pensée pour mobile : listes de 20 candidats, décès, jokers, vote Cheh, classement.
+Appli web privée, pensée pour mobile : listes de 20 candidats, décès, jokers, classement.
 Next.js 16 (App Router) + Supabase (Postgres, Auth, RLS).
 
 Cette branche `v2` ne touche pas au site v1 en ligne.
@@ -10,7 +10,7 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 | Fait | À venir |
 |---|---|
 | Schéma complet de la base, RLS, journal d'audit | Ma liste (ajout, soumission), Ajouter un candidat |
-| Inscription par code d'accès (vérifié par la base), connexion par pseudo + code à 4 chiffres | Validation des listes, saisie des décès, vote Cheh |
+| Inscription par code d'accès (vérifié par la base), connexion par pseudo + code à 4 chiffres | Validation des listes, saisie des décès avec la case Cheh |
 | Moteur de calcul paramétrable + tests | Jokers, Stats, Hall of Fame, profils, notifications |
 | Accueil (rang, points, carton), Classement, Règles du jeu | Import Wikidata, avatars (WebP 300 px), export |
 | Barème versionné en base, recalcul automatique | Déploiement |
@@ -93,13 +93,14 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
+| Cheh | Case cochée par un admin quand il enregistre le décès, plus de vote des joueurs (`seasons.cheh_mode = 'admin'`). ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004` et `20261217000005`. Le vote reste dans le code, éteint : `cheh_mode = 'vote'` le rallume |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort |
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |
 | Goal-average | À égalité, le joueur qui a perdu le moins de points passe devant |
 
-Les événements datés (31 octobre, 25 décembre, fin de partie), la fermeture des votes Cheh et un changement de barème déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).
+Les événements datés (31 octobre, 25 décembre, fin de partie) et un changement de barème déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).
 
 « Additionner » suit une hypothèse provisoire (chaque multiplicateur ajoute son écart à 1 : ×3 et ×5 donnent ×7). Elle est isolée dans `combine()` (`src/lib/scoring/engine.ts`) et se change en une ligne quand la règle sera tranchée.
 

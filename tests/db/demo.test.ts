@@ -73,6 +73,12 @@ describe("mode démo", () => {
        from events e where notes = 'DÉMO'`,
     );
     expect(events.rows[0]).toEqual({ n: 11, orphans: 0 });
+    // Cheh : case cochée par l'admin sur un seul décès, aucun vote ouvert
+    const cheh = await db.query<{ coches: number; ouverts: number; votes: number }>(
+      `select count(*) filter (where cheh_admin_checked)::int coches, count(cheh_closes_at)::int ouverts, (select count(*)::int from cheh_votes) votes from events where notes = 'DÉMO'`,
+    );
+    expect(cheh.rows[0]).toEqual({ coches: 1, ouverts: 0, votes: 0 });
+    expect((await db.query<{ m: string }>(`select cheh_mode::text m from seasons`)).rows.every((r) => r.m === "admin")).toBe(true);
     const holders = await db.query<{ pseudo: string; n: number }>(
       `select p.pseudo, count(e.id)::int n from profiles p
        join selections s on s.user_id = p.id

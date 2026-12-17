@@ -42,7 +42,6 @@ const EXPORTS: [string, string][] = [
   ["classement", "Classement"],
   ["listes", "Listes des joueurs"],
   ["deces", "Décès et points"],
-  ["cheh", "Votes Cheh"],
   ["jokers", "Jokers"],
 ];
 

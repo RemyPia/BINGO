@@ -37,6 +37,8 @@ export interface DeathSeason {
   end: string;
   mods: ModDef[];
   shared: AutoModDef[];
+  /** Case Cheh : ×multiplier pour qui a le candidat, +bonus pour tous les autres. Null si ce sont les joueurs qui votent. */
+  cheh: { label: string; multiplier: number; bonus: number } | null;
   /** Décès déjà confirmés (choix du proche pour « En famille »). */
   deaths: DeathOption[];
   brackets: BracketDef[];
@@ -53,6 +55,7 @@ export function DeathForm({
   announced: initialAnnounced = "",
   relativeId: initialRelative = "",
   selected: initialSelected,
+  cheh: initialCheh = false,
   seasons,
 }: {
   eventId?: string;
@@ -62,6 +65,7 @@ export function DeathForm({
   announced?: string;
   relativeId?: string;
   selected: string[];
+  cheh?: boolean;
   /** Saison en cours, puis la suivante si elle se prépare. */
   seasons: DeathSeason[];
 }) {
@@ -73,13 +77,14 @@ export function DeathForm({
   const [announced, setAnnounced] = useState(initialAnnounced);
   const [relativeId, setRelativeId] = useState(initialRelative);
   const [selected, setSelected] = useState<string[]>(initialSelected);
+  const [cheh, setCheh] = useState(initialCheh);
   const [last, setLast] = useState<string | null>(initialSelected[0] ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [confirmDel, setConfirmDel] = useState(false);
 
   const season = seasons.find((s) => date <= s.end) ?? seasons[seasons.length - 1];
-  const { mods, shared, deaths, brackets, basePoints, combineMode, start: seasonStart } = season;
+  const { mods, shared, cheh: chehDef, deaths, brackets, basePoints, combineMode, start: seasonStart } = season;
   const listsOf = (p: PersonHit) => p.lists[season.id] ?? 0;
 
   useEffect(() => {
@@ -100,6 +105,7 @@ export function DeathForm({
   const factors: F[] = [];
   if (bracket) factors.push({ code: "age", label: "Tranche d'âge", x: bracket.multiplier ?? 1, group: bracket.stackGroup, note: bracket.label });
   for (const m of mods) if (selected.includes(m.code) && m.multiplier !== null) factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup });
+  if (chehDef && cheh) factors.push({ code: "cheh", label: chehDef.label, x: chehDef.multiplier, group: null });
   for (const m of shared)
     if (person && listsOf(person) >= m.min && m.multiplier !== null)
       factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup, note: `dans ${listsOf(person)} listes` });
@@ -127,7 +133,7 @@ export function DeathForm({
   const save = (confirm: boolean) =>
     start(async () => {
       setError(null);
-      const res = await saveDeath({ id: eventId, personalityId: person?.id ?? "", date, announced, relativeId, modifiers: selected, confirm });
+      const res = await saveDeath({ id: eventId, personalityId: person?.id ?? "", date, announced, relativeId, modifiers: selected, cheh, confirm });
       if (res?.error) setError(res.error);
     });
 
@@ -239,6 +245,18 @@ export function DeathForm({
             </div>
           )}
         </section>
+
+        {chehDef && (
+          <label className={`flex min-h-14 cursor-pointer items-center gap-3.5 border px-3.5 py-2.5 d:px-6 d:py-4 ${cheh ? "border-rose bg-rose text-[#160611]" : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)] hover:bg-[rgba(40,50,110,.7)]"}`}>
+            <input type="checkbox" checked={cheh} onChange={(e) => setCheh(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#160611]" />
+            <span className="min-w-0 flex-1">
+              <span className="titre block d:text-[22px]">Cheh !</span>
+              <span className={`block text-[13px] d:text-sm ${cheh ? "" : "text-gris"}`}>
+                {fmtX(chehDef.multiplier)} pour qui l&apos;a, +{fmtPts(chehDef.bonus)} pour tous les autres
+              </span>
+            </span>
+          </label>
+        )}
       </div>
 
       <div className="flex flex-col gap-3.5 d:sticky d:top-6">
@@ -258,12 +276,14 @@ export function DeathForm({
                 <span className={`font-titre text-xl d:text-2xl ${f.x < 1 && shared.some((m) => m.code === f.code) ? "text-rose d:text-os" : ""}`}>{fmtX(f.x)}</span>
               </div>
             ))}
-            <div className="ligne flex min-h-10 items-center justify-between gap-2 text-[13px] d:min-h-[50px] d:text-[15px]">
-              <span>
-                <b>Cheh</b> <span className="text-gris">· après le vote des joueurs</span>
-              </span>
-              <span className="whitespace-nowrap font-titre text-lg uppercase text-gris d:text-xl d:normal-case d:text-jaune">en attente</span>
-            </div>
+            {!chehDef && (
+              <div className="ligne flex min-h-10 items-center justify-between gap-2 text-[13px] d:min-h-[50px] d:text-[15px]">
+                <span>
+                  <b>Cheh</b> <span className="text-gris">· après le vote des joueurs</span>
+                </span>
+                <span className="whitespace-nowrap font-titre text-lg uppercase text-gris d:text-xl d:normal-case d:text-jaune">en attente</span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 pb-2 pt-3 d:pt-4">
               <span className="font-label text-[13px] uppercase leading-tight tracking-[.06em] d:text-gris">
                 Total par
@@ -272,6 +292,12 @@ export function DeathForm({
               </span>
               <span className="font-titre text-[34px] uppercase leading-[.95] text-acide d:text-[52px]">{fmtPts(total)} PTS</span>
             </div>
+            {chehDef && cheh && !zombie && (
+              <div className="flex items-center justify-between gap-3 border-t border-[rgba(120,140,220,.14)] py-2.5 text-[13px] d:text-[15px]">
+                <b>Tous les autres joueurs</b>
+                <span className="font-titre text-xl text-acide d:text-2xl">+{fmtPts(chehDef.bonus)}</span>
+              </div>
+            )}
           </div>
         </section>
         {error && (

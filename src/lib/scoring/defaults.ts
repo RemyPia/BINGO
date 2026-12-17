@@ -26,7 +26,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
   jeandoMaxPerList: 3,
   chehThreshold: 0.5,
   chehBase: "players",
-  chehBonusIncludesHolder: true,
+  chehBonusIncludesHolder: false,
   ageBrackets: [
     { code: "passe_ton_bac", label: "Passe ton bac d'abord", minAge: null, maxAge: 17, multiplier: 5, stackGroup: null },
     { code: "petit_jeune", label: "Petit jeune", minAge: 18, maxAge: 39, multiplier: 3, stackGroup: null },

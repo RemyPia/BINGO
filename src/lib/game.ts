@@ -10,13 +10,15 @@ export interface ChehOpen {
   closesAt: string;
 }
 
-/** Vote Cheh ouvert sur lequel le joueur n'a pas encore voté (le plus récent). */
+/** Vote Cheh ouvert (seulement si la saison est en mode « vote ») sur lequel le joueur n'a pas encore voté (le plus récent). */
 export async function getOpenCheh(seasons: Season[], userId: string): Promise<ChehOpen | null> {
+  const voting = seasons.filter((s) => s.cheh_mode === "vote");
+  if (!voting.length) return null;
   const supabase = await createClient();
   const { data: events } = await supabase
     .from("events")
     .select("id, cheh_closes_at, personalities (display_name)")
-    .in("season_id", seasons.map((s) => s.id))
+    .in("season_id", voting.map((s) => s.id))
     .eq("status", "confirmed")
     .gt("cheh_closes_at", new Date().toISOString())
     .order("cheh_closes_at", { ascending: true });

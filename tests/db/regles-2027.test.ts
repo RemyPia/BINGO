@@ -36,7 +36,8 @@ describe("barème 2027", () => {
   it("la base contient les mêmes valeurs que le moteur", async () => {
     await asSuperuser(db);
     const rs = (await db.query<Record<string, unknown>>(`select r.* from rule_sets r join seasons s on s.rule_set_id = r.id where s.id = $1`, [season])).rows[0];
-    expect([Number(rs.base_points), Number(rs.selection_cap), Number(rs.countdown_points), Number(rs.creve_bonus), Number(rs.creve_malus), rs.complicite_per_player, rs.jeando_max_per_list]).toEqual([10, 39, 101, 10, -10, 2, 3]);
+    expect([Number(rs.base_points), Number(rs.selection_cap), Number(rs.countdown_points), Number(rs.creve_bonus), Number(rs.creve_malus), rs.complicite_per_player, rs.jeando_max_per_list, rs.cheh_bonus_includes_holder]).toEqual([10, 39, 101, 10, -10, 2, 3, DEFAULT_RULE_SET.chehBonusIncludesHolder]);
+    expect((await db.query<{ d: string }>(`select description d from modifiers where rule_set_id = $1 and code = 'cheh'`, [rs.id])).rows[0].d).toBe("Détesté.e par une grande majorité : ×2 pour qui l'a dans sa liste, 1 point pour tous les autres");
     const rows = async (sql: string) => (await db.query<Record<string, unknown>>(sql, [rs.id])).rows;
     const n = (v: unknown) => (v === null ? null : Number(v));
     expect((await rows(`select * from age_brackets where rule_set_id = $1 order by sort_order`)).map((b) => ({ code: b.code, label: b.label, minAge: b.min_age, maxAge: b.max_age, multiplier: n(b.multiplier), stackGroup: b.stack_group }))).toEqual(DEFAULT_RULE_SET.ageBrackets);

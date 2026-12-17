@@ -275,7 +275,7 @@ export function computeScores(input: ScoringInput): ScoringResult {
       }
     }
 
-    // Cheh : bonus pour chaque joueur de la saison
+    // Cheh : bonus pour chaque joueur de la saison, sauf ceux qui ont le candidat (ils ont déjà le ×2)
     const chehModifier = modifierByCode.get("cheh");
     if (cheh && chehModifier && chehModifier.bonusPointsAll > 0) {
       const holderIds = new Set(eventHolders.map((s) => s.userId));
