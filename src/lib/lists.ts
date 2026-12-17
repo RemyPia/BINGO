@@ -176,6 +176,13 @@ export async function getFullList(season: Season, userId: string, { showZombies 
   return { candidates, participant, rules, categories: cats };
 }
 
+/** Message du joueur aux admins, joint à sa liste (lisible par lui et les admins seulement). */
+export async function getListMessage(season: Season, userId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("list_messages").select("message").eq("season_id", season.id).eq("user_id", userId).maybeSingle();
+  return (data?.message as string | undefined) ?? null;
+}
+
 /** Où en est la liste d'un joueur, en une ligne : « 14 / 20 · à rendre avant le 10 janvier ». */
 export async function getListSummary(season: Season, userId: string) {
   const supabase = await createClient();

@@ -101,7 +101,12 @@ export async function setCategory(selectionId: string, categoryId: string) {
   return { ok: "saved" };
 }
 
-export async function submitList() {
+const messageSchema = z.string().trim().max(500, "Message trop long (500 caractères maximum).");
+
+/** Soumet la liste, avec un message facultatif aux admins (ex. les bonus qu'ils doivent juger). */
+export async function submitList(message: string) {
+  const parsed = messageSchema.safeParse(message);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est déjà soumise." };
   const { count } = await supabase
@@ -110,6 +115,13 @@ export async function submitList() {
     .eq("season_id", season.id)
     .eq("user_id", profile.id);
   if ((count ?? 0) < 20) return { error: "Il faut 20 candidats pour soumettre." };
+  // Avant le changement de statut : une fois la liste soumise, la base refuse d'y toucher.
+  const { error: messageError } = parsed.data
+    ? await supabase
+        .from("list_messages")
+        .upsert({ season_id: season.id, user_id: profile.id, message: parsed.data, updated_at: new Date().toISOString() })
+    : await supabase.from("list_messages").delete().eq("season_id", season.id).eq("user_id", profile.id);
+  if (messageError) return { error: "Message non enregistré, liste non soumise. Réessaie." };
   const { error } = await supabase
     .from("season_participants")
     .update({ list_status: "submitted", submitted_at: new Date().toISOString(), rejection_reason: null })

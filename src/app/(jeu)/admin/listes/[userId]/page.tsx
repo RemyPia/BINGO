@@ -5,7 +5,7 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { birthLong, countries } from "@/lib/identity";
-import { formatPts, getFullList, seasonRefDate, selectionPoints } from "@/lib/lists";
+import { formatPts, getFullList, getListMessage, seasonRefDate, selectionPoints } from "@/lib/lists";
 import { CROSS_LIST_CRITERIA } from "@/lib/scoring/criteria";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
@@ -36,10 +36,11 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
   const { data: player } = await supabase.from("profiles").select("pseudo, first_name, last_name, avatar_path").eq("id", userId).maybeSingle();
   if (!player) notFound();
 
-  const [{ candidates, participant, rules, categories }, { data: awardRows }, queue] = await Promise.all([
+  const [{ candidates, participant, rules, categories }, { data: awardRows }, queue, message] = await Promise.all([
     getFullList(season, userId, { showZombies: true }),
     supabase.from("selection_bonus_awards").select("criterion_code, awarded").eq("season_id", season.id).eq("user_id", userId),
     getQueue(season.id),
+    getListMessage(season, userId),
   ]);
   const awards = (awardRows ?? []).map((a) => ({ userId, criterionCode: a.criterion_code, awarded: a.awarded }));
   const points = selectionPoints(rules, candidates, categories.length, seasonRefDate(season), awards);
@@ -82,6 +83,13 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                 Voir les 20 ›
               </Link>
             </section>
+
+            {message && (
+              <section className="border border-jaune bg-[rgba(255,201,77,.1)] px-3.5 py-3 d:px-6 d:py-5">
+                <h2 className="titre text-jaune d:text-[22px]">Message du joueur</h2>
+                <p className="mt-1.5 whitespace-pre-line break-words text-sm d:text-[15px]">{message}</p>
+              </section>
+            )}
 
             <section className="flex flex-col gap-2 d:glass d:gap-4 d:px-6 d:pb-6 d:pt-[22px]">
               <h2 className="titre d:text-[22px]">Contrôles automatiques</h2>

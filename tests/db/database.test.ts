@@ -134,6 +134,44 @@ describe("listes", () => {
   });
 });
 
+describe("message joint à la liste", () => {
+  const write = (userId: string, message: string) =>
+    db.query(
+      `insert into list_messages (season_id, user_id, message) values ($1, $2, $3)
+       on conflict (season_id, user_id) do update set message = excluded.message`,
+      [seasonId, userId, message],
+    );
+  const read = async () => (await db.query<{ message: string }>(`select message from list_messages`)).rows.map((r) => r.message);
+  const status = async (value: string) => {
+    await asSuperuser(db);
+    await db.query(`update season_participants set list_status = $1 where season_id = $2 and user_id = $3`, [value, seasonId, ZOE]);
+  };
+
+  it("visible par son auteur et les admins seulement", async () => {
+    await asUser(db, ZOE);
+    await write(ZOE, "Nepo baby : 10 enfants de chanteurs");
+    expect(await read()).toEqual(["Nepo baby : 10 enfants de chanteurs"]);
+    await asUser(db, TONTON);
+    expect(await read()).toEqual([]);
+    await expect(write(ZOE, "Piraté")).rejects.toThrow(/row-level security/);
+    await asUser(db, ADMIN);
+    expect(await read()).toHaveLength(1);
+  });
+
+  it("figé une fois la liste soumise, modifiable après un refus", async () => {
+    await status("submitted");
+    await asUser(db, ZOE);
+    await expect(write(ZOE, "Trop tard")).rejects.toThrow(/row-level security/);
+    await db.query(`delete from list_messages`);
+    expect(await read()).toEqual(["Nepo baby : 10 enfants de chanteurs"]);
+    await status("refused");
+    await asUser(db, ZOE);
+    await write(ZOE, "Corrigé");
+    expect(await read()).toEqual(["Corrigé"]);
+    await status("draft");
+  });
+});
+
 describe("décès", () => {
   it("refuse le même décès deux fois", async () => {
     await asUser(db, ADMIN);

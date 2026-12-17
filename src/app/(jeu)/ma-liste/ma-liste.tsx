@@ -13,6 +13,7 @@ import type { Category, ListStatus } from "@/lib/lists";
 import type { CriterionProgress } from "@/lib/scoring/progress";
 import { removeCandidate, setCategory, submitList } from "./actions";
 import { Bonuses, countLabel } from "./bonuses";
+import { SubmitPanel } from "./submit-panel";
 
 /** `dim` : estompé quand un bonus est sélectionné et que ce candidat n'y compte pas. */
 function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () => void }) {
@@ -71,6 +72,7 @@ export function MaListe({
   categoryOf,
   status,
   rejectionReason,
+  message,
   categories,
   selectionPoints,
   bonuses,
@@ -79,6 +81,8 @@ export function MaListe({
   categoryOf: Record<string, string>;
   status: ListStatus;
   rejectionReason: string | null;
+  /** Message aux admins déjà enregistré avec la liste. */
+  message: string | null;
   categories: Category[];
   selectionPoints: number;
   bonuses: CriterionProgress[];
@@ -86,6 +90,8 @@ export function MaListe({
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [draft, setDraft] = useState(message ?? "");
   const [pending, start] = useTransition();
   const [bonusCode, setBonusCode] = useState<string | null>(null);
   const carton = useRef<HTMLElement>(null);
@@ -100,7 +106,10 @@ export function MaListe({
       setError(null);
       const res = await fn();
       if (res?.error) setError(res.error);
-      else if (close) setOpenId(null);
+      else if (close) {
+        setOpenId(null);
+        setSubmitting(false);
+      }
       router.refresh();
     });
 
@@ -115,9 +124,12 @@ export function MaListe({
 
   const banner =
     status === "submitted" ? (
-      <p className="border border-jaune bg-[rgba(255,201,77,.1)] px-3 py-2.5 text-sm">
-        <b className="font-label uppercase tracking-[.06em] text-jaune">Liste soumise</b> — en attente de validation par un admin.
-      </p>
+      <div className="border border-jaune bg-[rgba(255,201,77,.1)] px-3 py-2.5 text-sm">
+        <p>
+          <b className="font-label uppercase tracking-[.06em] text-jaune">Liste soumise</b> — en attente de validation par un admin.
+        </p>
+        {message && <p className="mt-1.5 whitespace-pre-line break-words">{message}</p>}
+      </div>
     ) : status === "refused" ? (
       <div className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2.5 text-sm">
         <b className="font-label uppercase tracking-[.06em] text-rose">Liste refusée</b>
@@ -142,7 +154,10 @@ export function MaListe({
     </section>
   );
   const submit = editable && (
-    <button type="button" className="btn btn-rose w-full" disabled={pending || n < 20} onClick={() => run(() => submitList())}>
+    <button type="button" className="btn btn-rose w-full" disabled={pending || n < 20} onClick={() => {
+        setError(null);
+        setSubmitting(true);
+      }}>
       Soumettre ma liste
     </button>
   );
@@ -175,7 +190,7 @@ export function MaListe({
             <p className="label text-os d:font-sans d:text-[15px] d:normal-case d:tracking-normal d:text-[#C9C3B6]">Points de sélection estimés</p>
             <span className="label text-rose d:font-titre d:text-[36px] d:leading-none d:text-acide">{fmtPts(selectionPoints)} PTS</span>
           </section>
-          {error && !open && (
+          {error && !open && !submitting && (
             <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
               {error}
             </p>
@@ -189,6 +204,17 @@ export function MaListe({
         </div>
         {bonuses.length > 0 && <Bonuses items={bonuses} categories={categories} active={bonus?.code ?? null} onSelect={selectBonus} />}
       </div>
+
+      <Sheet open={submitting && editable} onClose={() => setSubmitting(false)} label="Soumettre ma liste" centered>
+        <SubmitPanel
+          value={draft}
+          onChange={setDraft}
+          bonuses={bonuses.filter((b) => b.state === "admin").map((b) => b.label)}
+          error={error}
+          pending={pending}
+          onSubmit={() => run(() => submitList(draft), true)}
+        />
+      </Sheet>
 
       <Sheet open={!!open} onClose={() => setOpenId(null)} label={open?.name ?? "Candidat"}>
         {open && (

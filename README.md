@@ -88,6 +88,10 @@ Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.
 - Le joueur n'est pas prévenu : recherche, Ma liste, accueil et jokers montrent le candidat comme un vivant jusqu'à la validation de sa liste. La date de mort est aussi retirée des descriptions importées. Les admins voient « Décédé » à la validation.
 - Mort depuis le début de la saison : marqué décédé dans la recherche et impossible à ajouter.
 
+## Message joint à la liste
+
+« Soumettre ma liste » ouvre un panneau avec un message facultatif aux admins (500 caractères), pour signaler les bonus qu'ils jugent eux-mêmes (critères `evaluation = 'admin'` : Nepo baby, Méta Grosses Têtes…). Il s'affiche en haut de « Valider une liste ». Table `list_messages` (migration `20261217000008_message_liste.sql`), lisible seulement par son auteur et les admins, figée une fois la liste soumise et reprise si la liste est refusée.
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

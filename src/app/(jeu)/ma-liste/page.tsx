@@ -3,7 +3,7 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getBaremeData } from "@/lib/bareme";
 import { getCarton } from "@/lib/carton";
 import { getCurrentProfile, getListSeason, getNextSeason } from "@/lib/data";
-import { seasonRefDate, selectionPoints, selectionProgress } from "@/lib/lists";
+import { getListMessage, seasonRefDate, selectionPoints, selectionProgress } from "@/lib/lists";
 import { MaListe } from "./ma-liste";
 
 export default async function MaListePage() {
@@ -20,7 +20,7 @@ export default async function MaListePage() {
     );
   }
   const next = await getNextSeason();
-  const { items, candidates, participant, rules, categories } = await getCarton(season, profile.id);
+  const [{ items, candidates, participant, rules, categories }, message] = await Promise.all([getCarton(season, profile.id), getListMessage(season, profile.id)]);
   const points = selectionPoints(rules, candidates, categories.length, seasonRefDate(season));
   const bonuses = selectionProgress(rules, candidates, categories, seasonRefDate(season));
   const bareme = season.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
@@ -33,6 +33,7 @@ export default async function MaListePage() {
         categoryOf={categoryOf}
         status={participant.status}
         rejectionReason={participant.rejectionReason}
+        message={message}
         categories={categories}
         selectionPoints={points.total}
         bonuses={bonuses}
