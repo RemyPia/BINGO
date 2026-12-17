@@ -1,6 +1,7 @@
 // Avancement des bonus de sélection pendant la composition d'une liste :
 // où en est chaque critère, et quels candidats y comptent.
 
+import { explain } from "../explications";
 import { categoryOf, CROSS_LIST_CRITERIA, lastNameInitial, matchNationalities, type ListEntry } from "./criteria";
 import type { RuleSet } from "./types";
 
@@ -86,7 +87,7 @@ export function criteriaProgress(rules: RuleSet, entries: ListEntry[], ctx: { ca
     const base = {
       code: c.code,
       label: c.label,
-      description: (c as typeof c & { description?: string | null }).description ?? null,
+      description: explain(c.code, c.params, (c as typeof c & { description?: string | null }).description ?? null),
       points: c.points,
       done: 0,
       target: 0,

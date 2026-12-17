@@ -24,15 +24,15 @@ export async function getBaremeData(ruleSetId: string): Promise<BaremeData | nul
     })),
     modifiers: rules.modifiers.map((m) => {
       const x = m as typeof m & { id: string; description: string | null };
-      return { id: x.id, code: m.code, label: m.label, description: x.description, multiplier: m.multiplier, source: m.source };
+      return { id: x.id, code: m.code, label: m.label, description: x.description, multiplier: m.multiplier, source: m.source, params: m.params ?? {} };
     }),
     criteria: rules.criteria.map((c) => {
       const x = c as typeof c & { id: string; description: string | null };
-      return { id: x.id, label: c.label, description: x.description, points: c.points, evaluation: c.evaluation };
+      return { id: x.id, code: c.code, label: c.label, description: x.description, points: c.points, evaluation: c.evaluation, params: c.params ?? {} };
     }),
     specials: rules.specialEvents.map((e) => {
       const x = e as typeof e & { id: string; description: string | null; emoji: string | null };
-      return { id: x.id, label: e.label, description: x.description, emoji: x.emoji, points: e.points };
+      return { id: x.id, code: e.code, label: e.label, description: x.description, emoji: x.emoji, points: e.points };
     }),
   };
 }

@@ -24,16 +24,20 @@ export interface BaremeData {
     description: string | null;
     multiplier: number | null;
     source: string;
+    params: Record<string, number>;
   }[];
   criteria: {
     id: string;
+    code: string;
     label: string;
     description: string | null;
     points: number;
     evaluation: string;
+    params: Record<string, number>;
   }[];
   specials: {
     id: string;
+    code: string;
     label: string;
     description: string | null;
     emoji: string | null;
@@ -42,11 +46,11 @@ export interface BaremeData {
 }
 
 const TABS = ["Âge", "Circonst.", "Sélection", "Jokers", "Spécial"] as const;
-const fr = (n: number | null) =>
+export const fr = (n: number | null) =>
   n === null ? "" : String(n).replace(".", ",");
 /** « +5 », « -10 ». */
 const signedPrefix = (n: number) => (n > 0 ? "+" : "");
-const ageLabel = (min: number | null, max: number | null) =>
+export const ageLabel = (min: number | null, max: number | null) =>
   min === null
     ? `Moins de ${(max ?? 0) + 1} ans`
     : max === null

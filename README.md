@@ -81,6 +81,8 @@ Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.
 
+Pendant la composition, le bouton « Règles » ouvre une version expliquée (`src/components/list-rules.tsx`). Noms, points et seuils viennent du barème ; l'ordre des sections et les phrases d'explication sont dans `src/lib/explications.ts`. Un bonus de sélection ajouté par migration s'y affiche sous « Autres » tant qu'il n'est pas rangé.
+
 Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 
 | Point | Choix |
