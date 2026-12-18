@@ -1,10 +1,11 @@
 import "server-only";
 import type { BaremeData } from "./bareme-data";
 import { getRuleSet } from "./data";
+import { getCategories } from "./lists";
 
 /** Barème de la saison, prêt pour l'affichage. */
 export async function getBaremeData(ruleSetId: string): Promise<BaremeData | null> {
-  const res = await getRuleSet(ruleSetId);
+  const [res, categories] = await Promise.all([getRuleSet(ruleSetId), getCategories()]);
   if (!res) return null;
   const { rules } = res;
   return {
@@ -15,6 +16,7 @@ export async function getBaremeData(ruleSetId: string): Promise<BaremeData | nul
     creveMalus: rules.creveMalus,
     complicitePerPlayer: rules.complicitePerPlayer,
     jeandoMaxPerList: rules.jeandoMaxPerList,
+    categories: categories.map((c) => c.name),
     brackets: rules.ageBrackets.map((b) => ({
       id: (b as typeof b & { id: string }).id,
       label: b.label,

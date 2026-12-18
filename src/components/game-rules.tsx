@@ -111,6 +111,19 @@ export function GameRules({ data, wide = false }: { data: BaremeData; wide?: boo
           </Group>
           <Note>C&apos;est l&apos;âge au jour du décès qui compte.</Note>
         </Section>
+        {data.categories.length > 0 && (
+          <Section title={`Les ${data.categories.length} catégories`} summary="Pour chaque candidat.e de ta liste, tu choisis sa catégorie.">
+            <ol>
+              {data.categories.map((name, i) => (
+                <li key={name} className="ligne flex items-center gap-3 px-3.5 py-2.5">
+                  <span className="w-6 shrink-0 text-center font-titre text-lg leading-none text-gris">{i + 1}</span>
+                  <span className="text-sm font-bold">{name}</span>
+                </li>
+              ))}
+            </ol>
+            <Note>Les catégories comptent pour les bonus Panel, Monomaniaque et Entresoi.</Note>
+          </Section>
+        )}
         <Section title="Qui tu choisis" summary="Un nom pris par d'autres rapporte moins, un.e proche rapporte plus.">
           <Group>
             {choices.map((c) => (

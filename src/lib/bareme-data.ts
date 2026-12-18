@@ -7,6 +7,8 @@ export interface BaremeData {
   creveMalus: number;
   complicitePerPlayer: number;
   jeandoMaxPerList: number;
+  /** Catégories actives, dans l'ordre : le joueur en choisit une par candidat. */
+  categories: string[];
   brackets: {
     id: string;
     label: string;
