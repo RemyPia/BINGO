@@ -1,17 +1,17 @@
-import { GenderPanel, NationsPanel } from "@/components/candidate-stats";
-import { JokerBadge } from "@/components/carton";
+import { AgeHistogram, Big, CandidateRow, DaysStrip, Legend, ProjectionRow, Segments, Tile, Waffle, dec, pad } from "@/components/stats-dashboard";
+import { FoldTile, TopTiles } from "@/components/stats-fold";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { Stele } from "@/components/stele";
-import { ResponsiveTabs } from "@/components/tabs";
 import { genderShares, nationalityCounts, type StatPerson } from "@/lib/candidate-stats";
 import { getProfiles } from "@/lib/carton";
-import { ageAt, type JokerType } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { ageAt } from "@/lib/carton-types";
+import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
+import { potential, seasonRefDate } from "@/lib/lists";
+import { ageHistogram, alpha3, daysBetween, deathStreak, listAverageAges, mean, projectRanking } from "@/lib/stats-dashboard";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
-interface Cited {
+interface Alive {
   id: string;
   name: string;
   photo: string | null;
@@ -19,39 +19,17 @@ interface Cited {
   count: number;
 }
 
-function Row({ rank, c, sub, right }: { rank: number; c: { name: string; photo: string | null }; sub: string; right: string }) {
-  return (
-    <div className="ligne flex min-h-[45px] items-center gap-3 px-3 d:min-h-[54px] d:px-4">
-      <span className="w-6 shrink-0 text-center font-titre text-xl text-gris">{rank}</span>
-      <Stele photo={c.photo} name={c.name} w={30} h={35} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold">{c.name}</span>
-        <span className="block text-xs text-gris">{sub}</span>
-      </span>
-      <span className="whitespace-nowrap font-titre text-xl uppercase d:text-[22px]">{right}</span>
-    </div>
-  );
-}
+type Person = {
+  display_name: string;
+  birth_date: string;
+  death_date: string | null;
+  photo_path: string | null;
+  sex: StatPerson["sex"];
+  personality_nationalities: { country_code: string }[];
+};
 
-function JokerRow({ type, c, sub, right }: { type: JokerType; c: { name: string; photo: string | null }; sub: string; right?: string }) {
-  return (
-    <div className="ligne flex min-h-[45px] items-center gap-3 px-3 d:min-h-[52px] d:px-4">
-      <span className="relative shrink-0">
-        <Stele photo={c.photo} name={c.name} w={34} h={40} />
-        <span className="absolute -right-1.5 -top-1.5">
-          <JokerBadge type={type} size={13} />
-        </span>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold">{c.name}</span>
-        <span className="block truncate text-[13px] text-gris">{sub}</span>
-      </span>
-      {right && <span className="whitespace-nowrap font-titre text-lg uppercase d:text-xl">{right}</span>}
-    </div>
-  );
-}
-
-const Empty = ({ children }: { children: React.ReactNode }) => <p className="px-4 py-3 text-sm text-gris">{children}</p>;
+const Empty = ({ children }: { children: React.ReactNode }) => <p className="px-3.5 py-3 text-sm text-gris">{children}</p>;
+const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 export default async function StatsPage() {
   const profile = await getCurrentProfile();
@@ -68,110 +46,260 @@ export default async function StatsPage() {
     );
   }
   const supabase = await createClient();
-  const [{ data: sels }, { data: events }, { data: jokers }] = await Promise.all([
+  const [{ data: sels }, { data: events }, ranking, ruleSet] = await Promise.all([
     readAll(() =>
       supabase
         .from("selections")
-        .select("id, user_id, personality_id, personalities (display_name, birth_date, photo_path, sex, personality_nationalities (country_code))", { count: "exact" })
+        .select("id, user_id, personality_id, personalities (display_name, birth_date, death_date, photo_path, sex, personality_nationalities (country_code))", { count: "exact" })
         .eq("season_id", season.id)
         .order("id"),
     ),
-    supabase.from("events").select("personality_id").eq("season_id", season.id).eq("status", "confirmed"),
-    readAll(() => supabase.from("jokers").select("user_id, type, predicted_date, target_selection_id", { count: "exact" }).eq("season_id", season.id).order("id")),
+    supabase.from("events").select("personality_id, death_date, personalities (display_name, birth_date)").eq("season_id", season.id).eq("status", "confirmed"),
+    getRanking(season.id),
+    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
   ]);
-  const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; sex: StatPerson["sex"]; personality_nationalities: { country_code: string }[] } }[];
-  const dead = new Set((events ?? []).map((e) => e.personality_id));
+  const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: Person }[];
+  const deaths = (events ?? []) as unknown as { personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string } }[];
+  const dead = new Set(deaths.map((e) => e.personality_id));
   const today = parisDay();
+  const start = parisDay(season.starts_at);
+  const end = parisDay(season.ends_at);
+  const refDate = seasonRefDate(season);
+  const rules = ruleSet?.rules ?? null;
 
-  const byPerson = new Map<string, Cited>();
+  // Chiffres clés
+  const streak = deathStreak(
+    deaths.map((e) => e.death_date),
+    start,
+    today,
+  );
+  const lastDeath = [...deaths].sort((a, b) => b.death_date.localeCompare(a.death_date))[0];
+  const deathAges = [...new Map(deaths.map((e) => [e.personality_id, ageAt(e.personalities.birth_date, e.death_date)])).values()];
+  const meanDead = mean(deathAges);
+  const uniquePeople = [...new Map(rows.map((r) => [r.personality_id, r.personalities])).values()];
+  const meanChosen = mean(uniquePeople.map((p) => ageAt(p.birth_date, refDate)));
+  const deadCells = rows.filter((r) => dead.has(r.personality_id)).length;
+  const rate = rows.length ? (deadCells * 100) / rows.length : 0;
+
+  // Top 10 (candidats encore en vie)
+  const byPerson = new Map<string, Alive>();
   for (const r of rows) {
-    if (dead.has(r.personality_id)) continue;
+    if (dead.has(r.personality_id) || r.personalities.death_date) continue;
     const c = byPerson.get(r.personality_id) ?? { id: r.personality_id, name: r.personalities.display_name, photo: r.personalities.photo_path, age: ageAt(r.personalities.birth_date, today), count: 0 };
     c.count++;
     byPerson.set(r.personality_id, c);
   }
-  const all = [...byPerson.values()];
-  const oldest = [...all].sort((a, b) => b.age - a.age).slice(0, 10);
-  const youngest = [...all].sort((a, b) => a.age - b.age).slice(0, 10);
-  const cited = [...all].sort((a, b) => b.count - a.count || b.age - a.age).slice(0, 10);
+  const alive = [...byPerson.values()];
+  const oldest = [...alive].sort((a, b) => b.age - a.age).slice(0, 10);
+  const youngest = [...alive].sort((a, b) => a.age - b.age).slice(0, 10);
+  const cited = [...alive].sort((a, b) => b.count - a.count || b.age - a.age).slice(0, 10);
   const joueurs = (n: number) => `${n} joueur${n > 1 ? "s" : ""}`;
+  const list = (items: Alive[], sub: (c: Alive) => string, value: (c: Alive) => string) =>
+    items.length ? items.map((c, i) => <CandidateRow key={c.id} rank={i + 1} name={c.name} photo={c.photo} sub={sub(c)} value={value(c)} />) : <Empty>Aucun candidat.</Empty>;
 
   // Composition des listes : tous les candidats de la saison, morts compris
   const people = rows.map((r) => ({ id: r.personality_id, sex: r.personalities.sex, nationalities: (r.personalities.personality_nationalities ?? []).map((n) => n.country_code) }));
   const total = new Set(people.map((p) => p.id)).size;
   const genders = genderShares(people);
-  const nations = nationalityCounts(people);
+  const nations = nationalityCounts(people).slice(0, 10);
 
-  const selById = new Map(rows.map((r) => [r.id, r]));
-  const profiles = await getProfiles([...new Set(rows.map((r) => r.user_id).concat(jokers.map((j) => j.user_id)))]);
-  const pseudo = (id: string) => profiles.get(id)?.pseudo ?? "?";
-  const js = jokers as { user_id: string; type: JokerType; predicted_date: string | null; target_selection_id: string }[];
-  const countdowns = js
-    .filter((j) => j.type === "countdown" && j.predicted_date && j.predicted_date >= today && selById.has(j.target_selection_id))
-    .sort((a, b) => a.predicted_date!.localeCompare(b.predicted_date!));
-  // Un Jeand'O n'apparaît qu'au décès du candidat, même pour celui qui l'a posé
-  const targeted = (t: JokerType) =>
-    js.filter((j) => {
-      const s = j.type === t && selById.get(j.target_selection_id);
-      return !!s && (t !== "jeando" || dead.has(s.personality_id));
-    });
-  const short = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  const person = (selId: string) => {
-    const s = selById.get(selId)!;
-    return { name: s.personalities.display_name, photo: s.personalities.photo_path };
-  };
+  // Joueurs
+  const pseudos = new Map(ranking.map((r) => [r.user_id, r.pseudo]));
+  const missing = [...new Set(rows.map((r) => r.user_id))].filter((id) => !pseudos.has(id));
+  if (missing.length) for (const [id, p] of await getProfiles(missing)) pseudos.set(id, p.pseudo);
+  const pseudo = (id: string) => pseudos.get(id) ?? "?";
+  const listAges = listAverageAges(rows.map((r) => ({ userId: r.user_id, age: ageAt(r.personalities.birth_date, refDate) })));
+  const myAge = listAges.find((l) => l.userId === profile.id);
+
+  // Classement projeté
+  const daysLeft = Math.max(0, daysBetween(today > start ? today : start, end));
+  const projection = projectRanking(
+    ranking.map((r) => ({ userId: r.user_id, pseudo: r.pseudo, rank: r.rank, points: Number(r.total_points) })),
+    rows
+      .filter((r) => !dead.has(r.personality_id) && !r.personalities.death_date)
+      .map((r) => ({ userId: r.user_id, age: ageAt(r.personalities.birth_date, today), sex: r.personalities.sex, points: potential(rules, r.personalities.birth_date, refDate).points })),
+    daysLeft,
+  );
+  const me = projection.find((p) => p.userId === profile.id);
+  const maxProj = Math.max(1, ...projection.map((p) => p.projected));
+  const arrow = (d: number) => (d > 0 ? ` ▲${d}` : d < 0 ? ` ▼${-d}` : "");
+
+  const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date());
 
   return (
     <Page>
-      <ScreenHeader title="Stats" />
-      <Body className="gap-[18px] pt-2 d:gap-10 d:pt-0">
-        <ResponsiveTabs
-          panels={[
-            { label: "Plus vieux", content: oldest.length ? oldest.map((c, i) => <Row key={c.id} rank={i + 1} c={c} sub={joueurs(c.count)} right={`${c.age} ans`} />) : <Empty>Aucun candidat.</Empty> },
-            { label: "Plus jeunes", content: youngest.length ? youngest.map((c, i) => <Row key={c.id} rank={i + 1} c={c} sub={joueurs(c.count)} right={`${c.age} ans`} />) : <Empty>Aucun candidat.</Empty> },
-            { label: "Plus cités", content: cited.length ? cited.map((c, i) => <Row key={c.id} rank={i + 1} c={c} sub={`${c.age} ans`} right={joueurs(c.count)} />) : <Empty>Aucun candidat.</Empty> },
-          ]}
-        />
-        <section className="flex flex-col gap-2.5 d:gap-6">
-          <h2 className="titre d:font-titre d:text-[30px]">Candidats</h2>
-          <div className="flex flex-col gap-2.5 d:grid d:grid-cols-2 d:items-start d:gap-7">
-            <GenderPanel groups={genders} />
-            <NationsPanel nations={nations} total={total} />
+      <ScreenHeader title="Stats" right={<span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[.04em] text-acide"><span className="live-dot" aria-hidden="true" />LIVE</span>} />
+      <Body className="gap-3.5 pt-0 d:gap-4">
+        <p className="cap -mt-2 d:-mt-4">
+          SAISON {season.year}
+          <span className="hidden d:inline">
+            {" "}· {ranking.length} LISTES · {total} CANDIDATS
+          </span>{" "}
+          · MAJ {now}
+        </p>
+
+        {/* Chiffres clés */}
+        <div className="grid grid-cols-2 gap-3.5 d:grid-cols-3 d:gap-4">
+          <div className="col-span-2 grid d:col-span-1">
+            <Tile num="01" title="Jours sans décès" meta={`record ${pad(streak.record, 3)} j`}>
+              <Big value={pad(streak.current, 3)} unit="JOURS" className="text-[64px] d:text-[80px]" />
+              <div className="mt-4">
+                <DaysStrip days={streak.last30} />
+              </div>
+              {lastDeath && (
+                <p className="cap mt-2.5">
+                  DERNIER : {lastDeath.personalities.display_name} · {dayLabel(lastDeath.death_date)}
+                </p>
+              )}
+            </Tile>
           </div>
-        </section>
-        <section className="flex flex-col gap-2.5 d:gap-6">
-          <h2 className="titre d:font-titre d:text-[30px]">Jokers</h2>
-          <ResponsiveTabs
-            panels={[
-              {
-                label: "Bernadette",
-                content: countdowns.length ? countdowns.map((j) => <JokerRow key={j.target_selection_id} type="countdown" c={person(j.target_selection_id)} sub={pseudo(j.user_id)} right={short(j.predicted_date!)} />) : <Empty>Aucun Bernadette en cours.</Empty>,
-              },
-              {
-                label: "Crève !",
-                title: "Crève, salaud.e !",
-                content: targeted("creve").length ? targeted("creve").map((j) => <JokerRow key={j.user_id} type="creve" c={person(j.target_selection_id)} sub={pseudo(j.user_id)} />) : <Empty>Aucun Crève, salaud.e ! posé.</Empty>,
-              },
-              {
-                label: "Jeand'O",
-                content: targeted("jeando").length ? (
-                  targeted("jeando").map((j) => <JokerRow key={j.user_id} type="jeando" c={person(j.target_selection_id)} sub={`${pseudo(j.user_id)} → ${pseudo(selById.get(j.target_selection_id)!.user_id)}`} />)
+          <div className="grid">
+            <Tile num="02" title="Âge moyen au décès">
+              <Big value={meanDead === null ? "—" : dec(meanDead)} unit="ANS" />
+              <p className="cap mt-3">
+                {deaths.length} DÉCÈS
+                {meanChosen !== null && (
+                  <>
+                    <br />μ LISTES {dec(meanChosen)}
+                    {meanDead !== null && (
+                      <>
+                        <br />
+                        <span className="text-[#FF6FBA]">
+                          Δ {meanDead >= meanChosen ? "+" : "−"}
+                          {dec(Math.abs(meanDead - meanChosen))} ANS
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+              </p>
+            </Tile>
+          </div>
+          <div className="grid">
+            <Tile num="03" title="Mortalité des listes">
+              <Big value={dec(rate)} unit="%" />
+              <div className="mt-3.5 d:hidden">
+                <Segments on={Math.round((rate * 20) / 100)} total={20} label={`${dec(rate)} % des cases sont mortes`} />
+              </div>
+              <div className="mt-3.5 hidden d:block">
+                <Segments on={Math.round((rate * 40) / 100)} total={40} label={`${dec(rate)} % des cases sont mortes`} />
+              </div>
+              <p className="cap mt-2">
+                {deadCells} / {rows.length} CASES
+              </p>
+            </Tile>
+          </div>
+        </div>
+
+        <div className="grid gap-3.5 d:grid-cols-12 d:items-start d:gap-4">
+          <div className="order-1 grid d:col-span-7">
+            <Tile num="04" title="Âges : choisis vs morts" meta="% par tranche">
+              <Legend
+                items={[
+                  { color: "#ECE6D6", label: "Choisis" },
+                  { color: "#FF3FA4", label: "Morts" },
+                ]}
+              />
+              <AgeHistogram chosen={ageHistogram(uniquePeople.map((p) => ageAt(p.birth_date, refDate)))} dead={ageHistogram(deathAges)} meanChosen={meanChosen} meanDead={meanDead} />
+            </Tile>
+          </div>
+
+          <div className="order-2 d:order-3 d:col-span-12">
+            <TopTiles
+              panels={[
+                { num: "05", label: "Plus vieux", meta: "vivants", content: list(oldest, (c) => joueurs(c.count), (c) => `${c.age} ans`) },
+                { num: "06", label: "Plus jeunes", meta: "vivants", content: list(youngest, (c) => joueurs(c.count), (c) => `${c.age} ans`) },
+                { num: "07", label: "Plus cités", meta: "joueurs", content: list(cited, (c) => `${c.age} ans`, (c) => joueurs(c.count)) },
+              ]}
+            />
+          </div>
+
+          <div className="order-3 grid d:order-2 d:col-span-5">
+            <Tile num="08" title="Hommes / femmes" meta={`${total} candidats`}>
+              {genders.length ? <Waffle groups={genders} /> : <p className="text-sm text-gris">Aucun candidat.</p>}
+            </Tile>
+          </div>
+
+          <div className="order-4 d:col-span-6">
+            <FoldTile num="09" title="Âge moyen des listes" meta={myAge ? `toi : ${dec(myAge.average)} ans` : meanChosen !== null ? `moy. ${dec(meanChosen)}` : undefined}>
+              <div className="p-3.5">
+                <div className="cap mb-1.5 flex justify-between">
+                  <span className="text-[#FF6FBA]">▲ EHPAD</span>
+                  <span>40 ─── 90 ANS</span>
+                </div>
+                <ol className="flex flex-col gap-0.5">
+                  {listAges.map((l, i) => {
+                    const mine = l.userId === profile.id;
+                    const w = Math.min(100, Math.max(0, ((l.average - 40) * 100) / 50));
+                    return (
+                      <li key={l.userId} className="grid min-h-[22px] grid-cols-[24px_140px_minmax(0,1fr)_40px] items-center gap-x-2.5">
+                        <span className="font-mono text-[13px] text-[#8B90B8]">{pad(i + 1)}</span>
+                        <span className={`truncate text-[13px] ${mine ? "font-bold text-[#FF8FC8]" : ""}`}>
+                          {pseudo(l.userId)}
+                          {mine && " · toi"}
+                        </span>
+                        <span aria-hidden="true" className="relative h-2 bg-[rgba(120,140,220,.16)]">
+                          <i className={`absolute inset-y-0 left-0 ${mine ? "bg-rose" : "bg-[#C9C3B6]"}`} style={{ width: `${w}%` }} />
+                        </span>
+                        <span className="text-right font-mono text-[13px]">{dec(l.average)}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="cap mt-1.5 text-acide">▼ KAMIKAZE</p>
+              </div>
+            </FoldTile>
+          </div>
+
+          <div className="order-5 d:col-span-6">
+            <FoldTile num="10" title="Nationalités" meta={nations[0] && total ? `${alpha3(nations[0].code)} ${dec((nations[0].count * 100) / total)} %` : undefined}>
+              <div className="flex flex-col gap-1.5 p-3.5">
+                {nations.length ? (
+                  nations.map((n) => (
+                    <div key={n.code} className="grid min-h-[28px] grid-cols-[36px_minmax(0,1fr)_46px_30px] items-center gap-x-2.5 d:grid-cols-[40px_120px_minmax(0,1fr)_56px_34px]">
+                      <span className="font-mono text-[13px] font-bold">{alpha3(n.code)}</span>
+                      <span className="flex min-w-0 flex-col gap-[3px] d:contents">
+                        <span className="truncate text-xs text-[#C9C3B6] d:text-[13px]">{n.name}</span>
+                        <span aria-hidden="true" className="relative h-2 bg-[rgba(120,140,220,.16)]">
+                          <i className="absolute inset-y-0 left-0 bg-os" style={{ width: `${(n.count * 100) / nations[0].count}%` }} />
+                        </span>
+                      </span>
+                      <span className="text-right font-mono text-[13px]">{dec((n.count * 100) / total)}%</span>
+                      <span className="text-right font-mono text-[13px] text-[#8B90B8]">{n.count}</span>
+                    </div>
+                  ))
                 ) : (
-                  <Empty>Les Jeand&apos;O restent secrets jusqu&apos;au décès.</Empty>
-                ),
-              },
-              {
-                label: "Complicités",
-                content: targeted("complicite").length ? (
-                  targeted("complicite").map((j) => <JokerRow key={j.target_selection_id + j.user_id} type="complicite" c={person(j.target_selection_id)} sub={`${pseudo(j.user_id)} → ${pseudo(selById.get(j.target_selection_id)!.user_id)}`} />)
-                ) : (
-                  <Empty>Aucune complicité jouée.</Empty>
-                ),
-              },
-            ]}
-            cols={2}
-          />
-        </section>
+                  <p className="text-sm text-gris">Aucune nationalité renseignée.</p>
+                )}
+              </div>
+            </FoldTile>
+          </div>
+
+          <div className="order-6 d:col-span-12">
+            <FoldTile num="11" title="Classement projeté" meta={me ? `toi : #${pad(me.projectedRank)}${arrow(me.delta)}` : `fin : ${dayLabel(end)}`}>
+              <div className="proj-ligne grid min-h-[30px] items-center gap-x-2.5 border-b border-dashed border-[rgba(120,140,220,.32)] px-3.5 font-mono text-[10px] uppercase text-[#8B90B8]">
+                <span>#</span>
+                <span className="text-right">Δ</span>
+                <span>Joueur</span>
+                <span className="hidden text-right d:block">Morts att.</span>
+                <span className="text-right">
+                  <span className="d:hidden">Act.</span>
+                  <span className="hidden d:inline">Actuel</span>
+                </span>
+                <span className="d:hidden" />
+                <span className="text-right">
+                  <span className="d:hidden">Proj.</span>
+                  <span className="hidden d:inline">Projeté</span>
+                </span>
+                <span className="hidden d:block" />
+              </div>
+              {projection.length ? projection.map((r) => <ProjectionRow key={r.userId} r={r} me={r.userId === profile.id} max={maxProj} />) : <Empty>Pas encore de joueurs.</Empty>}
+              <p className="cap border-t border-dashed border-[rgba(120,140,220,.32)] px-3.5 pb-3 pt-2.5">
+                {"// ESPÉRANCE D'APRÈS LES TABLES DE MORTALITÉ INSEE (ÂGE, SEXE). PAS UNE PRÉDICTION."}
+              </p>
+            </FoldTile>
+          </div>
+        </div>
       </Body>
     </Page>
   );

@@ -121,6 +121,26 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |
 | Poulidor, Grande Faucheuse | Attribués après la fin de la saison. Les ex æquo gagnent tous |
 
+## Stats : tableau de bord
+
+Page `/stats`, visible à la révélation des listes (avant pour les admins). Tuiles numérotées, chiffres en Space Mono.
+
+| Tuile | Calcul |
+|---|---|
+| 01 Jours sans décès | Depuis le dernier décès confirmé de la saison (ou depuis le début de la saison). Record : plus longue période sans décès, en cours comprise. Cases des 30 derniers jours |
+| 02 Âge moyen au décès | Tous les décès confirmés de la saison, cités ou non, comparés à l'âge moyen des candidats (début de saison) |
+| 03 Mortalité des listes | Cases des listes dont le candidat est mort pendant la saison / toutes les cases |
+| 04 Âges : choisis vs morts | % par tranche de 10 ans, candidats uniques (âge au début de la saison) et morts (âge au décès) |
+| 05-07 Plus vieux, plus jeunes, plus cités | Candidats encore en vie |
+| 08 Hommes / femmes | Grille de 100 cases, chaque candidat compte une fois |
+| 09 Âge moyen des listes | Repliée par défaut. De la liste la plus âgée (EHPAD) à la plus jeune (KAMIKAZE) |
+| 10 Nationalités | Repliée par défaut. Top 10, code pays en 3 lettres, un binational compte dans ses deux pays |
+| 11 Classement projeté | Repliée par défaut. Points actuels + pour chaque candidat vivant : probabilité de mourir d'ici la fin de la saison × points potentiels (base × tranche d'âge). Jokers, circonstances et Cheh ne sont pas comptés |
+
+Les listes de jokers ne sont plus dans les Stats (18 déc.).
+
+Probabilités de décès : `src/lib/mortality.ts`, quotients de mortalité par âge et sexe arrondis des tables INSEE, un relevé tous les 5 ans (15 à 105 ans), interpolés entre deux relevés ; sexe inconnu = moyenne hommes / femmes. Pour passer à la table complète par âge : remplacer `KNOTS` par les valeurs du fichier INSEE « Quotients de mortalité par sexe et âge » (DEC3), en probabilité (et non pour 100 000).
+
 ## Nombre de joueurs : prévu pour 100
 
 Pas de maximum dans l'appli. Supabase renvoie 1 000 lignes au plus par lecture, sans prévenir, et refuse les adresses trop longues. Toute lecture qui grandit avec le nombre de joueurs (listes, jokers, scores, votes) passe donc par `readAll` ou `readByIds` (`src/lib/supabase/read-all.ts`). Si une partie des listes est illisible, le calcul des points s'arrête et garde le classement précédent. Test : `tests/cent-joueurs.test.ts`.
@@ -139,7 +159,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Pas naturel + Déloyal | Seul le plus favorable compte |
 | L'évidence même + Normie | Se cumulent : ×0,15 (confirmé par Rémy le 17 déc.) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
-| Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès, Stats et export |
+| Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |

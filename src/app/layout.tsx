@@ -4,6 +4,8 @@ import "@fontsource/space-grotesk/600.css";
 import "@fontsource/space-grotesk/700.css";
 import "@fontsource/kaushan-script/400.css";
 import "@fontsource/anton/400.css";
+import "@fontsource/space-mono/400.css";
+import "@fontsource/space-mono/700.css";
 import "./globals.css";
 import { SkyBackground } from "@/components/sky-background";
 import { INSTALL_SCRIPT } from "@/lib/install-script";
