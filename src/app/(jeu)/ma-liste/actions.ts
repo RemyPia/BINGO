@@ -38,7 +38,7 @@ export async function addCandidate(personalityId: string, replaceSelectionId?: s
   return insertCandidate(personalityId, replaceSelectionId, false);
 }
 
-/** `categoryId` : seulement quand le joueur l'a déjà choisie (Créer un candidat). Sinon il la choisit dans sa liste. */
+/** `categoryId` : celle choisie dans Créer un candidat. Sinon, celle de la fiche par défaut ; le joueur peut la changer dans sa liste. */
 async function insertCandidate(personalityId: string, replaceSelectionId: string | undefined, isInsider: boolean, categoryId: string | null = null) {
   const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
@@ -54,7 +54,7 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
   // Mort avant la saison : permis, sans le dire (Zombie). Mort depuis son début : trop tard.
   const start = parisDay(season.starts_at);
   const [{ data: person }, { count: diedInSeason }] = await Promise.all([
-    supabase.from("personalities").select("death_date").eq("id", personalityId).single(),
+    supabase.from("personalities").select("death_date, category_id").eq("id", personalityId).single(),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("personality_id", personalityId).eq("status", "confirmed").gte("death_date", start),
   ]);
   if (diedInSeason || (person?.death_date && person.death_date >= start)) return { error: "Trop tard : mort depuis le début de la saison." };
@@ -78,7 +78,7 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
     user_id: profile.id,
     personality_id: personalityId,
     slot,
-    category_id: categoryId,
+    category_id: categoryId ?? person?.category_id ?? null,
     is_insider: isInsider,
   });
   if (error) return { error: "Ajout impossible. Réessaie." };
