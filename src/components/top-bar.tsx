@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LogoMenu, MenuAccount, MenuLinks, type MenuProps } from "./menu";
+import { LogoMenu, MenuAccount, MenuFooter, MenuLinks, type MenuProps } from "./menu";
 
 /**
  * Barre du haut (mobile) : logo à gauche, ☰ à droite. Le bouton ouvre le menu du desktop en panneau par la gauche.
@@ -73,10 +73,11 @@ export function TopBar(props: MenuProps) {
               </Link>
             </div>
             <nav aria-label="Navigation principale" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-2 pt-1">
+              <MenuAccount pseudo={props.pseudo} avatarUrl={props.avatarUrl} subtitle={props.subtitle} unread={props.unread} onNavigate={close} />
               <MenuLinks {...props} onNavigate={close} />
             </nav>
-            <div className="flex shrink-0 items-center gap-1 border-t border-[rgba(120,140,220,.2)] px-3 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2">
-              <MenuAccount pseudo={props.pseudo} avatarUrl={props.avatarUrl} compact onNavigate={close} />
+            <div className="shrink-0 px-3 pb-[calc(4px+env(safe-area-inset-bottom))]">
+              <MenuFooter onNavigate={close} />
             </div>
           </div>
           <button ref={closeRef} type="button" aria-label="Fermer le menu" onClick={close} className="absolute right-3.5 top-2.5 flex h-11 w-12 cursor-pointer items-center justify-center">

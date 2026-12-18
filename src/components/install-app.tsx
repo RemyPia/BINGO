@@ -33,13 +33,13 @@ export function InstallMenuItem({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <button
       type="button"
-      className="nv w-full cursor-pointer"
+      className="nv-outil"
       onClick={() => {
         onNavigate?.();
         install();
       }}
     >
-      <Icon name="installer" />
+      <Icon name="installer" size={16} />
       Installer l&apos;app
     </button>
   );

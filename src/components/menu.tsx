@@ -11,8 +11,14 @@ import { InstallMenuItem } from "./install-app";
 export interface MenuProps {
   pseudo: string;
   avatarUrl: string | null;
+  /** Sous le pseudo : « 12e · 34 pts », ou l'avancement de la liste. */
+  subtitle: string | null;
   isAdmin: boolean;
   listValidated: boolean;
+  /** Classement, stats et Hall of Fame ouverts (liste validée, ou admin). */
+  seesGame: boolean;
+  /** « 14/20 » tant que la liste en préparation n'est pas complète. */
+  listProgress: string | null;
   /** Année de la saison à venir, quand les joueurs préparent déjà leur prochaine liste. */
   nextYear: number | null;
   unread: number;
@@ -60,25 +66,28 @@ export function LogoMenu({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Entrées du menu, communes au menu latéral (desktop) et au panneau ☰ (mobile). */
-export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
+const Section = ({ children, admin = false }: { children: string; admin?: boolean }) => (
+  <span className={`mx-3 mb-1 mt-4 font-label text-xs uppercase tracking-[.12em] ${admin ? "text-[#4FBF3A]" : "text-[#8B90B8]"}`}>{children}</span>
+);
+
+/**
+ * Entrées du menu, communes au menu latéral (desktop) et au panneau ☰ (mobile), en trois rubriques :
+ * Ma partie (ce qui est à moi), La ligue (ce qui concerne tout le monde), Aide. Le carton est sur l'accueil.
+ */
+export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, nextYear, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
   const pathname = usePathname();
-  // Nouveau joueur : tant que sa liste n'est pas validée, ni classement, ni stats, ni listes des autres
-  const seesGame = listValidated || isAdmin;
-  const main: NavItem[] = [{ href: "/accueil", label: "Accueil", icon: "accueil" }];
-  if (nextYear) main.push({ href: "/ma-liste", label: `Ma liste ${nextYear}`, icon: "liste" });
-  if (seesGame && (listValidated || nextYear)) main.push({ href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" });
-  else if (!nextYear) main.push({ href: "/ma-liste", label: "Ma liste", icon: "liste" });
-  if (seesGame) {
-    main.push({ href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] });
-    main.push({ href: "/stats", label: "Stats", icon: "stats" });
+  const partie: NavItem[] = [{ href: "/accueil", label: "Accueil", icon: "accueil" }];
+  // Ma liste : tant qu'elle n'est pas validée, ou celle de la saison à venir
+  if (nextYear || !listValidated) partie.push({ href: "/ma-liste", label: nextYear ? `Ma liste ${nextYear}` : "Ma liste", icon: "liste" });
+  if (listValidated) {
+    partie.push({ href: "/jokers", label: "Mes jokers", icon: "jokers" });
+    partie.push({ href: "/succes", label: "Succès", icon: "succes" });
   }
-  const jeu: NavItem[] = [
-    { href: "/jokers", label: "Mes jokers", icon: "jokers" },
-    { href: "/succes", label: "Succès", icon: "succes" },
+  const ligue: NavItem[] = [
+    { href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] },
+    { href: "/stats", label: "Stats", icon: "stats" },
+    ...(seesGame ? [{ href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" } satisfies NavItem] : []),
     ...(SAISONS_VISIBLES ? [{ href: "/saisons", label: "Saisons et palmarès", icon: "saisons" } satisfies NavItem] : []),
-    { href: "/regles", label: "Règles du jeu", icon: "regles" },
-    { href: "/notifications", label: "Notifications", icon: "notifications", badge: unread },
   ];
   const admin: NavItem[] = [
     { href: AJOUTER_DECES, label: "Ajouter un décès", icon: "ajouter" },
@@ -101,27 +110,47 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
     <Link key={it.href} href={it.href} onClick={onNavigate} className={`nv ${adm ? "nv-adm" : ""}`} aria-current={isActive(it) ? "page" : undefined}>
       <Icon name={it.icon} />
       {it.label}
+      {it.href === "/ma-liste" && listProgress && (
+        <span className="pastille pastille-contour" aria-label={`${listProgress} candidats`}>
+          {listProgress}
+        </span>
+      )}
       {!!it.badge && (
-        <span
-          className="pastille"
-          style={adm ? { background: "#6CFF4F", color: "#0B1405" } : undefined}
-          aria-label={adm ? `${it.badge} à valider` : `${it.badge} nouvelles`}
-        >
+        <span className="pastille" style={adm ? { background: "#6CFF4F", color: "#0B1405" } : undefined} aria-label={`${it.badge} à valider`}>
           {it.badge}
         </span>
       )}
     </Link>
   );
+  // Nouveau joueur : la ligue se devine, grisée, jusqu'à la validation de sa liste
+  const locked = (it: NavItem) => (
+    <span key={it.href} className="nv nv-lock" aria-disabled="true">
+      <Icon name={it.icon} />
+      {it.label}
+      <span className="ml-auto" aria-label="Verrouillé">
+        <Icon name="cadenas" size={15} />
+      </span>
+    </span>
+  );
 
   return (
     <>
-      {main.map((it) => item(it))}
-      <span className="mx-3 mb-1 mt-2.5 font-label text-xs uppercase tracking-[.12em] text-[#8B90B8] d:mt-3.5">Jeu</span>
-      {jeu.map((it) => item(it))}
-      <InstallMenuItem onNavigate={onNavigate} />
+      <Section>Ma partie</Section>
+      {partie.map((it) => item(it))}
+      <Section>La ligue</Section>
+      {seesGame ? (
+        ligue.map((it) => item(it))
+      ) : (
+        <>
+          {ligue.slice(0, 2).map(locked)}
+          <p className="px-3 pt-1 text-xs leading-snug text-[#8B90B8]">S&apos;ouvre quand ta liste est validée</p>
+        </>
+      )}
+      <Section>Aide</Section>
+      {item({ href: "/regles", label: "Règles du jeu", icon: "regles" })}
       {isAdmin && (
         <>
-          <span className="mx-3 mb-1 mt-2.5 font-label text-xs uppercase tracking-[.12em] text-[#4FBF3A] d:mt-3.5">Administration</span>
+          <Section admin>Administration</Section>
           {admin.map((it) => item(it, true))}
         </>
       )}
@@ -129,35 +158,49 @@ export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate
   );
 }
 
-/** Carte profil (→ Mon compte) et déconnexion, en bas du menu. `compact` : sur une seule ligne (mobile). */
-export function MenuAccount({ pseudo, avatarUrl, compact = false, onNavigate }: Pick<MenuProps, "pseudo" | "avatarUrl"> & { compact?: boolean; onNavigate?: () => void }) {
+/** Carte profil en haut du menu (→ Mon compte), avec la cloche des notifications. */
+export function MenuAccount({ pseudo, avatarUrl, subtitle, unread, onNavigate }: Pick<MenuProps, "pseudo" | "avatarUrl" | "subtitle" | "unread"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const onAccount = pathname.startsWith("/compte");
+  const onNotifs = pathname.startsWith("/notifications");
   return (
-    <>
-      <Link
-        href="/compte"
-        onClick={onNavigate}
-        className="nv min-h-[54px] min-w-0 flex-1 font-sans normal-case tracking-normal"
-        aria-current={pathname.startsWith("/compte") ? "page" : undefined}
-      >
+    <div className={`flex items-stretch bg-[rgba(120,140,220,.1)] ${onAccount ? "shadow-[inset_3px_0_0_var(--color-rose)]" : ""}`}>
+      <Link href="/compte" onClick={onNavigate} aria-current={onAccount ? "page" : undefined} className="flex min-h-[58px] min-w-0 flex-1 items-center gap-2.5 px-3 hover:bg-[rgba(120,140,220,.1)]">
         <Avatar pseudo={pseudo} url={avatarUrl} size={36} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-bold">{pseudo}</span>
-          <span className={`text-xs ${pathname.startsWith("/compte") ? "" : "text-gris"}`}>Mon compte</span>
+          <span className="truncate text-xs text-gris">{subtitle ?? "Mon compte"}</span>
         </span>
       </Link>
-      <form action={logout}>
-        {compact ? (
-          <button type="submit" aria-label="Se déconnecter" className="nv w-12 justify-center px-0 text-gris">
-            <Icon name="deconnexion" />
-          </button>
-        ) : (
-          <button type="submit" className="nv min-h-9 w-full text-[13px] text-gris">
-            <Icon name="deconnexion" size={18} />
-            Se déconnecter
-          </button>
+      <Link
+        href="/notifications"
+        onClick={onNavigate}
+        aria-current={onNotifs ? "page" : undefined}
+        aria-label={unread ? `Notifications, ${unread} nouvelles` : "Notifications"}
+        className={`relative flex w-12 shrink-0 items-center justify-center hover:bg-[rgba(120,140,220,.1)] ${onNotifs ? "text-rose" : "text-os"}`}
+      >
+        <Icon name="notifications" size={22} />
+        {unread > 0 && (
+          <span aria-hidden="true" className="pastille absolute right-1.5 top-2.5 h-[17px] min-w-[17px] px-1 text-[10px]">
+            {unread}
+          </span>
         )}
+      </Link>
+    </div>
+  );
+}
+
+/** Bas du menu : les outils, en petit. */
+export function MenuFooter({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <div className="flex items-center gap-1 border-t border-[rgba(120,140,220,.2)] pt-2">
+      <InstallMenuItem onNavigate={onNavigate} />
+      <form action={logout} className="ml-auto">
+        <button type="submit" className="nv-outil">
+          <Icon name="deconnexion" size={16} />
+          Déconnexion
+        </button>
       </form>
-    </>
+    </div>
   );
 }

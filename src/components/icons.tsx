@@ -23,6 +23,7 @@ export const ICONS = {
   installer: "M6 3h12v18H6zM12 7v8M8.5 11.5L12 15l3.5-3.5M10 18h4",
   partager: "M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3",
   recherche: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  cadenas: "M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
 } as const;
 
 export type IconName = keyof typeof ICONS;
