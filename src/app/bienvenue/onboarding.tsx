@@ -40,7 +40,7 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
       ),
     },
     {
-      title: "L'âge fait tout",
+      title: "Combien ça rapporte",
       body: (
         <>
           <p className="text-[15px] leading-snug">
