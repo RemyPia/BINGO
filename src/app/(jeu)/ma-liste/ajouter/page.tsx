@@ -77,8 +77,8 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
               </p>
             )}
             <SearchBar q={str("q")} replace={replace} />
+            {notFound}
             <Results items={views} inList={inList} replace={replace} />
-            <div className="d:hidden">{notFound}</div>
           </div>
           <aside className="hidden flex-col gap-4 d:sticky d:top-6 d:flex">
             <section className="glass flex flex-col gap-3.5 px-5 pb-5 pt-[18px]">
@@ -104,7 +104,6 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
                 Voir ma liste
               </Link>
             </section>
-            {notFound}
           </aside>
         </div>
       </Body>
