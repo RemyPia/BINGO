@@ -6,7 +6,7 @@ import { Stele } from "@/components/stele";
 import type { CandidateView } from "@/lib/carton-types";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { getFullList, searchPersonalities } from "@/lib/lists";
-import { Filters, Results } from "./results";
+import { Results, SearchBar } from "./results";
 
 export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">) {
   const sp = await props.searchParams;
@@ -16,9 +16,9 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
   const profile = await getCurrentProfile();
   const season = await getListSeason();
   if (!season) return null;
-  const [{ candidates }, { results, categories }, bareme] = await Promise.all([
+  const [{ candidates }, { results }, bareme] = await Promise.all([
     getFullList(season, profile.id),
-    searchPersonalities(season, { q: str("q"), categoryId: str("cat") || undefined, age: str("age"), nat: str("nat"), sort: str("tri"), limit: 40 }),
+    searchPersonalities(season, { q: str("q"), limit: 40 }),
     season.rule_set_id ? getBaremeData(season.rule_set_id) : null,
   ]);
   const inList = candidates.map((c) => c.personalityId);
@@ -76,7 +76,7 @@ export default async function AjouterPage(props: PageProps<"/ma-liste/ajouter">)
                 À la place de <b>{replaced.name}</b>
               </p>
             )}
-            <Filters categories={categories} values={{ q: str("q"), cat: str("cat"), age: str("age"), nat: str("nat"), tri: str("tri") }} replace={replace} />
+            <SearchBar q={str("q")} replace={replace} />
             <Results items={views} inList={inList} replace={replace} />
             <div className="d:hidden">{notFound}</div>
           </div>
