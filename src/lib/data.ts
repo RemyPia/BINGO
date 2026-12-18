@@ -23,6 +23,8 @@ export interface Profile {
   last_name: string | null;
   avatar_path: string | null;
   role: "user" | "admin";
+  /** Fin de l'onboarding (règles vues). null : nouveau joueur, renvoyé vers /bienvenue. */
+  onboarded_at: string | null;
 }
 
 export interface Season {
@@ -72,7 +74,7 @@ export const getCurrentProfile = cache(async (): Promise<Profile> => {
   if (!userId) redirect("/connexion");
   const { data } = await supabase
     .from("profiles")
-    .select("id, pseudo, first_name, last_name, avatar_path, role")
+    .select("id, pseudo, first_name, last_name, avatar_path, role, onboarded_at")
     .eq("id", userId)
     .single();
   if (!data) redirect("/connexion");
@@ -104,6 +106,25 @@ export const getNextSeason = cache(async (): Promise<Season | null> => (await ge
 
 /** Saison dont on compose, soumet et valide les listes : la suivante si elle existe, sinon celle en cours. */
 export const getListSeason = cache(async (): Promise<Season | null> => (await getOpenSeasons()).at(-1) ?? null);
+
+/**
+ * Le joueur voit-il le jeu (classement, stats, listes des autres) ? Oui pour un admin, ou une fois sa liste de la saison
+ * en cours validée. Un nouveau joueur ne voit que sa liste tant qu'elle n'est pas validée.
+ */
+export const canSeeGame = cache(async (): Promise<boolean> => {
+  const profile = await getCurrentProfile();
+  if (profile.role === "admin") return true;
+  const season = await getCurrentSeason();
+  if (!season) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.from("season_participants").select("list_status").eq("season_id", season.id).eq("user_id", profile.id).maybeSingle();
+  return data?.list_status === "validated" || data?.list_status === "locked";
+});
+
+/** Écran réservé aux joueurs dont la liste est validée : les autres retournent à leur liste. */
+export async function requireGameAccess() {
+  if (!(await canSeeGame())) redirect("/ma-liste");
+}
 
 /** Saison choisie dans l'adresse (?saison=2028), parmi les saisons ouvertes. */
 export async function seasonFromParam(value: unknown, fallback: Season | null) {
@@ -276,7 +297,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   const start = parisDay(season.starts_at);
   const [participants, selections, jokers, events, awards, categories, birthdays, earlier] = await Promise.all([
     supabase.from("season_participants").select("user_id, list_status, submitted_at").eq("season_id", season.id),
-    readAll(() => supabase.from("selections").select("id, user_id, personality_id, category_id, is_insider, slot", { count: "exact" }).eq("season_id", season.id).order("id")),
+    readAll(() => supabase.from("selections").select("id, user_id, personality_id, category_id, nationality, is_insider, slot", { count: "exact" }).eq("season_id", season.id).order("id")),
     readAll(() => supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date", { count: "exact" }).eq("season_id", season.id).order("id")),
     supabase
       .from("events")
@@ -366,6 +387,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         userId: s.user_id,
         personalityId: s.personality_id,
         categoryId: s.category_id,
+        nationality: s.nationality,
         isInsider: s.is_insider,
         slot: s.slot,
       })),

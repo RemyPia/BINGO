@@ -7,11 +7,11 @@ import { CandidatePanelContent } from "@/components/candidate-panel";
 import { JokerBadge } from "@/components/carton";
 import { Jeton } from "@/components/jeton";
 import { Sheet } from "@/components/sheet";
-import { fmtMult, fmtPts, type CandidateView } from "@/lib/carton-types";
+import { countryName, fmtMult, fmtPts, type CandidateView } from "@/lib/carton-types";
 import { birthShort } from "@/lib/identity";
 import type { Category, ListStatus } from "@/lib/lists";
 import type { CriterionProgress } from "@/lib/scoring/progress";
-import { removeCandidate, setCategory, submitList } from "./actions";
+import { removeCandidate, setCategory, setNationality, submitList } from "./actions";
 import { Bonuses, countLabel } from "./bonuses";
 import { SubmitPanel } from "./submit-panel";
 
@@ -49,27 +49,105 @@ function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () =
   );
 }
 
-function AddCell({ slot, editable }: { slot: number; editable: boolean }) {
-  const inner = (
-    <span
-      className="flex h-[58px] w-[50px] items-center justify-center border-2 border-dashed border-[#8F8A9E] font-titre text-[26px] text-[#6E6878] d:h-[86px] d:w-[74px] d:border-[#B5AA90] d:text-[30px]"
-      style={{ borderRadius: "28px 28px 3px 3px" }}
-    >
-      +
-    </span>
-  );
-  return editable ? (
-    <Link href="/ma-liste/ajouter" aria-label={`Ajouter un candidat, place ${slot}`} className="flex h-[116px] items-center justify-center bg-creme hover:bg-[#F7F1E2] d:h-[160px] d:bg-[#E9DFC6]">
-      {inner}
-    </Link>
-  ) : (
-    <div className="h-[116px] bg-creme d:h-[160px]" />
+/** Une ligne de la liste en cours : le candidat, puis sa catégorie et (s'il en a plusieurs) sa nationalité, au choix du joueur. */
+function Row({
+  c,
+  index,
+  dim,
+  editable,
+  pending,
+  category,
+  nationality,
+  categories,
+  onOpen,
+  onCategory,
+  onNationality,
+}: {
+  c: CandidateView;
+  index: number;
+  dim: boolean;
+  editable: boolean;
+  pending: boolean;
+  category: string;
+  nationality: string;
+  categories: Category[];
+  onOpen: () => void;
+  onCategory: (id: string) => void;
+  onNationality: (code: string) => void;
+}) {
+  const several = c.countries.length > 1;
+  const missing = "!border-rose";
+  return (
+    <li className={`ligne flex flex-col gap-2 px-3 py-2.5 transition d:px-4 d:py-3 ${dim ? "opacity-25" : ""}`}>
+      <button type="button" onClick={onOpen} className="flex min-h-11 w-full items-center gap-3 text-left">
+        <span className="w-6 shrink-0 text-center font-titre text-lg leading-none text-gris">{index}</span>
+        {c.photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={c.photo} alt="" className="block h-12 w-10 shrink-0 object-cover object-top" style={{ borderRadius: "20px 20px 3px 3px" }} />
+        ) : (
+          <span className="block h-12 w-10 shrink-0 bg-[#3A3550]" style={{ borderRadius: "20px 20px 3px 3px" }} />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[15px] font-bold">{c.name}</span>
+            {c.isInsider && <span className="tag shrink-0 bg-acide text-[10px] text-[#0b1405]">Initié</span>}
+          </span>
+          <span className="block truncate text-[13px] text-gris">
+            {[`${c.age} ans`, fmtMult(c.multiplier), birthShort(c.birthDate), ...(several ? [] : c.countries.map(countryName))].join(" · ")}
+          </span>
+        </span>
+        <span className="shrink-0 font-label text-sm tracking-[.04em] text-rose">{fmtPts(c.potential)} PTS</span>
+      </button>
+      {editable ? (
+        <div className={`grid gap-2 pl-9 ${several ? "grid-cols-2" : "grid-cols-1"}`}>
+          <select
+            aria-label={`Catégorie de ${c.name}`}
+            className={`champ !min-h-11 text-sm ${category ? "" : missing}`}
+            value={category}
+            disabled={pending}
+            onChange={(e) => onCategory(e.target.value)}
+          >
+            <option value="" disabled>
+              Catégorie…
+            </option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+          {several && (
+            <select
+              aria-label={`Nationalité de ${c.name}`}
+              className={`champ !min-h-11 text-sm ${nationality ? "" : missing}`}
+              value={nationality}
+              disabled={pending}
+              onChange={(e) => onNationality(e.target.value)}
+            >
+              <option value="" disabled>
+                Nationalité…
+              </option>
+              {c.countries.map((code) => (
+                <option key={code} value={code}>
+                  {countryName(code)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      ) : (
+        <p className="pl-9 text-[13px] text-[#C9C3B6]">
+          {[categories.find((cat) => cat.id === category)?.name ?? "Sans catégorie", several ? countryName(nationality || c.countries[0]) : null].filter(Boolean).join(" · ")}
+        </p>
+      )}
+    </li>
   );
 }
 
 export function MaListe({
   items,
   categoryOf,
+  nationalityOf,
   status,
   rejectionReason,
   message,
@@ -79,6 +157,8 @@ export function MaListe({
 }: {
   items: CandidateView[];
   categoryOf: Record<string, string>;
+  /** Nationalité choisie, par sélection (candidats à plusieurs nationalités). */
+  nationalityOf: Record<string, string>;
   status: ListStatus;
   rejectionReason: string | null;
   /** Message aux admins déjà enregistré avec la liste. */
@@ -97,9 +177,18 @@ export function MaListe({
   const carton = useRef<HTMLElement>(null);
   const bonus = bonuses.find((b) => b.code === bonusCode && b.ids.length > 0) ?? null;
   const editable = status === "draft" || status === "refused";
+  // Le carton n'existe qu'une fois la liste validée : les candidats y sont alors tirés au hasard
+  const validated = status === "validated" || status === "locked";
   const open = items.find((c) => c.selectionId === openId) ?? null;
   const slots = Array.from({ length: 20 }, (_, i) => items.find((c) => c.slot === i + 1) ?? null);
+  const ordered = [...items].sort((a, b) => a.slot - b.slot);
   const n = items.length;
+  // Choix affichés tout de suite, sans attendre le rechargement de la page
+  const [cats, setCats] = useState<Record<string, string>>({});
+  const [nats, setNats] = useState<Record<string, string>>({});
+  const categoryFor = (id: string) => cats[id] ?? categoryOf[id] ?? "";
+  const nationalityFor = (id: string) => nats[id] ?? nationalityOf[id] ?? "";
+  const missing = ordered.filter((c) => !categoryFor(c.selectionId) || (c.countries.length > 1 && !nationalityFor(c.selectionId))).length;
 
   const run = (fn: () => Promise<{ error?: string } | undefined>, close = false) =>
     start(async () => {
@@ -154,12 +243,17 @@ export function MaListe({
     </section>
   );
   const submit = editable && (
-    <button type="button" className="btn btn-rose w-full" disabled={pending || n < 20} onClick={() => {
+    <button type="button" className="btn btn-rose w-full" disabled={pending || n < 20 || missing > 0} onClick={() => {
         setError(null);
         setSubmitting(true);
       }}>
       Soumettre ma liste
     </button>
+  );
+  const missingNote = editable && n === 20 && missing > 0 && (
+    <p className="text-[13px] text-rose">
+      {missing === 1 ? "Encore 1 candidat" : `Encore ${missing} candidats`} sans catégorie{ordered.some((c) => c.countries.length > 1) ? " ou nationalité" : ""} : choisis-les pour soumettre.
+    </p>
   );
 
   return (
@@ -168,7 +262,11 @@ export function MaListe({
         <div className="flex flex-col gap-2 d:gap-4">
           <div className="d:hidden">{counter}</div>
           {banner}
-          <section ref={carton} aria-label="Ma liste" className="scroll-mt-2 bg-creme shadow-[0_6px_0_rgba(0,0,0,.6),0_16px_26px_rgba(0,0,0,.55)] d:shadow-[0_8px_0_rgba(0,0,0,.6),0_22px_36px_rgba(0,0,0,.55)]">
+          <section
+            ref={carton}
+            aria-label={validated ? "Mon carton" : "Ma liste"}
+            className={`scroll-mt-2 ${validated ? "bg-creme shadow-[0_6px_0_rgba(0,0,0,.6),0_16px_26px_rgba(0,0,0,.55)] d:shadow-[0_8px_0_rgba(0,0,0,.6),0_22px_36px_rgba(0,0,0,.55)]" : "glass"}`}
+          >
             {bonus && (
               <div className="flex min-h-11 items-center gap-2.5 bg-rose pl-3.5 text-[#160611]">
                 <span role="status" className="min-w-0 flex-1 truncate font-titre text-base uppercase tracking-[.04em]">
@@ -179,10 +277,55 @@ export function MaListe({
                 </button>
               </div>
             )}
-            <div className="grid grid-cols-4 gap-px bg-anthracite">
-              {slots.map((c, i) => (c ? <Cell key={i} c={c} dim={!!bonus && !bonus.ids.includes(c.selectionId)} onOpen={() => setOpenId(c.selectionId)} /> : <AddCell key={i} slot={i + 1} editable={editable} />))}
-            </div>
+            {validated ? (
+              <div className="grid grid-cols-4 gap-px bg-anthracite">
+                {slots.map((c, i) => (c ? <Cell key={i} c={c} dim={!!bonus && !bonus.ids.includes(c.selectionId)} onOpen={() => setOpenId(c.selectionId)} /> : <div key={i} className="h-[116px] bg-creme d:h-[160px]" />))}
+              </div>
+            ) : (
+              <>
+                {n === 0 ? (
+                  <p className="px-3.5 py-6 text-center text-sm text-[#C9C3B6]">
+                    Ta liste est vide. Ajoute tes 20 candidats, puis choisis la catégorie de chacun.
+                  </p>
+                ) : (
+                  <ol>
+                    {ordered.map((c, i) => (
+                      <Row
+                        key={c.selectionId}
+                        c={c}
+                        index={i + 1}
+                        dim={!!bonus && !bonus.ids.includes(c.selectionId)}
+                        editable={editable}
+                        pending={pending}
+                        category={categoryFor(c.selectionId)}
+                        nationality={nationalityFor(c.selectionId)}
+                        categories={categories}
+                        onOpen={() => setOpenId(c.selectionId)}
+                        onCategory={(id) => {
+                          setCats((m) => ({ ...m, [c.selectionId]: id }));
+                          run(() => setCategory(c.selectionId, id));
+                        }}
+                        onNationality={(code) => {
+                          setNats((m) => ({ ...m, [c.selectionId]: code }));
+                          run(() => setNationality(c.selectionId, code));
+                        }}
+                      />
+                    ))}
+                  </ol>
+                )}
+                {editable && n < 20 && (
+                  <Link href="/ma-liste/ajouter" className="flex min-h-14 items-center justify-center gap-2 border-t border-dashed border-[rgba(120,140,220,.4)] font-label text-sm uppercase tracking-[.08em] text-os hover:bg-[rgba(120,140,220,.08)]">
+                    <span className="font-titre text-2xl leading-none">+</span> Ajouter un candidat
+                  </Link>
+                )}
+              </>
+            )}
           </section>
+          {!validated && (
+            <p className="px-1 text-[13px] leading-snug text-gris">
+              Ta planche de bingo sera tirée au hasard avec tes 20 candidats quand un admin aura validé ta liste.
+            </p>
+          )}
         </div>
         <div className="flex flex-col gap-2 d:sticky d:top-6 d:row-span-2 d:gap-4">
           <div className="hidden d:block">{counter}</div>
@@ -195,12 +338,8 @@ export function MaListe({
               {error}
             </p>
           )}
-          {editable && n < 20 && (
-            <Link href="/ma-liste/ajouter" className="btn btn-contour hidden d:flex">
-              + Ajouter un candidat
-            </Link>
-          )}
           {submit}
+          {missingNote}
         </div>
         {bonuses.length > 0 && <Bonuses items={bonuses} categories={categories} active={bonus?.code ?? null} onSelect={selectBonus} />}
       </div>
@@ -224,16 +363,6 @@ export function MaListe({
             actions={
               editable && (
                 <div className="flex flex-col gap-3.5">
-                  <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-sm uppercase tracking-[.08em]">Catégorie</span>
-                    <select className="champ" value={categoryOf[open.selectionId] ?? ""} disabled={pending} onChange={(e) => run(() => setCategory(open.selectionId, e.target.value))}>
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   {error && (
                     <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
                       {error}

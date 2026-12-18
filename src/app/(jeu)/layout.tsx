@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { AutoRecalc } from "@/components/auto-recalc";
 import { InstallSheet } from "@/components/install-app";
 import type { MenuProps } from "@/components/menu";
@@ -10,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export default async function JeuLayout({ children }: LayoutProps<"/">) {
   const profile = await getCurrentProfile();
+  // Nouveau joueur : les règles d'abord, la liste ensuite
+  if (!profile.onboarded_at) redirect("/bienvenue");
   const season = await getCurrentSeason();
   const listSeason = await getListSeason();
   const next = await getNextSeason();

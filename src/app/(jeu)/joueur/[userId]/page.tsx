@@ -6,7 +6,7 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
 import { JOKER_LABEL } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason, seasonFromParam } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, requireGameAccess, seasonFromParam } from "@/lib/data";
 import { getAchievements } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +20,8 @@ function jokerDetail(j: PlayerJoker) {
 export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const { userId } = await props.params;
   const profile = await getCurrentProfile();
+  // Les listes des autres : seulement une fois la sienne validée
+  if (userId !== profile.id) await requireGameAccess();
   const current = await getCurrentSeason();
   const season = await seasonFromParam((await props.searchParams).saison, current);
   const supabase = await createClient();

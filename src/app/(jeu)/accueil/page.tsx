@@ -5,7 +5,7 @@ import { InstallCard } from "@/components/install-app";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
 import { getCarton } from "@/lib/carton";
-import { getCurrentProfile, getCurrentSeason, getNextSeason, getOpenSeasons, getRanking, getRuleSet } from "@/lib/data";
+import { canSeeGame, getCurrentProfile, getCurrentSeason, getListSeason, getNextSeason, getOpenSeasons, getRanking, getRuleSet } from "@/lib/data";
 import { evolutionLabel, getJokerDeadline, getOpenCheh, getRankEvolution } from "@/lib/game";
 import { getListSummary } from "@/lib/lists";
 
@@ -20,6 +20,7 @@ export default async function AccueilPage() {
       </main>
     );
   }
+  if (!(await canSeeGame())) return <NewPlayerHome />;
   const next = await getNextSeason();
   const ruleSetPromise = season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null);
   const [{ items }, ranking, cheh, deadline, evo, nextList] = await Promise.all([
@@ -127,6 +128,41 @@ export default async function AccueilPage() {
               + Ajouter un décès
             </Link>
           )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Accueil d'un joueur dont la liste n'est pas encore validée : sa liste, rien d'autre (ni classement, ni carton). */
+async function NewPlayerHome() {
+  const profile = await getCurrentProfile();
+  const season = (await getListSeason())!;
+  const summary = await getListSummary(season, profile.id);
+  const cta = summary.startsWith("0 / 20") ? "Composer ma liste" : summary.includes("/ 20") ? "Continuer ma liste" : "Voir ma liste";
+  return (
+    <main className="d:px-12 d:pt-8">
+      <div className="mx-auto flex w-full flex-col d:max-w-[620px] d:gap-6">
+        <h1 className="titre-ecran min-h-[54px] items-end max-d:sr-only d:flex">Accueil</h1>
+        <div className="flex flex-col gap-3 px-5 pt-3.5 d:gap-5 d:px-0 d:pt-0">
+          <InstallCard />
+          <Link href="/ma-liste" className="glass ligne-lien flex min-h-[70px] items-center gap-2.5 border-rose px-3.5 py-2 d:px-6">
+            <span className="min-w-0 flex-1">
+              <span className="block font-label text-[13px] uppercase tracking-[.06em] text-gris">Ma liste {season.year}</span>
+              <span className="block text-[15px] font-bold">{summary}</span>
+            </span>
+            <span className="text-[13px] text-gris">›</span>
+          </Link>
+          <p className="px-1 text-sm leading-snug text-[#C9C3B6]">
+            Le classement, les stats et les listes des autres joueurs s&apos;ouvriront quand un admin aura validé ta liste. Ta planche de bingo sera alors tirée au
+            hasard.
+          </p>
+          <Link href="/ma-liste" className="btn btn-rose">
+            {cta}
+          </Link>
+          <Link href="/regles" className="btn btn-contour">
+            Règles du jeu
+          </Link>
         </div>
       </div>
     </main>

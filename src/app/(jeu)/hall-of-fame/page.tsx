@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { latestRunId } from "@/lib/carton";
 import { ageAt, fmtPts } from "@/lib/carton-types";
-import { getCurrentSeason, getRuleSet } from "@/lib/data";
+import { getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
 import { potential } from "@/lib/lists";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
@@ -65,6 +65,7 @@ function DeathRow({ d }: { d: Death }) {
 }
 
 export default async function HallOfFamePage() {
+  await requireGameAccess();
   const season = await getCurrentSeason();
   if (!season) {
     return (

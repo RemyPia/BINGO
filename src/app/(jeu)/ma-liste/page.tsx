@@ -25,12 +25,14 @@ export default async function MaListePage() {
   const bonuses = selectionProgress(rules, candidates, categories, seasonRefDate(season));
   const bareme = season.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
   const categoryOf = Object.fromEntries(candidates.map((c) => [c.selectionId!, c.categoryId ?? ""]));
+  const nationalityOf = Object.fromEntries(candidates.map((c) => [c.selectionId!, c.chosenNationality ?? ""]));
   return (
     <Page>
       <ScreenHeader title={next ? `Ma liste ${next.year}` : "Ma liste"} right={<RulesButton data={bareme} />} />
       <MaListe
         items={items}
         categoryOf={categoryOf}
+        nationalityOf={nationalityOf}
         status={participant.status}
         rejectionReason={participant.rejectionReason}
         message={message}

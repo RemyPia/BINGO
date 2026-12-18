@@ -83,6 +83,8 @@ export interface Selection {
   personalityId: string;
   /** Catégorie choisie par le joueur (sinon celle de la personnalité). */
   categoryId?: string | null;
+  /** Nationalité retenue par le joueur quand le candidat en a plusieurs. */
+  nationality?: string | null;
   isInsider: boolean;
   /** Case du carton, de 1 à 20 (succès Quine). */
   slot?: number;

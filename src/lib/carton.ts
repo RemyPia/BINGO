@@ -116,7 +116,8 @@ export async function getCarton(season: Season, userId: string) {
       name: c.name,
       photo: c.photo,
       categoryName: c.categoryName,
-      countries: c.nationalities,
+      // Nationalité choisie par le joueur en premier : c'est celle que montre la case
+      countries: c.chosenNationality ? [c.chosenNationality, ...c.nationalities.filter((n) => n !== c.chosenNationality)] : c.nationalities,
       birthDate: c.birthDate,
       sex: c.sex,
       age: deathDate ? ageAt(c.birthDate, deathDate) : c.age,

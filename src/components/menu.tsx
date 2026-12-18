@@ -63,15 +63,16 @@ export function LogoMenu({ compact = false }: { compact?: boolean }) {
 /** Entrées du menu, communes au menu latéral (desktop) et au panneau ☰ (mobile). */
 export function MenuLinks({ isAdmin, listValidated, nextYear, unread, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const main: NavItem[] = [
-    { href: "/accueil", label: "Accueil", icon: "accueil" },
-    ...(nextYear ? [{ href: "/ma-liste", label: `Ma liste ${nextYear}`, icon: "liste" } satisfies NavItem] : []),
-    listValidated || nextYear
-      ? { href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" }
-      : { href: "/ma-liste", label: "Ma liste", icon: "liste" },
-    { href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] },
-    { href: "/stats", label: "Stats", icon: "stats" },
-  ];
+  // Nouveau joueur : tant que sa liste n'est pas validée, ni classement, ni stats, ni listes des autres
+  const seesGame = listValidated || isAdmin;
+  const main: NavItem[] = [{ href: "/accueil", label: "Accueil", icon: "accueil" }];
+  if (nextYear) main.push({ href: "/ma-liste", label: `Ma liste ${nextYear}`, icon: "liste" });
+  if (seesGame && (listValidated || nextYear)) main.push({ href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" });
+  else if (!nextYear) main.push({ href: "/ma-liste", label: "Ma liste", icon: "liste" });
+  if (seesGame) {
+    main.push({ href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] });
+    main.push({ href: "/stats", label: "Stats", icon: "stats" });
+  }
   const jeu: NavItem[] = [
     { href: "/jokers", label: "Mes jokers", icon: "jokers" },
     { href: "/succes", label: "Succès", icon: "succes" },

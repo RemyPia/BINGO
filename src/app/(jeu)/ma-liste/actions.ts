@@ -38,7 +38,8 @@ export async function addCandidate(personalityId: string, replaceSelectionId?: s
   return insertCandidate(personalityId, replaceSelectionId, false);
 }
 
-async function insertCandidate(personalityId: string, replaceSelectionId: string | undefined, isInsider: boolean) {
+/** `categoryId` : seulement quand le joueur l'a déjà choisie (Créer un candidat). Sinon il la choisit dans sa liste. */
+async function insertCandidate(personalityId: string, replaceSelectionId: string | undefined, isInsider: boolean, categoryId: string | null = null) {
   const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
 
@@ -53,7 +54,7 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
   // Mort avant la saison : permis, sans le dire (Zombie). Mort depuis son début : trop tard.
   const start = parisDay(season.starts_at);
   const [{ data: person }, { count: diedInSeason }] = await Promise.all([
-    supabase.from("personalities").select("category_id, death_date").eq("id", personalityId).single(),
+    supabase.from("personalities").select("death_date").eq("id", personalityId).single(),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("personality_id", personalityId).eq("status", "confirmed").gte("death_date", start),
   ]);
   if (diedInSeason || (person?.death_date && person.death_date >= start)) return { error: "Trop tard : mort depuis le début de la saison." };
@@ -77,7 +78,7 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
     user_id: profile.id,
     personality_id: personalityId,
     slot,
-    category_id: person?.category_id ?? null,
+    category_id: categoryId,
     is_insider: isInsider,
   });
   if (error) return { error: "Ajout impossible. Réessaie." };
@@ -94,9 +95,31 @@ export async function removeCandidate(selectionId: string) {
 }
 
 export async function setCategory(selectionId: string, categoryId: string) {
+  if (!z.uuid().safeParse(categoryId).success) return { error: "Choisis une catégorie." };
   const { supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est soumise." };
-  await supabase.from("selections").update({ category_id: categoryId }).eq("id", selectionId);
+  const { error } = await supabase.from("selections").update({ category_id: categoryId }).eq("id", selectionId);
+  if (error) return { error: "Catégorie non enregistrée. Réessaie." };
+  done();
+  return { ok: "saved" };
+}
+
+/** Candidat à plusieurs nationalités : le joueur choisit celle qui compte. */
+export async function setNationality(selectionId: string, country: string) {
+  const { profile, supabase, editable } = await context();
+  if (!editable) return { error: "Ta liste est soumise." };
+  const { data: sel } = await supabase
+    .from("selections")
+    .select("personalities (personality_nationalities (country_code))")
+    .eq("id", selectionId)
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  const allowed = ((sel?.personalities as unknown as { personality_nationalities: { country_code: string }[] } | null)?.personality_nationalities ?? []).map(
+    (n) => n.country_code,
+  );
+  if (!allowed.includes(country)) return { error: "Choisis une de ses nationalités." };
+  const { error } = await supabase.from("selections").update({ nationality: country }).eq("id", selectionId);
+  if (error) return { error: "Nationalité non enregistrée. Réessaie." };
   done();
   return { ok: "saved" };
 }
@@ -109,12 +132,17 @@ export async function submitList(message: string) {
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { profile, season, supabase, editable } = await context();
   if (!editable) return { error: "Ta liste est déjà soumise." };
-  const { count } = await supabase
+  const { data: sels } = await supabase
     .from("selections")
-    .select("id", { count: "exact", head: true })
+    .select("category_id, nationality, personalities (personality_nationalities (country_code))")
     .eq("season_id", season.id)
     .eq("user_id", profile.id);
-  if ((count ?? 0) < 20) return { error: "Il faut 20 candidats pour soumettre." };
+  const rows = (sels ?? []) as unknown as { category_id: string | null; nationality: string | null; personalities: { personality_nationalities: { country_code: string }[] } }[];
+  if (rows.length < 20) return { error: "Il faut 20 candidats pour soumettre." };
+  const noCategory = rows.filter((r) => !r.category_id).length;
+  if (noCategory) return { error: `Il manque la catégorie ${noCategory === 1 ? "d'un candidat" : `de ${noCategory} candidats`}.` };
+  const noNationality = rows.filter((r) => (r.personalities?.personality_nationalities ?? []).length > 1 && !r.nationality).length;
+  if (noNationality) return { error: `Il manque la nationalité ${noNationality === 1 ? "d'un candidat binational" : `de ${noNationality} candidats binationaux`}.` };
   // Avant le changement de statut : une fois la liste soumise, la base refuse d'y toucher.
   const { error: messageError } = parsed.data
     ? await supabase
@@ -191,7 +219,7 @@ async function create(form: FormData): Promise<ListActionState> {
     return { error: error?.code === "23505" ? "Cette personnalité existe déjà : cherche-la." : "Création impossible." };
   }
   await supabase.from("personality_nationalities").insert({ personality_id: person.id, country_code: d.country });
-  const res = await insertCandidate(person.id, d.replace || undefined, isInsider);
+  const res = await insertCandidate(person.id, d.replace || undefined, isInsider, d.category_id);
   if (res.error) return res;
   redirect("/ma-liste");
 }

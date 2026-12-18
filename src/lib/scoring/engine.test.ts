@@ -444,6 +444,19 @@ describe("points de sélection 2027", () => {
     expect(list(withCriteria("auberge_espagnole"), six)).toBe(0);
   });
 
+  it("Nationalisme : la nationalité choisie par le joueur pour un binational est la seule qui compte", () => {
+    const people = makePeople("n", 20, { nationalities: ["FR"] });
+    people[0] = { ...people[0], nationalities: ["FR", "BE"] };
+    const selections = people.map((p, i) => sel(`s${i}`, "zoe", p.id));
+    const run = (nationality: string | null) =>
+      list(withCriteria("nationalisme"), people, { selections: selections.map((s, i) => (i === 0 ? { ...s, nationality } : s)) });
+    expect(run(null)).toBe(0);
+    expect(run("BE")).toBe(0);
+    expect(run("FR")).toBe(2);
+    // Une nationalité qu'il n'a pas ne compte pas
+    expect(run("IT")).toBe(0);
+  });
+
   it("le total est plafonné à 39", () => {
     expect(DEFAULT_RULE_SET.selectionCap).toBe(39);
   });

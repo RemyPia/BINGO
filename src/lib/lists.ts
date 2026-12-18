@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { getRuleSet, type Season } from "./data";
 import { ageAt, findAgeBracket } from "./scoring/engine";
-import { evaluateCriteria, selectionTotal, type ListEntry } from "./scoring/criteria";
+import { asListed, evaluateCriteria, selectionTotal, type ListEntry } from "./scoring/criteria";
 import { criteriaProgress, type CriterionProgress } from "./scoring/progress";
 import { parisDay, parisLabel } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
@@ -26,6 +26,8 @@ export interface Candidate {
   categoryId: string | null;
   categoryName: string | null;
   nationalities: string[];
+  /** Nationalité retenue par le joueur (candidat à plusieurs nationalités). */
+  chosenNationality: string | null;
   photo: string | null;
   description: string | null;
   isInsider: boolean;
@@ -99,10 +101,11 @@ const isRevealed = (status: ListStatus) => status === "validated" || status === 
 function toCandidate(
   p: PersonRow,
   ctx: { rules: RuleSet | null; refDate: string; categories: Map<string, string>; deaths: Map<string, string> },
-  sel?: { id: string; slot: number; category_id: string | null; is_insider: boolean },
+  sel?: { id: string; slot: number; category_id: string | null; nationality: string | null; is_insider: boolean },
 ): Candidate {
   const pot = potential(ctx.rules, p.birth_date, ctx.refDate);
-  const categoryId = sel?.category_id ?? p.category_id;
+  // Dans une liste, c'est le joueur qui choisit la catégorie : rien tant qu'il ne l'a pas fait
+  const categoryId = sel ? sel.category_id : p.category_id;
   return {
     selectionId: sel?.id ?? null,
     slot: sel?.slot ?? null,
@@ -115,6 +118,7 @@ function toCandidate(
     categoryId,
     categoryName: categoryId ? (ctx.categories.get(categoryId) ?? null) : null,
     nationalities: (p.personality_nationalities ?? []).map((n) => n.country_code),
+    chosenNationality: sel?.nationality ?? null,
     photo: p.photo_path,
     description: p.description,
     isInsider: sel?.is_insider ?? false,
@@ -144,7 +148,7 @@ export async function getFullList(season: Season, userId: string, { showZombies 
       .maybeSingle(),
     supabase
       .from("selections")
-      .select(`id, slot, category_id, is_insider, personalities (${PERSON_FIELDS})`)
+      .select(`id, slot, category_id, nationality, is_insider, personalities (${PERSON_FIELDS})`)
       .eq("season_id", season.id)
       .eq("user_id", userId)
       .order("slot"),
@@ -153,6 +157,7 @@ export async function getFullList(season: Season, userId: string, { showZombies 
     id: string;
     slot: number;
     category_id: string | null;
+    nationality: string | null;
     is_insider: boolean;
     personalities: PersonRow;
   }[];
@@ -198,9 +203,16 @@ export async function getListSummary(season: Season, userId: string) {
 }
 
 const toEntries = (candidates: Candidate[]): ListEntry[] =>
-  candidates.map((c) => ({
-    selection: { id: c.selectionId ?? c.personalityId, userId: "", personalityId: c.personalityId, categoryId: c.categoryId, isInsider: c.isInsider },
-    person: {
+  candidates.map((c) => {
+    const selection = {
+      id: c.selectionId ?? c.personalityId,
+      userId: "",
+      personalityId: c.personalityId,
+      categoryId: c.categoryId,
+      nationality: c.chosenNationality,
+      isInsider: c.isInsider,
+    };
+    const person = {
       id: c.personalityId,
       displayName: c.name,
       lastName: c.lastName,
@@ -208,8 +220,9 @@ const toEntries = (candidates: Candidate[]): ListEntry[] =>
       sex: c.sex,
       categoryId: c.categoryId,
       nationalities: c.nationalities,
-    },
-  }));
+    };
+    return { selection, person: asListed(selection, person) };
+  });
 
 /** Candidats déjà morts avant le début de la saison. */
 const zombiesOf = (candidates: Candidate[], seasonStart: string) =>

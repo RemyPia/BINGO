@@ -3,7 +3,7 @@
 
 import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
-import { distinctNationalities } from "./criteria";
+import { asListed, distinctNationalities } from "./criteria";
 import { ageAt, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
@@ -100,7 +100,7 @@ export function computeAchievements(
       .filter((s) => s.userId === userId && eventByPerson.has(s.personalityId))
       .map((s) => {
         const event = eventByPerson.get(s.personalityId)!;
-        const person = people.get(s.personalityId)!;
+        const person = asListed(s, people.get(s.personalityId)!);
         return { slot: s.slot, event, person, date: event.deathDate, age: ageAt(person.birthDate, event.deathDate) };
       })
       .sort((a, b) => a.date.localeCompare(b.date));

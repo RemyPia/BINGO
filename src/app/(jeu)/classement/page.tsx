@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Podium, RankRow, RankStone } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getCurrentSeason, getRanking } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getRanking, requireGameAccess } from "@/lib/data";
 
 export default async function ClassementPage() {
+  await requireGameAccess();
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
   const ranking = season ? await getRanking(season.id) : [];

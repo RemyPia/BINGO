@@ -4,7 +4,7 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { genderShares, nationalityCounts, type StatPerson } from "@/lib/candidate-stats";
 import { getProfiles } from "@/lib/carton";
 import { ageAt } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { potential, seasonRefDate } from "@/lib/lists";
 import { ageHistogram, alpha3, daysBetween, deathStreak, listAverageAges, mean, projectRanking } from "@/lib/stats-dashboard";
@@ -32,6 +32,7 @@ const Empty = ({ children }: { children: React.ReactNode }) => <p className="px-
 const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 export default async function StatsPage() {
+  await requireGameAccess();
   const profile = await getCurrentProfile();
   const season = await getCurrentSeason();
   const revealed = !!season?.reveal_at && new Date(season.reveal_at) <= new Date();

@@ -4,7 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
-import { birthLong, countries } from "@/lib/identity";
+import { birthLong, countries, countryName } from "@/lib/identity";
 import { formatPts, getFullList, getListMessage, seasonRefDate, selectionPoints } from "@/lib/lists";
 import { CROSS_LIST_CRITERIA } from "@/lib/scoring/criteria";
 import { shortName } from "@/lib/names";
@@ -158,7 +158,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                         {!c.photo && <span className="tag bg-ardoise text-[10px] text-os d:text-xs">Sans photo</span>}
                       </p>
                       <p className="truncate text-xs text-gris d:text-[13px]">
-                        {[c.isPrivate ? "Personne privée" : null, c.categoryName, birthLong(c.birthDate, c.sex), countries(c.nationalities)].filter(Boolean).join(" · ")}
+                        {[c.isPrivate ? "Personne privée" : null, c.categoryName, birthLong(c.birthDate, c.sex), c.chosenNationality && c.nationalities.length > 1 ? `${countryName(c.chosenNationality)} (choisie)` : countries(c.nationalities)].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <Link href={`/admin/personnalites/${c.personalityId}`} className="btn btn-contour min-h-9 px-2.5 text-sm d:min-h-10 d:px-4 d:text-lg">

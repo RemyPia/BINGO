@@ -32,6 +32,12 @@ const maxCount = (values: string[]) => {
   return Math.max(0, ...counts.values());
 };
 
+/** La personnalité telle que la liste la compte : avec la seule nationalité choisie par le joueur, s'il en a choisi une. */
+export function asListed(selection: Selection, person: Personality): Personality {
+  const chosen = selection.nationality;
+  return chosen && person.nationalities.includes(chosen) ? { ...person, nationalities: [chosen] } : person;
+}
+
 export const categoryOf = (e: ListEntry) => e.selection.categoryId ?? e.person.categoryId;
 
 export const lastNameInitial = (p: Personality) => {
