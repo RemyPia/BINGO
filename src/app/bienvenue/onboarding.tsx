@@ -13,16 +13,6 @@ const Point = ({ children }: { children: ReactNode }) => (
   </li>
 );
 
-const Big = ({ value, unit, children }: { value: string; unit: string; children: ReactNode }) => (
-  <div className="glass flex items-center gap-4 px-4 py-3.5">
-    <span className="font-titre text-[44px] leading-none text-acide">
-      {value}
-      <span className="ml-1 font-label text-sm tracking-[.06em]">{unit}</span>
-    </span>
-    <span className="text-sm leading-snug text-[#C9C3B6]">{children}</span>
-  </div>
-);
-
 /**
  * Les règles en 4 écrans, avant de composer sa première liste. Les nombres viennent du barème de la saison :
  * un changement de barème se répercute ici sans toucher au texte.
@@ -34,8 +24,7 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
 
   const zombie = data?.criteria.find((c) => c.code === "zombie");
   const evidence = data?.modifiers.find((m) => m.code === "evidence");
-  const bonuses = [...(data?.criteria ?? [])].filter((c) => c.points > 0).sort((a, b) => b.points - a.points);
-  const bestBonuses = bonuses.slice(0, 3);
+  const hasBonuses = (data?.criteria ?? []).some((c) => c.points > 0);
 
   const steps: { title: string; body: ReactNode }[] = [
     {
@@ -46,11 +35,6 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
             Le Bingo de la Mort, c&apos;est un pari sur l&apos;année {year ?? "qui vient"}. Tu choisis <b>20 personnalités</b>. Chaque fois que l&apos;une
             d&apos;elles meurt pendant la saison, tu marques des points.
           </p>
-          {data && (
-            <Big value={fr(data.basePoints)} unit="PTS">
-              par décès, multipliés ensuite selon l&apos;âge et les circonstances de la mort.
-            </Big>
-          )}
           <p className="text-[15px] leading-snug text-[#C9C3B6]">À la fin de l&apos;année, celui ou celle qui a le plus de points gagne.</p>
         </>
       ),
@@ -59,7 +43,15 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
       title: "L'âge fait tout",
       body: (
         <>
-          <p className="text-[15px] leading-snug">Plus ils et elles meurent jeunes, plus ça rapporte. C&apos;est l&apos;âge au jour du décès qui compte.</p>
+          <p className="text-[15px] leading-snug">
+            Plus ils et elles meurent jeunes, plus ça rapporte.
+            {data && (
+              <>
+                <br />
+                {fr(data.basePoints)} points pour chaque décès, avec un multiplicateur selon l&apos;âge.
+              </>
+            )}
+          </p>
           {data && (
             <ul className="glass">
               {data.brackets.map((b) => (
@@ -83,15 +75,7 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
       body: (
         <ul className="flex flex-col gap-3">
           <Point>Tu ajoutes tes 20 candidats l&apos;un après l&apos;autre. Tu peux en changer tant que tu n&apos;as pas soumis ta liste.</Point>
-          <Point>
-            Pour chacun, tu choisis <b>sa catégorie</b> dans la liste déroulante. S&apos;il a deux nationalités, tu choisis <b>celle qui compte</b>.
-          </Point>
-          {bestBonuses.length > 0 && (
-            <Point>
-              Ta composition rapporte des bonus, même sans aucun mort : {bestBonuses.map((c) => `${c.label} (+${fr(c.points)})`).join(", ")}… Tu suis leur
-              avancement sous ta liste.
-            </Point>
-          )}
+          {hasBonuses && <Point>Ta composition rapporte des bonus, même sans aucun mort.</Point>}
           {evidence?.multiplier != null && evidence.multiplier < 1 && (
             <Point>Un nom choisi par plusieurs joueurs rapporte moins : sors des sentiers battus.</Point>
           )}
@@ -156,7 +140,6 @@ export function Onboarding({ pseudo, year, data, again }: { pseudo: string; year
         <section key={step} aria-live="polite" className="flex flex-1 flex-col gap-4 d:flex-none">
           <h1 className="titre-ecran !text-[28px] d:!text-[36px]">{current.title}</h1>
           {current.body}
-          {!data && step === 0 && <p className="text-sm text-gris">Le barème de la saison n&apos;est pas encore en ligne.</p>}
         </section>
 
         <div className="flex gap-2.5">
