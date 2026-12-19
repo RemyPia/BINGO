@@ -1,6 +1,6 @@
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SeasonTabs } from "@/components/season-tabs";
-import { SuccesCard } from "@/components/succes";
+import { SuccesGrid } from "@/components/succes-grid";
 import { getCurrentProfile, getCurrentSeason, getOpenSeasons, seasonFromParam } from "@/lib/data";
 import { getAchievements } from "@/lib/game";
 import { SUCCES, TOUS_LES_SUCCES } from "@/lib/succes";
@@ -34,16 +34,15 @@ export default async function SuccesPage(props: PageProps<"/succes">) {
       />
       <Body className="gap-5 pt-2 d:gap-8 d:pt-0">
         <SeasonTabs path="/succes" seasons={await getOpenSeasons()} year={season.year} />
-        {SUCCES.map((g) => (
-          <section key={g.titre} className="flex flex-col gap-2 d:gap-3">
-            <h2 className="titre">{g.titre}</h2>
-            <ul className="grid gap-2 d:grid-cols-3 d:gap-3">
-              {g.succes.map((s) => (
-                <SuccesCard key={s.code} s={s} date={unlocked.get(s.code)} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        {/* Desktop : sections sur 2 colonnes, pour garder des carrés à taille raisonnable (3 par ligne) */}
+        <div className="flex flex-col gap-5 d:block d:columns-2 d:gap-8">
+          {SUCCES.map((g) => (
+            <section key={g.titre} className="flex break-inside-avoid flex-col gap-2 d:mb-8 d:gap-3">
+              <h2 className="titre">{g.titre}</h2>
+              <SuccesGrid items={g.succes.map((s) => ({ s, date: unlocked.get(s.code) }))} />
+            </section>
+          ))}
+        </div>
       </Body>
     </Page>
   );
