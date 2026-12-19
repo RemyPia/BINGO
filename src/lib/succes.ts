@@ -10,6 +10,9 @@ export const SUCCES = [
       { code: "presse", emoji: "🥇", nom: "Pressé d'en finir", condition: "Premier à rendre sa liste" },
       { code: "dernieres_volontes", emoji: "⏰", nom: "Dernières volontés", condition: "Liste rendue dans les dernières 24 h" },
       { code: "cumulard", emoji: "🧮", nom: "Cumulard", condition: "5 bonus de sélection sur la même liste" },
+      { code: "ehpad", emoji: "🧓", nom: "EHPAD", condition: "Âge moyen de ta liste au-dessus de 80 ans" },
+      { code: "kamikaze", emoji: "🪂", nom: "Kamikaze", condition: "Âge moyen de ta liste sous 50 ans" },
+      { code: "necromancien", emoji: "🧟", nom: "Nécromancien", condition: "3 Zombies dans ta liste" },
     ],
   },
   {
@@ -32,8 +35,14 @@ export const SUCCES = [
       { code: "parti_trop_tot", emoji: "🥀", nom: "Parti trop tôt", condition: "Un mort de moins de 40 ans" },
       { code: "grand_ecart", emoji: "🤸", nom: "Grand écart", condition: "50 ans d'écart entre deux morts" },
       { code: "tour_du_monde", emoji: "🌍", nom: "Tour du monde", condition: "Des morts de 5 nationalités" },
-      { code: "loi_des_series", emoji: "🎳", nom: "Loi des séries", condition: "3 décès en 30 jours" },
+      { code: "loi_des_series", emoji: "🔁", nom: "Loi des séries", condition: "3 décès en 30 jours" },
       { code: "spare", emoji: "✌️", nom: "Spare", condition: "Deux morts cités d'affilée sur ta liste" },
+      { code: "strike", emoji: "🎳", nom: "Strike", condition: "Trois morts cités d'affilée sur ta liste" },
+      { code: "double", emoji: "👥", nom: "Doublé", condition: "Deux de tes candidats meurent le même jour" },
+      { code: "bon_anniversaire", emoji: "🎂", nom: "Bon anniversaire", condition: "Un candidat meurt le jour de son anniversaire" },
+      { code: "sur_le_fil", emoji: "🏁", nom: "Sur le fil", condition: "Un décès le 31 décembre" },
+      { code: "tir_groupe", emoji: "🎯", nom: "Tir groupé", condition: "3 morts de la même catégorie" },
+      { code: "cocorico", emoji: "🐓", nom: "Cocorico", condition: "5 morts français" },
       { code: "jackpot", emoji: "💰", nom: "Jackpot", condition: "50 points ou plus sur un seul décès" },
       { code: "tout_ca_pour_ca", emoji: "🥜", nom: "Tout ça pour ça", condition: "Un décès qui rapporte moins de 2 points" },
     ],
@@ -46,6 +55,9 @@ export const SUCCES = [
       { code: "voeu_exauce", emoji: "🕯️", nom: "Vœu exaucé", condition: "Crève, salaud.e ! réussi" },
       { code: "bons_comptes", emoji: "🤝", nom: "Les bons comptes", condition: "Les deux Complicités ont payé" },
       { code: "coup_de_poignard", emoji: "🗡️", nom: "Coup de poignard", condition: "Le Jeand'O a touché sa cible" },
+      { code: "cheh", emoji: "😈", nom: "Cheh !", condition: "Un vote Cheh gagné sur un de tes candidats" },
+      { code: "increvable", emoji: "🧱", nom: "Increvable", condition: "Ton Crève, salaud.e ! n'a pas marché" },
+      { code: "complice_malgre_lui", emoji: "🎁", nom: "Complice malgré lui", condition: "Quelqu'un a gagné des points grâce à une Complicité sur ton candidat" },
     ],
   },
   {
@@ -66,4 +78,4 @@ export type SuccesCode = SuccesDef["code"];
 export const TOUS_LES_SUCCES: SuccesDef[] = SUCCES.flatMap((g): SuccesDef[] => [...g.succes]);
 
 /** Dernier changement de règle des succès : ils se recalculent à la première visite d'un admin après cet instant (prévoir le temps du déploiement). */
-export const SUCCES_MAJ = "2026-12-19T23:45:00Z";
+export const SUCCES_MAJ = "2026-12-20T00:15:00Z";

@@ -113,7 +113,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 
 ## Succès
 
-28 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
+40 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
 
 - Noms, emojis et conditions affichées : `src/lib/succes.ts`. Règles : `computeAchievements()` (`src/lib/scoring/achievements.ts`), fonction pure testée comme le moteur de points.
 - Enregistrés dans `achievements` (migration `20261217000009_succes.sql`) à chaque recalcul des points et à chaque validation ou refus de liste. Un décès corrigé ou supprimé retire donc les succès qui en dépendaient.
@@ -126,7 +126,15 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
 | Tour du monde | Double nationalité : une seule retenue par mort, comme pour Auberge espagnole |
-| Spare | Parmi les morts cités (sur au moins une liste), deux décès confirmés de la saison qui se suivent, tous deux sur la liste du joueur. Un mort que personne n'avait ne compte pas ; un mort cité par d'autres, entre les deux, casse la série. Deux morts le même jour comptent comme qui se suivent |
+| Spare, Strike | Parmi les morts cités (sur au moins une liste), deux (Spare) ou trois (Strike) décès confirmés de la saison qui se suivent, tous sur la liste du joueur. Un mort que personne n'avait ne compte pas ; un mort cité par d'autres, entre deux, casse la série. Deux morts le même jour comptent comme qui se suivent |
+| EHPAD, Kamikaze | Âge moyen de toute la liste (Zombies compris) au début de la saison, comme la tuile « Âge moyen des listes » des Stats : plus de 80 ans / moins de 50 ans. Attribué une fois la liste validée |
+| Nécromancien | 3 candidats déjà morts avant la saison (Zombies) dans la liste. Attribué une fois la liste validée |
+| Bon anniversaire | Le candidat meurt le jour de son propre anniversaire (à ne pas confondre avec l'événement Envoie KDO, l'anniversaire du joueur) |
+| Tir groupé | Catégorie choisie par le joueur dans Ma liste, sinon celle de la fiche |
+| Cocorico | Binational : la nationalité retenue par le joueur ; sans choix, il compte s'il est aussi français |
+| Cheh ! | Vote Cheh gagné sur un décès d'un candidat de sa liste |
+| Increvable | Crève, salaud.e ! dont le candidat a fini l'année : attribué après la fin de la saison |
+| Complice malgré lui | Pour le joueur qui avait le candidat, quand la Complicité d'un autre a rapporté des points |
 | Jackpot, Tout ça pour ça | Total gagné sur le décès, jokers et événements spéciaux compris (un Bernadette réussi donne donc aussi le Jackpot) |
 | Sur le trône | À partir du premier décès de la saison : avant, le classement ne tient qu'aux bonus de sélection |
 | Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |

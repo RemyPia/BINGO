@@ -36,10 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("28 succès, sans code en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(28);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(28);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([3, 7, 9, 5, 4]);
+  it("40 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(40);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(40);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(40);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([6, 7, 15, 8, 4]);
   });
 });
 
@@ -120,7 +121,7 @@ describe("les décès", () => {
     });
 
     it("une ligne de Zombies seuls ne donne rien", () => {
-      expect(go([5, 6, 7, 8], [])).toEqual({});
+      expect(go([5, 6, 7, 8], [])).toEqual({ necromancien: "2027-01-01" });
       expect(go([5, 6, 7, 8], [1]).quine).toBeUndefined();
     });
   });
@@ -154,6 +155,63 @@ describe("tableau de chasse", () => {
   it("Loi des séries : 3 décès en 30 jours", () => {
     expect(withDeaths([1, 6, 11], 15).loi_des_series).toBe("2027-02-04");
     expect(withDeaths([1, 6, 11], 16).loi_des_series).toBeUndefined();
+  });
+
+  it("EHPAD, Kamikaze, Nécromancien : âge moyen au début de la saison", () => {
+    const go = (births: string[], zombies = 0) =>
+      run({
+        personalities: births.map((b, i) => person(`x${i}`, b)),
+        selections: births.map((_, i) => sel("zoe", `x${i}`, i + 1)),
+        events: Array.from({ length: zombies }, (_, i) => death(`x${i}`, "2022-05-01")),
+      }).zoe;
+    expect(go(["1940-01-01", "1950-01-01"]).ehpad).toBe("2027-01-01");
+    expect(go(["1946-01-01", "1948-01-01"]).ehpad).toBeUndefined();
+    expect(go(["1980-01-01", "1976-01-01"]).kamikaze).toBe("2027-01-01");
+    expect(go(["1977-01-01", "1977-01-01"]).kamikaze).toBeUndefined();
+    expect(go(["1950-01-01", "1950-01-01", "1950-01-01"], 3).necromancien).toBe("2027-01-01");
+    expect(go(["1950-01-01", "1950-01-01", "1950-01-01"], 2).necromancien).toBeUndefined();
+  });
+
+  it("Strike : trois morts cités d'affilée sur sa liste", () => {
+    const go = (events: DeathEvent[]) =>
+      run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("zoe", "p3", 3), sel("tonton", "p4", 1)], events }).zoe;
+    expect(go([death("p1", "2027-02-01"), death("p9", "2027-02-15"), death("p2", "2027-03-01"), death("p3", "2027-04-01")]).strike).toBe("2027-04-01");
+    expect(go([death("p1", "2027-02-01"), death("p4", "2027-02-15"), death("p2", "2027-03-01"), death("p3", "2027-04-01")]).strike).toBeUndefined();
+  });
+
+  it("Doublé, Bon anniversaire, Sur le fil", () => {
+    const go = (events: DeathEvent[]) => run({ personalities: twenty, selections: zoeList, events }).zoe;
+    expect(go([death("p1", "2027-03-10"), death("p2", "2027-03-10")]).double).toBe("2027-03-10");
+    expect(go([death("p1", "2027-03-10"), death("p2", "2027-03-11")]).double).toBeUndefined();
+    expect(go([death("p1", "2027-01-01")]).bon_anniversaire).toBe("2027-01-01");
+    expect(go([death("p1", "2027-01-02")]).bon_anniversaire).toBeUndefined();
+    expect(go([death("p1", "2027-12-31")]).sur_le_fil).toBe("2027-12-31");
+    expect(go([death("p1", "2027-12-30")]).sur_le_fil).toBeUndefined();
+  });
+
+  it("Tir groupé : la catégorie choisie par le joueur compte", () => {
+    const people = ["a", "b", "c"].map((id) => person(id));
+    const go = (lastCategory: string | null) =>
+      run({
+        personalities: people,
+        selections: [sel("zoe", "a", 1), sel("zoe", "b", 2), { ...sel("zoe", "c", 3), categoryId: lastCategory }],
+        events: people.map((p, i) => death(p.id, `2027-0${i + 1}-15`)),
+      }).zoe;
+    expect(go(null).tir_groupe).toBe("2027-03-15");
+    expect(go("c2").tir_groupe).toBeUndefined();
+  });
+
+  it("Cocorico : 5 morts français, binational selon la nationalité retenue", () => {
+    const go = (last: Partial<Selection>) => {
+      const people = [...Array.from({ length: 4 }, (_, i) => person(`f${i}`)), person("bi", "1950-01-01", ["FR", "BE"])];
+      return run({
+        personalities: people,
+        selections: people.map((p, i) => ({ ...sel("zoe", p.id, i + 1), ...(p.id === "bi" ? last : {}) })),
+        events: people.map((p, i) => death(p.id, `2027-0${i + 1}-10`)),
+      }).zoe.cocorico;
+    };
+    expect(go({})).toBe("2027-05-10");
+    expect(go({ nationality: "BE" })).toBeUndefined();
   });
 
   it("Spare : deux morts cités d'affilée sur sa liste", () => {
@@ -204,6 +262,27 @@ describe("jokers", () => {
     const js: Joker[] = ["p3", "p4"].map((p) => ({ userId: "zoe", type: "complicite", targetSelectionId: `tonton-${p}` }));
     expect(go(js, [death("p3", "2027-03-10")]).zoe.bons_comptes).toBeUndefined();
     expect(go(js, [death("p3", "2027-03-10"), death("p4", "2027-04-10")]).zoe.bons_comptes).toBe("2027-04-10");
+  });
+
+  it("Cheh ! : vote gagné sur son candidat", () => {
+    expect(go([], [death("p1", "2027-03-10", { cheh: { yes: 2, no: 0 } })]).zoe.cheh).toBe("2027-03-10");
+    expect(go([], [death("p1", "2027-03-10", { cheh: { yes: 1, no: 1 } })]).zoe.cheh).toBeUndefined();
+    expect(go([], [death("p1", "2027-03-10", { cheh: { yes: 2, no: 0 } })]).tonton.cheh).toBeUndefined();
+  });
+
+  it("Increvable : le Crève a raté, à la fin de la saison", () => {
+    const j: Joker = { userId: "zoe", type: "creve", targetSelectionId: "zoe-p1" };
+    expect(run({ personalities: twenty, selections: [sel("zoe", "p1", 1)], jokers: [j], today: "2028-01-01" }).zoe.increvable).toBe("2027-12-31");
+    expect(run({ personalities: twenty, selections: [sel("zoe", "p1", 1)], jokers: [j] }).zoe.increvable).toBeUndefined();
+    expect(go([j], [death("p1", "2027-03-10")]).zoe.increvable).toBeUndefined();
+  });
+
+  it("Complice malgré lui : pour celui qui avait le candidat", () => {
+    const j: Joker = { userId: "zoe", type: "complicite", targetSelectionId: "tonton-p3" };
+    const r = go([j], [death("p3", "2027-03-10")]);
+    expect(r.tonton.complice_malgre_lui).toBe("2027-03-10");
+    expect(r.zoe.complice_malgre_lui).toBeUndefined();
+    expect(go([j], []).tonton.complice_malgre_lui).toBeUndefined();
   });
 
   it("Coup de poignard : seulement au décès, pour l'auteur du Jeand'O", () => {

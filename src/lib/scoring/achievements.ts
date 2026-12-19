@@ -4,7 +4,7 @@
 import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
 import { asListed, distinctNationalities } from "./criteria";
-import { ageAt, rank } from "./engine";
+import { ageAt, chehPassed, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
 /** Une liste rendue. `validated` : acceptée par un admin (sinon, encore à valider). */
@@ -81,6 +81,16 @@ export function computeAchievements(
     const codes = (line.detail.criteria as string[] | undefined) ?? [];
     if (codes.filter((c) => bonuses.has(c)).length >= 5) unlock(line.userId, "cumulard", submittedOn.get(line.userId) ?? season.start);
   }
+  // Âge des candidats au début de la saison, comme la tuile « Âge moyen des listes » des Stats (Zombies compris)
+  for (const userId of players) {
+    const mine = selections.filter((s) => s.userId === userId && people.has(s.personalityId));
+    if (!mine.length) continue;
+    const on = submittedOn.get(userId) ?? season.start;
+    const average = mine.reduce((sum, s) => sum + ageAt(people.get(s.personalityId)!.birthDate, season.start), 0) / mine.length;
+    if (average > 80) unlock(userId, "ehpad", on);
+    if (average < 50) unlock(userId, "kamikaze", on);
+    if (mine.filter((s) => zombies.has(s.personalityId)).length >= 3) unlock(userId, "necromancien", on);
+  }
 
   // 2. Les décès et le tableau de chasse
   const pointsOn = new Map<string, number>();
@@ -101,7 +111,8 @@ export function computeAchievements(
       .map((s) => {
         const event = eventByPerson.get(s.personalityId)!;
         const person = asListed(s, people.get(s.personalityId)!);
-        return { slot: s.slot, event, person, date: event.deathDate, age: ageAt(person.birthDate, event.deathDate) };
+        const category = s.categoryId ?? person.categoryId;
+        return { slot: s.slot, event, person, category, date: event.deathDate, age: ageAt(person.birthDate, event.deathDate) };
       })
       .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -130,17 +141,29 @@ export function computeAchievements(
       if (distinctNationalities(soFar.map((o) => o.person.nationalities)) >= 5) unlock(userId, "tour_du_monde", d.date);
       if (i >= 2 && daysBetween(dead[i - 2].date, d.date) <= 30) unlock(userId, "loi_des_series", d.date);
       if ((pointsOn.get(`${userId}:${d.event.id}`) ?? 0) < 2) unlock(userId, "tout_ca_pour_ca", d.date);
+      if (soFar.some((o) => o !== d && o.date === d.date)) unlock(userId, "double", d.date);
+      if (d.person.birthDate.slice(5) === d.date.slice(5)) unlock(userId, "bon_anniversaire", d.date);
+      if (d.date.slice(5) === "12-31") unlock(userId, "sur_le_fil", d.date);
+      if (d.category && soFar.filter((o) => o.category === d.category).length >= 3) unlock(userId, "tir_groupe", d.date);
+      // Double nationalité : celle choisie par le joueur, sinon le candidat compte s'il est aussi français
+      if (soFar.filter((o) => o.person.nationalities.includes("FR")).length >= 5) unlock(userId, "cocorico", d.date);
+      if (chehPassed(input, d.event)) unlock(userId, "cheh", d.date);
     });
   }
 
-  // Spare : parmi les morts cités (sur au moins une liste), deux qui se suivent sont tous deux sur la liste du joueur.
-  // Un mort que personne n'avait ne compte pas et ne casse pas la série.
+  // Spare et Strike : parmi les morts cités (sur au moins une liste), deux ou trois qui se suivent sont tous sur la liste
+  // du joueur. Un mort que personne n'avait ne compte pas et ne casse pas la série.
   const holdersOf = new Map<string, Set<string>>();
   for (const s of selections) holdersOf.set(s.personalityId, (holdersOf.get(s.personalityId) ?? new Set()).add(s.userId));
   const inOrder = events.filter((e) => holdersOf.has(e.personalityId)).sort((a, b) => a.deathDate.localeCompare(b.deathDate) || a.id.localeCompare(b.id));
   for (let i = 1; i < inOrder.length; i++) {
     const before = holdersOf.get(inOrder[i - 1].personalityId);
-    for (const userId of holdersOf.get(inOrder[i].personalityId) ?? []) if (before?.has(userId)) unlock(userId, "spare", inOrder[i].deathDate);
+    const twoBefore = i >= 2 ? holdersOf.get(inOrder[i - 2].personalityId) : undefined;
+    for (const userId of holdersOf.get(inOrder[i].personalityId) ?? []) {
+      if (!before?.has(userId)) continue;
+      unlock(userId, "spare", inOrder[i].deathDate);
+      if (twoBefore?.has(userId)) unlock(userId, "strike", inOrder[i].deathDate);
+    }
   }
 
   // 3. Jokers
@@ -149,6 +172,8 @@ export function computeAchievements(
     if (line.kind !== "joker" || !line.date) continue;
     if (line.detail.joker === "countdown") unlock(line.userId, "madame_irma", line.date);
     if (line.detail.joker === "creve" && !line.detail.survived) unlock(line.userId, "voeu_exauce", line.date);
+    if (line.detail.joker === "creve" && line.detail.survived) unlock(line.userId, "increvable", line.date);
+    if (line.detail.joker === "complicite" && line.points > 0 && typeof line.detail.holder === "string") unlock(line.detail.holder, "complice_malgre_lui", line.date);
     if (line.detail.joker === "complicite" && line.points > 0) paid.set(line.userId, [...(paid.get(line.userId) ?? []), line.date]);
   }
   for (const [userId, dates] of paid) if (dates.length >= 2) unlock(userId, "bons_comptes", dates.sort()[1]);
