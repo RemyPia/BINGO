@@ -6,7 +6,6 @@ import { z } from "zod";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { listEditable } from "@/lib/calendar";
 import { parisDay } from "@/lib/dates";
-import { isDemoMode } from "@/lib/demo";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +25,7 @@ async function context() {
   if (!part) {
     await supabase.from("season_participants").insert({ season_id: season.id, user_id: profile.id });
   }
-  const editable = listEditable(part?.list_status, season, await isDemoMode());
+  const editable = listEditable(part?.list_status, season);
   const closed = !editable && (!part || part.list_status === "draft" || part.list_status === "refused");
   return { profile, season, supabase, editable, closed };
 }

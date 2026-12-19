@@ -14,12 +14,11 @@ const future = (iso: string | null, now: number) => !!iso && new Date(iso).getTi
 
 /**
  * La liste peut-elle encore bouger ? Brouillon : jusqu'à la clôture des listes.
- * Refusée : jusqu'à la révélation, le temps de la corriger. Toujours en mode démo.
+ * Refusée : jusqu'à la révélation, le temps de la corriger.
  */
-export function listEditable(status: string | null | undefined, season: SeasonDates, demo: boolean, now = Date.now()): boolean {
+export function listEditable(status: string | null | undefined, season: SeasonDates, now = Date.now()): boolean {
   const st = status ?? "draft";
   if (st !== "draft" && st !== "refused") return false;
-  if (demo) return true;
   const limit = st === "draft" ? season.submission_deadline : season.reveal_at;
   return !limit || new Date(limit).getTime() > now;
 }

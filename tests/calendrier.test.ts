@@ -35,11 +35,10 @@ describe("calendrier 2027", () => {
   });
 
   it("liste figée à la clôture, corrigeable jusqu'à la révélation si refusée", () => {
-    expect(listEditable("draft", season, false, at("2026-12-31T22:59:00Z"))).toBe(true);
-    expect(listEditable("draft", season, false, at("2026-12-31T23:00:00Z"))).toBe(false);
-    expect(listEditable("refused", season, false, at("2027-01-01T12:00:00Z"))).toBe(true);
-    expect(listEditable("refused", season, false, at("2027-01-01T17:00:01Z"))).toBe(false);
-    expect(listEditable("submitted", season, false, at("2026-12-01T00:00:00Z"))).toBe(false);
-    expect(listEditable("draft", season, true, at("2027-02-01T00:00:00Z"))).toBe(true);
+    expect(listEditable("draft", season, at("2026-12-31T22:59:00Z"))).toBe(true);
+    expect(listEditable("draft", season, at("2026-12-31T23:00:00Z"))).toBe(false);
+    expect(listEditable("refused", season, at("2027-01-01T12:00:00Z"))).toBe(true);
+    expect(listEditable("refused", season, at("2027-01-01T17:00:01Z"))).toBe(false);
+    expect(listEditable("submitted", season, at("2026-12-01T00:00:00Z"))).toBe(false);
   });
 });
