@@ -70,6 +70,17 @@ export function matchNationalities(people: string[][]): Map<string, number> {
 /** Nombre maximum de nationalités représentées. */
 export const distinctNationalities = (people: string[][]) => matchNationalities(people).size;
 
+/** Prénom et nom d'un candidat, sans accents ni majuscules (Homophile). */
+export function nameParts(p: Personality): { first: string; last: string } {
+  const full = p.displayName.trim();
+  const last = (p.lastName ?? "").trim();
+  const words = full.split(/\s+/);
+  const first = last && full.toLowerCase().endsWith(last.toLowerCase()) && full.length > last.length
+    ? full.slice(0, full.length - last.length).trim()
+    : words.length > 1 ? words[0] : "";
+  return { first: normalizeName(first), last: normalizeName(last || (words.length > 1 ? words[words.length - 1] : "")) };
+}
+
 const categoriesOf = (e: ListEntry[]) => new Set(e.map(categoryOf).filter(Boolean));
 
 export const EVALUATORS: Record<string, Evaluator> = {
@@ -84,6 +95,11 @@ export const EVALUATORS: Record<string, Evaluator> = {
   cas_k: (e, p) => maxCount(e.map((x) => lastNameInitial(x.person)).filter(Boolean)) >= (p.min ?? 10),
   entresoi: (e, p) => categoriesOf(e).size > 0 && categoriesOf(e).size <= (p.max ?? 3),
   monomaniaque: (e, p) => categoriesOf(e).size > 0 && categoriesOf(e).size <= (p.max ?? 1),
+  homophile: (e, p) => {
+    const names = e.map((x) => nameParts(x.person));
+    const min = p.min ?? 10;
+    return maxCount(names.map((n) => n.first).filter(Boolean)) >= min || maxCount(names.map((n) => n.last).filter(Boolean)) >= min;
+  },
   zombie: (e, _p, ctx) => e.filter((x) => ctx.zombies?.has(x.person.id)).length,
   hipster: (e, _p, ctx) => !!ctx.lists && e.every((x) => ctx.lists!.holders.get(x.person.id) === 1),
   midi_zouzous: (e, _p, ctx) => !!ctx.lists?.youngest && e.some((x) => !ctx.zombies?.has(x.person.id) && x.person.birthDate === ctx.lists!.youngest),

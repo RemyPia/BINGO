@@ -18,12 +18,15 @@ const TEXTS: Record<string, (p: Params) => string> = {
   hipster: () => "Aucun.e de tes candidat.es n'est dans une autre liste",
   midi_zouzous: () => "Tu as le ou la plus jeune de toutes les listes",
   chiffres_lettres: () => "Tu as le ou la plus âgé.e de toutes les listes",
+  homophile: (p) => `Au moins ${p.min ?? 10} candidat.es qui partagent un même prénom ou un même nom`,
   // Événements spéciaux
   first_blood: () => "Tu as le premier décès de la partie",
   voiture_balai: () => "Tu as le dernier décès de la partie",
   trick_or_treat: () => "Le 31 octobre à 23h59, le ou la dernier.e à avoir marqué prend ces points au leader",
   lanterne_rouge: () => "Tu es en dernière position le 25 décembre à minuit",
   clitis_wood: () => "Par Normie de ta liste encore vivant.e à la fin de la partie",
+  death_note: () => "Tu as le plus de candidat.es mort.es à la fin de la partie (ex æquo : chacun.e marque)",
+  anonyme: () => "Un.e anonyme homonyme d'un.e de tes candidat.es meurt : prouve-le avec une coupure de presse. Une fois par liste, validé par un admin",
 };
 
 export const explain = (code: string, params: Params | undefined, description: string | null) => TEXTS[code]?.(params ?? {}) ?? description;
@@ -39,7 +42,7 @@ export function groupByCode<T extends { code: string }>(items: T[], groups: { ti
 
 export const CRITERIA_GROUPS = [
   { title: "Naissance", codes: ["millesime", "astrologie", "bonne_etoile"] },
-  { title: "Noms", codes: ["cas_k", "aptonymes", "alain_rey"] },
+  { title: "Noms", codes: ["cas_k", "homophile", "aptonymes", "alain_rey"] },
   { title: "Catégories", codes: ["panel", "monomaniaque", "entresoi"] },
   { title: "Nationalités", codes: ["auberge_espagnole", "nationalisme"] },
   { title: "Femmes, hommes", codes: ["girl_power", "boys_band"] },

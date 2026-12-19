@@ -169,7 +169,7 @@ export function GameRules({ data, wide = false }: { data: BaremeData; wide?: boo
             <Rule label={`🤝 Complicité (${data.complicitePerPlayer} par joueur.se)`} hint="Tu mises sur son ou sa candidat.e : en cas de décès, tu touches les mêmes points, bonus et malus compris" />
             <Rule
               label="¿ Syndrome Jeand'O"
-              hint={`Tu maudis son ou sa candidat.e en secret : en cas de décès, l'autre ne touche pas les points. ${data.jeandoMaxPerList} au maximum par liste, interdit sur un Bernadette ou une Complicité`}
+              hint={`Tu maudis son ou sa candidat.e en secret : en cas de décès, l'autre ne touche pas les points. ${data.jeandoMaxPerList} au maximum par liste, interdit sur une Complicité ou un Crève, salaud.e !`}
             />
           </Group>
         </Section>

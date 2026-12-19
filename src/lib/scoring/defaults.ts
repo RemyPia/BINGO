@@ -47,7 +47,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
     circumstance("iatrogenese", "Iatrogénèse", 2),
     circumstance("en_retard", "En retard", 2),
     circumstance("mourir_sur_scene", "Mourir sur scène", 4),
-    circumstance("darwin_award", "Darwin Award", 3),
+    circumstance("darwin_award", "David Carradine", 3),
     circumstance("hubris", "Hubris", 5),
     circumstance("trou_secu", "Trou de la sécu", 0.8, "aging"),
     { ...circumstance("evidence", "L'évidence même", 0.5), source: "auto_shared", params: { min: 2 } },
@@ -74,6 +74,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
     { code: "chiffres_lettres", label: "Des chiffres et des lettres", points: 1, evaluation: "auto", params: {} },
     { code: "entresoi", label: "Entresoi", points: 1, evaluation: "auto", params: { max: 3 } },
     { code: "monomaniaque", label: "Monomaniaque", points: 2, evaluation: "auto", params: { max: 1 } },
+    { code: "homophile", label: "Homophile", points: 3, evaluation: "auto", params: { min: 10 } },
   ],
   specialEvents: [
     { code: "first_blood", label: "First Blood", points: 5 },
@@ -82,5 +83,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
     { code: "trick_or_treat", label: "Trick or treat", points: 5 },
     { code: "lanterne_rouge", label: "Lanterne rouge", points: 5 },
     { code: "clitis_wood", label: "Clitis Wood", points: -5 },
+    { code: "death_note", label: "Death Note", points: 5 },
+    { code: "anonyme", label: "Anonyme mais pourtant", points: 5 },
   ],
 };

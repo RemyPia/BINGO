@@ -321,6 +321,16 @@ export function computeScores(input: ScoringInput): ScoringResult {
     }
   };
 
+  // Accordés par un admin (Anonyme mais pourtant) : une fois par joueur, le jour retenu
+  const granted = new Set<string>();
+  for (const a of input.specialAwards ?? []) {
+    const rule = specials.get(a.code);
+    const key = `${a.userId}:${a.code}`;
+    if (!rule || !participants.has(a.userId) || granted.has(key) || a.date < season.start || a.date > season.end) continue;
+    granted.add(key);
+    special(a.code, a.userId, rule.points, a.date);
+  }
+
   awardDay("first_blood", held[0]?.deathDate);
 
   // Trick or treat, le 31 octobre à 23h59 : les derniers à avoir marqué volent le leader
@@ -363,6 +373,14 @@ export function computeScores(input: ScoringInput): ScoringResult {
         points: rules.creveMalus,
         detail: { joker: "creve", survived: true },
       });
+    }
+
+    // Death Note : le plus de candidats morts dans l'année (ex æquo : tous)
+    const deathNote = specials.get("death_note");
+    if (deathNote) {
+      const ranking = rankingUntil(season.end);
+      const most = Math.max(0, ...ranking.map((r) => r.deathsCount));
+      if (most > 0) for (const r of ranking.filter((x) => x.deathsCount === most)) special("death_note", r.userId, deathNote.points, season.end, {}, { deaths: most });
     }
 
     // Clitis Wood : chaque Normie encore vivant coûte des points à ceux qui l'ont choisi

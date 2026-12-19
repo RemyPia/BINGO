@@ -457,6 +457,17 @@ describe("points de sélection 2027", () => {
     expect(run("IT")).toBe(0);
   });
 
+  it("Homophile : 10 candidats avec le même prénom ou le même nom", () => {
+    const named = (first: string, last: string, n: number) =>
+      makePeople(`h${first}${last}`, n).map((p) => ({ ...p, displayName: `${first} ${last}`, lastName: last }));
+    const rules = withCriteria("homophile");
+    expect(list(rules, [...named("Jean", "Dupont", 5), ...named("Jean", "Martin", 5), ...makePeople("x", 10)])).toBe(3);
+    expect(list(rules, [...named("Alice", "Ferrand", 5), ...named("Hugo", "Ferrand", 5), ...makePeople("x", 10)])).toBe(3);
+    expect(list(rules, [...named("Jean", "Dupont", 9), ...makePeople("x", 11)])).toBe(0);
+    // Prénom composé : « Jean-Pierre » n'est pas « Jean »
+    expect(list(rules, [...named("Jean-Pierre", "Bacri", 5), ...named("Jean", "Gabin", 5), ...makePeople("x", 10)])).toBe(0);
+  });
+
   it("le total est plafonné à 39", () => {
     expect(DEFAULT_RULE_SET.selectionCap).toBe(39);
   });
@@ -523,6 +534,25 @@ describe("événements spéciaux", () => {
     expect(run("lanterne_rouge", "2027-12-24", events)).toEqual({});
     expect(run("lanterne_rouge", "2027-12-25", events)).toEqual({ c: 5 });
     expect(run("lanterne_rouge", "2027-12-31", [...events, death("p3", "2027-12-28", { modifierCodes: ["deloyal"] })])).toEqual({ c: 5 });
+  });
+
+  it("Death Note : le plus de candidats morts, une fois l'année finie (ex æquo : tous)", () => {
+    expect(run("death_note", "2027-12-31", events)).toEqual({});
+    expect(run("death_note", "2028-01-01", events)).toEqual({ a: 5, b: 5 });
+    expect(run("death_note", "2028-01-01", events, { selections: [...selections, sel("sa2", "a", "p3")] , })).toEqual({ a: 5, b: 5 });
+    expect(run("death_note", "2028-01-01", [...events, death("p3", "2027-09-01")], { selections: [...selections.slice(0, 2), sel("sa2", "a", "p3")] })).toEqual({ a: 5 });
+    expect(run("death_note", "2028-01-01", [])).toEqual({});
+  });
+
+  it("Anonyme mais pourtant : accordé par un admin, une fois par joueur, à sa date", () => {
+    const specialAwards = [
+      { userId: "b", code: "anonyme", date: "2027-04-02" },
+      { userId: "b", code: "anonyme", date: "2027-05-02" },
+      { userId: "inconnu", code: "anonyme", date: "2027-04-02" },
+    ];
+    expect(run("anonyme", "2027-07-01", events, { specialAwards })).toEqual({ b: 5 });
+    const r = computeScores(baseInput({ ruleSet: only("anonyme"), participants: players, personalities: people, selections, events, specialAwards }));
+    expect(r.scores.find((x) => x.detail.special === "anonyme")?.date).toBe("2027-04-02");
   });
 
   it("Clitis Wood : -5 par Normie encore vivant, une fois l'année finie", () => {

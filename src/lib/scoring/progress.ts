@@ -2,7 +2,7 @@
 // où en est chaque critère, et quels candidats y comptent.
 
 import { explain } from "../explications";
-import { categoryOf, CROSS_LIST_CRITERIA, lastNameInitial, matchNationalities, type ListEntry } from "./criteria";
+import { categoryOf, CROSS_LIST_CRITERIA, lastNameInitial, matchNationalities, nameParts, type ListEntry } from "./criteria";
 import type { RuleSet } from "./types";
 
 const LIST_SIZE = 20;
@@ -76,6 +76,12 @@ const MEASURES: Record<string, Measurer> = {
   auberge_espagnole: (e, p) => {
     const taken = matchNationalities(e.map((x) => x.person.nationalities));
     return { entries: [...taken.values()].map((i) => e[i]), target: p.min ?? 12, keys: [...taken.keys()] };
+  },
+  // Même prénom ou même nom : le groupe le plus fourni des deux
+  homophile: (e, p) => {
+    const byFirst = biggest(e, p.min ?? 10, (x) => nameParts(x.person).first);
+    const byLast = biggest(e, p.min ?? 10, (x) => nameParts(x.person).last);
+    return byLast.entries.length >= byFirst.entries.length ? byLast : byFirst;
   },
   entresoi: (e, p) => atMost(e, p.max ?? 3),
   monomaniaque: (e, p) => atMost(e, p.max ?? 1),

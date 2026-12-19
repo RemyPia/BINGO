@@ -118,6 +118,14 @@ export interface AdminAward {
   awarded: boolean;
 }
 
+/** Événement spécial accordé par un admin (Anonyme mais pourtant : un homonyme anonyme est mort, coupure de presse à l'appui). */
+export interface SpecialAward {
+  userId: string;
+  code: string;
+  /** Jour où les points tombent. */
+  date: string;
+}
+
 export interface ScoringInput {
   ruleSet: RuleSet;
   chehMode: "vote" | "admin";
@@ -128,6 +136,8 @@ export interface ScoringInput {
   /** Décès confirmés uniquement. */
   events: DeathEvent[];
   adminAwards: AdminAward[];
+  /** Événements spéciaux accordés par un admin (un par joueur et par code). */
+  specialAwards?: SpecialAward[];
   /** Nombre de catégories actives (pour le critère Panel). */
   categoriesCount: number;
   /** Calendrier de la saison, en jours de Paris (AAAA-MM-JJ). */

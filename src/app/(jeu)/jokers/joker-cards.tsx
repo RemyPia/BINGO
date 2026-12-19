@@ -72,7 +72,7 @@ export function JokerCards({
   photos: Record<string, string | null>;
   own: Option[];
   targets: TargetPlayer[];
-  /** Candidats qui portent un Bernadette ou une Complicité : interdits au Jeand'O. */
+  /** Candidats qui portent une Complicité ou un Crève, salaud.e ! : interdits au Jeand'O. */
   shielded: string[];
   rules: { countdown: number; creveBonus: number; creveMalus: number; complicites: number };
   deadlines: Record<JokerType, string | null>;

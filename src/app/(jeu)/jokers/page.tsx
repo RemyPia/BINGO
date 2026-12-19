@@ -38,7 +38,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
         .order("id"),
     ),
     supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
-    readAll(() => supabase.from("jokers").select("target_selection_id", { count: "exact" }).eq("season_id", season.id).in("type", ["countdown", "complicite"]).order("id")),
+    readAll(() => supabase.from("jokers").select("target_selection_id", { count: "exact" }).eq("season_id", season.id).in("type", ["complicite", "creve"]).order("id")),
     isDemoMode(),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));

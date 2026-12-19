@@ -295,7 +295,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   if (!ruleSet) return null;
 
   const start = parisDay(season.starts_at);
-  const [participants, selections, jokers, events, awards, categories, birthdays, earlier] = await Promise.all([
+  const [participants, selections, jokers, events, awards, specialAwards, categories, birthdays, earlier] = await Promise.all([
     supabase.from("season_participants").select("user_id, list_status, submitted_at").eq("season_id", season.id),
     readAll(() => supabase.from("selections").select("id, user_id, personality_id, category_id, nationality, is_insider, slot", { count: "exact" }).eq("season_id", season.id).order("id")),
     readAll(() => supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date", { count: "exact" }).eq("season_id", season.id).order("id")),
@@ -305,13 +305,14 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       .eq("season_id", season.id)
       .eq("status", "confirmed"),
     readAll(() => supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded", { count: "exact" }).eq("season_id", season.id).order("user_id").order("criterion_code")),
+    supabase.from("special_awards").select("user_id, code, awarded_on").eq("season_id", season.id),
     supabase.from("categories").select("id").eq("is_active", true),
     supabase.from("profiles").select("id, birth_date"),
     // Morts d'une saison précédente : Zombies s'ils sont encore dans une liste
     supabase.from("events").select("id, personality_id, death_date").neq("season_id", season.id).eq("status", "confirmed").lt("death_date", start),
   ]);
   // Sans les décès ou les listes au complet, un calcul effacerait ou fausserait les points
-  const failed = events.error ?? earlier.error ?? participants.error ?? selections.error ?? jokers.error ?? awards.error;
+  const failed = events.error ?? earlier.error ?? participants.error ?? selections.error ?? jokers.error ?? awards.error ?? specialAwards.error;
   if (failed) throw new Error(failed.message);
 
   // Seules les listes validées ou verrouillées comptent
@@ -403,6 +404,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         criterionCode: a.criterion_code,
         awarded: a.awarded,
       })),
+      specialAwards: (specialAwards.data ?? []).map((a) => ({ userId: a.user_id, code: a.code, date: a.awarded_on })),
       categoriesCount: (categories.data ?? []).length,
       season: { year: season.year, start, end: parisDay(season.ends_at) },
       today: parisDay(),
