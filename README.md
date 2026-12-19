@@ -24,27 +24,23 @@ Cette branche `v2` ne touche pas au site v1 en ligne.
 3. Copier `.env.example` en `.env.local` et remplir l'URL et la clé publishable du projet.
 4. `npm install` puis `npm run dev`.
 
-### Mode démo (phase de retours, actif par défaut)
+### Base de personnalités
 
-On s'inscrit sans le code du bingo et on choisit **Joueur** ou **Admin**. La connexion est la même que pour les vrais comptes.
-
-- Pour passer en fonctionnement normal : `update app_settings set demo_mode = false;`
-- Admin › **Base de personnalités** : refait la base depuis le navigateur de l'admin (voir ci-dessous).
-- Admin › **Démo** : `seed_demo()` crée 8 faux joueurs aux listes verrouillées et 11 décès dans leurs listes (âges variés, candidats partagés, Pas naturel, Cheh, Délit d'initié, Complicité, Jeando), passe la saison en cours, puis l'appli calcule le classement ; `clear_demo()` efface tout.
+Admin › **Autres outils** › **Base de personnalités** : refait la base depuis le navigateur de l'admin (voir ci-dessous). **Autres outils** donne aussi accès à « Anonyme mais pourtant ».
 
 ### Connexion : pseudo + code à 4 chiffres
 
 Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme dans Supabase (le fournisseur **Email** doit juste rester activé, comme par défaut).
 
 - La base crée le compte avec une adresse interne (`<id>@joueur.invalid`) et un mot de passe aléatoire renouvelé à chaque connexion : `create_player()`, `pin_login()` (migration `20261216000001_pseudo_pin.sql`).
-- Les codes sont dans `player_pins`, illisible par l'API ; seuls les admins les lisent, par `admin_player_pins()` (migration `20261217000001_codes_admin.sql`). En mode démo, tout le monde peut s'inscrire comme admin, donc voir les codes. 5 essais ratés bloquent le pseudo 5 min, puis 10, 20, 40 et 60 min.
+- Les codes sont dans `player_pins`, illisible par l'API ; seuls les admins les lisent, par `admin_player_pins()` (migration `20261217000001_codes_admin.sql`). 5 essais ratés bloquent le pseudo 5 min, puis 10, 20, 40 et 60 min.
 - Code oublié : Admin › Saison, joueurs et accès, colonne **Code**. Un « ? » se remplit à la prochaine connexion du joueur. Pseudo bloqué ou code inconnu : ⋯ › **Donner un nouveau code**. Chacun peut changer le sien dans Mon compte.
 - Supprimer un joueur : Admin › Saison, joueurs et accès › ⋯ › **Supprimer le joueur** (`delete_player()`, admins seulement, pas sur soi-même). Compte, liste, jokers et points sont effacés définitivement, les points des autres sont recalculés, le palmarès garde le nom.
 
 ### Premier compte et code d'accès
 
 - Le **tout premier compte créé devient admin**, sans code d'accès.
-- Ensuite, chaque inscription exige le code de la saison. En attendant l'écran admin, le régler dans le SQL Editor (code en majuscules) :
+- Ensuite, chaque inscription exige le code du bingo de la saison (prénom et nom aussi). Il se règle dans Admin › Saison, joueurs et accès, ou dans le SQL Editor (code en majuscules) :
   ```sql
   update seasons
   set registrations_open = true,
@@ -174,7 +170,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | L'évidence même + Normie | Se cumulent : ×0,15 (confirmé par Rémy le 17 déc.) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |
-| Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
+| Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités |
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'au 10 janvier avec la Complicité (premiers jokers, décidé par Rémy le 19 déc.) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |

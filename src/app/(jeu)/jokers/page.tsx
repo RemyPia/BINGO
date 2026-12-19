@@ -5,7 +5,6 @@ import { SeasonTabs } from "@/components/season-tabs";
 import { getPlayerJokers, getProfiles } from "@/lib/carton";
 import { getCurrentProfile, getListSeason, getOpenSeasons, getRuleSet, seasonFromParam } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
-import { isDemoMode } from "@/lib/demo";
 import { jokerDeadlines } from "@/lib/calendar";
 import { getCountdown } from "@/lib/game";
 import { getFullList } from "@/lib/lists";
@@ -28,7 +27,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     );
   }
   const supabase = await createClient();
-  const [played, { candidates }, ruleSet, { data: sels }, { data: events }, { data: shields }, demo] = await Promise.all([
+  const [played, { candidates }, ruleSet, { data: sels }, { data: events }, { data: shields }] = await Promise.all([
     getPlayerJokers(season.id, profile.id),
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
@@ -42,7 +41,6 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     ),
     supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
     readAll(() => supabase.from("jokers").select("target_selection_id", { count: "exact" }).eq("season_id", season.id).in("type", ["complicite", "creve"]).order("id")),
-    isDemoMode(),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const own: Option[] = candidates.filter((c) => !c.deathDate).map((c) => ({ id: c.selectionId!, label: c.name, photo: c.photo }));
@@ -92,7 +90,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
             complicites: rules?.complicitePerPlayer ?? 2,
           }}
           deadlines={deadlines}
-          jeandoOpensAt={!demo && complicitesOpen ? deadlines.complicite : null}
+          jeandoOpensAt={complicitesOpen ? deadlines.complicite : null}
           season={{ start: parisDay(season.starts_at), end: parisDay(season.ends_at) }}
         />
       </Body>

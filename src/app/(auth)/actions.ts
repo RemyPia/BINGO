@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { isDemoMode } from "@/lib/demo";
 import { lockedMessage, pinSchema, type PinResult } from "@/lib/pin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,7 +52,6 @@ const baseSchema = z.object({
   birth_date: birthDate,
   pin: pinSchema,
 });
-const demoSchema = baseSchema.extend({ role: z.enum(["user", "admin"]) });
 const signupSchema = baseSchema.extend({
   first_name: z.string().trim().min(1, "Prénom requis").max(40),
   last_name: z.string().trim().min(1, "Nom requis").max(60),
@@ -65,10 +63,9 @@ const SIGNUP_ERRORS: Record<string, string> = {
   invalid_access_code: "Code du bingo incorrect.",
 };
 
-/** Inscription. En mode démo : pas de code du bingo, et le rôle est choisi par le joueur. */
+/** Inscription : code du bingo, prénom, nom, pseudo, date d'anniversaire et code à 4 chiffres. */
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
-  const demo = await isDemoMode();
-  const parsed = (demo ? demoSchema : signupSchema).safeParse(Object.fromEntries(form));
+  const parsed = signupSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(form, parsed.error.issues[0].message);
   const d = parsed.data;
   const supabase = await createClient();
@@ -76,9 +73,9 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
     p_pseudo: d.pseudo,
     p_pin: d.pin,
     p_birth_date: d.birth_date,
-    ...("role" in d
-      ? { p_demo_role: d.role }
-      : { p_first_name: d.first_name, p_last_name: d.last_name, p_access_code: d.access_code }),
+    p_first_name: d.first_name,
+    p_last_name: d.last_name,
+    p_access_code: d.access_code,
   });
   if (error) return fail(form, SIGNUP_ERRORS[error.message] ?? "Inscription impossible. Réessaie.");
   if (!(await openSession(supabase, data as PinResult))) redirect("/connexion");

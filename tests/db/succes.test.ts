@@ -12,9 +12,9 @@ const write = (rows: object[]) => db.query(`select write_achievements($1, $2)`, 
 const seen = async () => (await db.query<{ k: string }>(`select pseudo || ':' || code k from achievements join profiles on profiles.id = user_id order by 1`)).rows.map((r) => r.k);
 
 beforeAll(async () => {
-  db = await createDb({ demo: true });
+  db = await createDb();
   season = (await db.query<{ id: string }>(`select id from seasons where year = 2027`)).rows[0].id;
-  await signUp(db, ADMIN, { pseudo: "Admin", demo_role: "admin" });
+  await signUp(db, ADMIN, { pseudo: "Admin", role: "admin" });
   await signUp(db, ZOE, { pseudo: "Zoé" });
   await signUp(db, TONTON, { pseudo: "Tonton" });
 }, 60_000);

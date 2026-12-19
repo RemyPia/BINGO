@@ -79,30 +79,3 @@ export function PinField({ label: text, visible }: { label: string; visible?: bo
     </label>
   );
 }
-
-const ROLES = [
-  { value: "user", label: "Joueur", on: "has-[:checked]:border-rose has-[:checked]:bg-rose has-[:checked]:text-[#160611]" },
-  { value: "admin", label: "Admin", on: "has-[:checked]:border-acide has-[:checked]:bg-acide has-[:checked]:text-[#0b1405]" },
-];
-
-/** Mode démo : on choisit d'être joueur ou admin. */
-export function RoleField() {
-  const values = useContext(Values);
-  const selected = values.role ?? "user";
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 font-label text-sm uppercase tracking-[.08em]">Rôle</legend>
-      <div className="grid grid-cols-2 gap-2.5">
-        {ROLES.map((r) => (
-          <label
-            key={r.value}
-            className={`btn cursor-pointer border-2 border-[rgba(120,140,220,.4)] bg-[rgba(8,11,32,.62)] text-os ${r.on} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose`}
-          >
-            <input type="radio" name="role" value={r.value} defaultChecked={selected === r.value} className="sr-only" />
-            {r.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}

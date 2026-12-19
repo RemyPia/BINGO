@@ -5,7 +5,7 @@ const ids = ["b", "c", "d", "e"].map((c) => `00000000-0000-0000-0000-00000000b00
 
 describe("date d'anniversaire à l'inscription", () => {
   it("est enregistrée sur le profil, et ignorée si illisible ou hors bornes", async () => {
-    const db = await createDb({ demo: true });
+    const db = await createDb();
     await signUp(db, ids[0], { pseudo: "Mortimer", birth_date: "1988-03-14" });
     await signUp(db, ids[1], { pseudo: "Sans date" });
     await signUp(db, ids[2], { pseudo: "Faux", birth_date: "1988-02-31" });

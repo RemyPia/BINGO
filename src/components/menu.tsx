@@ -23,8 +23,6 @@ export interface MenuProps {
   nextYear: number | null;
   unread: number;
   toValidate: number;
-  /** Phase de retours : lien vers « Données de démo » pour les admins. */
-  demo: boolean;
 }
 
 interface NavItem {
@@ -74,7 +72,7 @@ const Section = ({ children, admin = false }: { children: string; admin?: boolea
  * Entrées du menu, communes au menu latéral (desktop) et au panneau ☰ (mobile), en trois rubriques :
  * Ma partie (ce qui est à moi), La ligue (ce qui concerne tout le monde), Aide. Le carton est sur l'accueil.
  */
-export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, nextYear, toValidate, demo, onNavigate }: MenuProps & { onNavigate?: () => void }) {
+export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, nextYear, toValidate, onNavigate }: MenuProps & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const partie: NavItem[] = [{ href: "/accueil", label: "Accueil", icon: "accueil" }];
   // Ma liste : tant qu'elle n'est pas validée, ou celle de la saison à venir
@@ -97,8 +95,8 @@ export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, next
     { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
     { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
     ...(JOURNAL_VISIBLE ? [{ href: "/admin/journal", label: "Journal et export", icon: "journal" } satisfies NavItem] : []),
+    { href: "/admin", label: "Autres outils", icon: "outils", match: ["/admin/import", "/admin/anonyme"], exact: true },
   ];
-  if (demo) admin.push({ href: "/admin", label: "Données de démo", icon: "demo", match: ["/admin/import"], exact: true });
 
   const isActive = (it: NavItem) => {
     // « Ajouter un décès » a sa propre entrée : elle n'allume pas « Décès »

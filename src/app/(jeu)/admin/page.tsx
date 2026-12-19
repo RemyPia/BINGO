@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getCurrentProfile, getListSeason } from "@/lib/data";
+import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { DemoButtons } from "./demo-buttons";
 
 function Row({ href, children, badge }: { href: string; children: React.ReactNode; badge?: number }) {
   return (
@@ -18,29 +17,16 @@ function Row({ href, children, badge }: { href: string; children: React.ReactNod
 export default async function AdminPage() {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
-  const season = await getListSeason();
   const supabase = await createClient();
-  const [{ count: toValidate }, { count: people }] = await Promise.all([
-    season
-      ? supabase.from("season_participants").select("user_id", { count: "exact", head: true }).eq("season_id", season.id).eq("list_status", "submitted")
-      : Promise.resolve({ count: 0 }),
-    supabase.from("personalities").select("id", { count: "exact", head: true }),
-  ]);
+  const { count: people } = await supabase.from("personalities").select("id", { count: "exact", head: true });
   return (
     <Page>
-      <ScreenHeader title="Données de démo" />
+      <ScreenHeader title="Autres outils" />
       <Body className="d:max-w-[560px]">
         <div className="glass border-acide">
-          <Row href="/admin/listes" badge={toValidate ?? 0}>
-            Valider les listes
-          </Row>
           <Row href="/admin/anonyme">Anonyme mais pourtant</Row>
-          <Row href="/admin/import">Import Wikidata ({people ?? 0} personnalités)</Row>
+          <Row href="/admin/import">Base de personnalités ({(people ?? 0).toLocaleString("fr-FR")})</Row>
         </div>
-        <section className="flex flex-col gap-2">
-          <h2 className="titre text-jaune">Démo</h2>
-          <DemoButtons />
-        </section>
       </Body>
     </Page>
   );

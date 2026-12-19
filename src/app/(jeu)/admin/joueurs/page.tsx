@@ -5,7 +5,6 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getCurrentProfile, getCurrentSeason, getListSeason, getNextSeason, type Season } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
-import { DemoButtons } from "../demo-buttons";
 import { AccessCode, ArchiveButton, CreateSeason, DateRow, PlayerMenu } from "./controls";
 
 const LIST: Record<string, { label: string; cls: string }> = {
@@ -94,10 +93,6 @@ export default async function AdminJoueursPage() {
                 <CreateSeason year={(last?.year ?? new Date().getFullYear()) + 1} />
               </section>
             )}
-            <section className="flex flex-col gap-2 d:glass d:gap-3 d:px-6 d:pb-6 d:pt-[22px]">
-              <h2 className="titre text-jaune d:text-[22px]">Données de démo</h2>
-              <DemoButtons />
-            </section>
           </div>
 
           <section className="flex flex-col gap-2 d:glass d:gap-0">

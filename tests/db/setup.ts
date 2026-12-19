@@ -55,7 +55,10 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 `;
 
-export async function createDb({ demo = false }: { demo?: boolean } = {}) {
+/** Code du bingo de la saison 2027 dans les tests (inscriptions ouvertes). */
+export const TEST_CODE = "TEST";
+
+export async function createDb() {
   const db = await PGlite.create({ extensions: { pg_trgm, pgcrypto } });
   await db.exec(SUPABASE_STUB);
   const dir = join(process.cwd(), "supabase", "migrations");
@@ -67,17 +70,27 @@ export async function createDb({ demo = false }: { demo?: boolean } = {}) {
     }
   }
   await db.exec(GRANTS);
-  if (!demo) await db.exec(`update public.app_settings set demo_mode = false`);
+  await db.query(
+    `update public.seasons set registrations_open = true, access_code_hash = extensions.crypt($1, extensions.gen_salt('bf')) where year = 2027`,
+    [TEST_CODE],
+  );
   return db;
 }
 
-export async function signUp(db: PGlite, id: string, meta: Record<string, string>) {
+/** Inscription avec le code du bingo de test ; role: "admin" nomme le joueur admin juste après. */
+export async function signUp(db: PGlite, id: string, { role, ...meta }: Record<string, string>) {
   await asSuperuser(db);
   await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [
     id,
     `${id.slice(0, 4)}@test.fr`,
-    JSON.stringify(meta),
+    JSON.stringify({ access_code: TEST_CODE, ...meta }),
   ]);
+  // Le garde-fou des rôles ne laisse qu'un admin connecté nommer un admin : on le contourne ici.
+  if (role === "admin") {
+    await db.exec(`set session_replication_role = replica`);
+    await db.query(`update public.profiles set role = 'admin' where id = $1`, [id]);
+    await db.exec(`set session_replication_role = origin`);
+  }
 }
 
 export async function asUser(db: PGlite, id: string | null) {

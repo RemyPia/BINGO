@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
-import { asSuperuser, asUser, createDb } from "./setup";
+import { asSuperuser, asUser, createDb, TEST_CODE } from "./setup";
 
 type Result = { status: string; minutes?: number; email?: string; secret?: string };
 
@@ -13,9 +13,15 @@ async function asAnon() {
 async function create(pseudo: string, pin: string, extra: { code?: string; role?: string } = {}) {
   await asAnon();
   const { rows } = await db.query<{ r: Result }>(
-    `select create_player(p_pseudo => $1, p_pin => $2, p_birth_date => '1988-03-14', p_access_code => $3, p_demo_role => $4) r`,
-    [pseudo, pin, extra.code ?? null, extra.role ?? null],
+    `select create_player(p_pseudo => $1, p_pin => $2, p_birth_date => '1988-03-14', p_access_code => $3) r`,
+    [pseudo, pin, extra.code ?? TEST_CODE],
   );
+  if (extra.role === "admin") {
+    await asSuperuser(db);
+    await db.exec(`set session_replication_role = replica`);
+    await db.query(`update profiles set role = 'admin' where lower(pseudo) = lower($1)`, [pseudo.trim()]);
+    await db.exec(`set session_replication_role = origin`);
+  }
   return rows[0].r;
 }
 async function login(pseudo: string, pin: string) {
@@ -36,9 +42,9 @@ async function secretWorks(r: Result) {
   return rows[0]?.ok;
 }
 
-describe("pseudo + code à 4 chiffres (mode démo)", () => {
+describe("pseudo + code à 4 chiffres", () => {
   beforeEach(async () => {
-    db = await createDb({ demo: true });
+    db = await createDb();
   });
 
   it("crée le compte puis reconnecte le même joueur", async () => {
@@ -158,7 +164,7 @@ describe("pseudo + code à 4 chiffres (mode démo)", () => {
 
 describe("suppression d'un joueur par un admin", () => {
   beforeEach(async () => {
-    db = await createDb({ demo: true });
+    db = await createDb();
     await create("Chef", "1111", { role: "admin" });
     await create("Agathe", "2222");
     await create("Tom", "3333", { role: "admin" });
@@ -212,7 +218,7 @@ describe("suppression d'un joueur par un admin", () => {
   });
 });
 
-describe("inscription avec le code du bingo (hors démo)", () => {
+describe("inscription avec le code du bingo", () => {
   it("l'exige après le premier compte, qui devient admin, et ne le garde pas en clair", async () => {
     db = await createDb();
     await create("Chef", "1111");
@@ -220,9 +226,9 @@ describe("inscription avec le code du bingo (hors démo)", () => {
     await db.query(
       `update seasons set registrations_open = true, access_code_hash = extensions.crypt('MORT-2027', extensions.gen_salt('bf'))`,
     );
-    await expect(create("Agathe", "2222", { code: "FAUX", role: "admin" })).rejects.toThrow(/invalid_access_code/);
+    await expect(create("Agathe", "2222", { code: "FAUX" })).rejects.toThrow(/invalid_access_code/);
     await expect(create("Chef", "2222")).rejects.toThrow(/invalid_access_code/);
-    await create("Agathe", "2222", { code: "mort-2027", role: "admin" });
+    await create("Agathe", "2222", { code: "mort-2027" });
     await asSuperuser(db);
     const { rows } = await db.query(`select pseudo, role from profiles order by pseudo`);
     expect(rows).toEqual([

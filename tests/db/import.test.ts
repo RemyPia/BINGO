@@ -15,9 +15,9 @@ const load = (rows: unknown[]) => db.query<{ n: number }>(`select import_persona
 const names = async () => (await db.query<{ display_name: string }>(`select display_name from personalities order by 1`)).rows.map((r) => r.display_name);
 
 beforeAll(async () => {
-  db = await createDb({ demo: true });
-  await signUp(db, ADMIN, { pseudo: "Chef", demo_role: "admin" });
-  await signUp(db, JOUEUR, { pseudo: "Joueur", demo_role: "user" });
+  db = await createDb();
+  await signUp(db, ADMIN, { pseudo: "Chef", role: "admin" });
+  await signUp(db, JOUEUR, { pseudo: "Joueur" });
   await asSuperuser(db);
   await db.query(
     `insert into personalities (wikidata_id, display_name, name_normalized, birth_date, created_by, last_verified_at, description) values
