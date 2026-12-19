@@ -188,18 +188,25 @@ export async function getListMessage(season: Season, userId: string): Promise<st
   return (data?.message as string | undefined) ?? null;
 }
 
-/** Où en est la liste d'un joueur, en une ligne : « 14 / 20 · à rendre avant le 10 janvier ». */
-export async function getListSummary(season: Season, userId: string) {
+/** Avancement de la liste d'un joueur : statut, nombre de candidats, motif d'un refus. */
+export async function getListProgress(season: Season, userId: string) {
   const supabase = await createClient();
   const [{ data: part }, { count }] = await Promise.all([
-    supabase.from("season_participants").select("list_status").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
+    supabase.from("season_participants").select("list_status, rejection_reason").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     supabase.from("selections").select("id", { count: "exact", head: true }).eq("season_id", season.id).eq("user_id", userId),
   ]);
   const status = (part?.list_status as ListStatus) ?? "draft";
+  return { status, count: count ?? 0, revealed: isRevealed(status), rejectionReason: (part?.rejection_reason as string | null) ?? null };
+}
+export type ListProgress = Awaited<ReturnType<typeof getListProgress>>;
+
+/** Où en est la liste d'un joueur, en une ligne : « 14 / 20 · à rendre avant le 10 janvier ». */
+export async function getListSummary(season: Season, userId: string) {
+  const { status, count } = await getListProgress(season, userId);
   if (status === "submitted") return "Soumise, en attente de validation";
   if (isRevealed(status)) return "Validée";
   const limit = season.submission_deadline ? ` · à rendre avant le ${parisLabel(season.submission_deadline)}` : "";
-  return `${status === "refused" ? "Refusée, à corriger" : `${count ?? 0} / 20`}${limit}`;
+  return `${status === "refused" ? "Refusée, à corriger" : `${count} / 20`}${limit}`;
 }
 
 const toEntries = (candidates: Candidate[]): ListEntry[] =>

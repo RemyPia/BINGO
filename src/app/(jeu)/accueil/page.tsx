@@ -3,12 +3,13 @@ import { CartonView } from "@/components/carton";
 import { ChehBanner } from "@/components/cheh-banner";
 import { CountdownCard } from "@/components/countdown";
 import { InstallCard } from "@/components/install-app";
+import { ListProgressCard } from "@/components/list-progress";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
 import { getCarton } from "@/lib/carton";
 import { canSeeGame, getCurrentProfile, getCurrentSeason, getListSeason, getNextSeason, getOpenSeasons, getRanking, getRuleSet } from "@/lib/data";
 import { evolutionLabel, getCountdown, getOpenCheh, getRankEvolution } from "@/lib/game";
-import { getListSummary } from "@/lib/lists";
+import { getListProgress, getListSummary } from "@/lib/lists";
 
 export default async function AccueilPage() {
   const profile = await getCurrentProfile();
@@ -24,7 +25,7 @@ export default async function AccueilPage() {
   if (!(await canSeeGame())) return <NewPlayerHome />;
   const next = await getNextSeason();
   const ruleSetPromise = season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null);
-  const [{ items }, ranking, cheh, countdown, evo, nextList] = await Promise.all([
+  const [{ items, participant }, ranking, cheh, countdown, evo, nextList] = await Promise.all([
     getCarton(season, profile.id),
     getRanking(season.id),
     getOpenCheh(await getOpenSeasons(), profile.id),
@@ -32,6 +33,8 @@ export default async function AccueilPage() {
     getRankEvolution(season.id),
     next ? getListSummary(next, profile.id) : Promise.resolve(null),
   ]);
+  // Tant que sa liste n'est pas validée, pas de carton : l'avancement de la sélection, avec un accès à « Ma liste »
+  const listOpen = participant.status !== "validated" && participant.status !== "locked";
   const me = ranking.find((r) => r.user_id === profile.id);
   const isAdmin = profile.role === "admin";
 
@@ -77,10 +80,12 @@ export default async function AccueilPage() {
               {deadlineCard}
               {rankCard}
             </div>
-            {items.length === 0 ? (
-              <Link href="/ma-liste" className="btn btn-rose">
-                Composer ma liste
-              </Link>
+            {listOpen ? (
+              <ListProgressCard
+                year={season.year}
+                deadline={season.submission_deadline}
+                progress={{ status: participant.status, count: items.length, revealed: false, rejectionReason: participant.rejectionReason }}
+              />
             ) : (
               <CartonView items={items} label="Mon carton" />
             )}
@@ -131,8 +136,7 @@ export default async function AccueilPage() {
 async function NewPlayerHome() {
   const profile = await getCurrentProfile();
   const season = (await getListSeason())!;
-  const [summary, countdown] = await Promise.all([getListSummary(season, profile.id), getCountdown(season, profile.id, 2)]);
-  const cta = summary.startsWith("0 / 20") ? "Composer ma liste" : summary.includes("/ 20") ? "Continuer ma liste" : "Voir ma liste";
+  const [progress, countdown] = await Promise.all([getListProgress(season, profile.id), getCountdown(season, profile.id, 2)]);
   return (
     <main className="d:px-12 d:pt-8">
       <div className="mx-auto flex w-full flex-col d:max-w-[620px] d:gap-6">
@@ -140,20 +144,10 @@ async function NewPlayerHome() {
         <div className="flex flex-col gap-3 px-5 pt-3.5 d:gap-5 d:px-0 d:pt-0">
           <InstallCard />
           {countdown && countdown.href !== "/jokers" && <CountdownCard countdown={countdown} />}
-          <Link href="/ma-liste" className="glass ligne-lien flex min-h-[70px] items-center gap-2.5 border-rose px-3.5 py-2 d:px-6">
-            <span className="min-w-0 flex-1">
-              <span className="block font-label text-[13px] uppercase tracking-[.06em] text-gris">Ma liste {season.year}</span>
-              <span className="block text-[15px] font-bold">{summary}</span>
-            </span>
-            <span className="text-[13px] text-gris">›</span>
-          </Link>
+          <ListProgressCard year={season.year} deadline={season.submission_deadline} progress={progress} />
           <p className="px-1 text-sm leading-snug text-[#C9C3B6]">
-            Le classement, les stats et les listes des autres joueurs s&apos;ouvriront quand un admin aura validé ta liste. Ta planche de bingo sera alors tirée au
-            hasard.
+            Le classement, les stats et les listes des autres joueurs s&apos;ouvriront quand un admin aura validé ta liste.
           </p>
-          <Link href="/ma-liste" className="btn btn-rose">
-            {cta}
-          </Link>
           <Link href="/regles" className="btn btn-contour">
             Règles du jeu
           </Link>
