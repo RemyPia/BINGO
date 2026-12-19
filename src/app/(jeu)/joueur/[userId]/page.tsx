@@ -26,7 +26,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const season = await seasonFromParam((await props.searchParams).saison, current);
   const supabase = await createClient();
 
-  const { data: player } = await supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, birth_date").eq("id", userId).maybeSingle();
+  const { data: player } = await supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path").eq("id", userId).maybeSingle();
   if (!player) notFound();
   const me = player.id === profile.id;
   const fullName = shortName(player.first_name, player.last_name, "");
@@ -84,16 +84,16 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
           <div className="contents d:sticky d:top-6 d:flex d:flex-col d:gap-4">
             <section className="flex items-center gap-3.5 d:glass d:flex-col d:gap-2.5 d:px-6 d:py-[26px] d:text-center">
               <span className="d:hidden">
-                <Avatar pseudo={player.pseudo} url={player.avatar_path} size={56} />
+                <Avatar pseudo={player.pseudo} url={player.avatar_path} size={96} />
               </span>
               <span className="hidden d:block">
-                <Avatar pseudo={player.pseudo} url={player.avatar_path} size={96} />
+                <Avatar pseudo={player.pseudo} url={player.avatar_path} size={160} />
               </span>
               <span className="min-w-0 flex-1 d:flex d:flex-col d:items-center d:gap-2.5">
                 <span className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</span>
-                {(fullName || me || player.birth_date) && (
+                {(fullName || me) && (
                   <span className="text-[13px] text-gris d:text-sm">
-                    {[fullName, me ? "C'est toi" : "", player.birth_date ? `Né(e) le ${formatBirthDate(player.birth_date)}` : ""].filter(Boolean).join(" · ")}
+                    {[fullName, me ? "C'est toi" : ""].filter(Boolean).join(" · ")}
                   </span>
                 )}
               </span>
@@ -157,8 +157,3 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   );
 }
 
-/** « 14 mars 1988 » à partir d'une date AAAA-MM-JJ. */
-function formatBirthDate(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-}
