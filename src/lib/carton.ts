@@ -19,6 +19,8 @@ export interface PlayerJoker {
   predictedDate: string | null;
   /** Jeand'O dont le candidat vit encore : à ne montrer que dans « Mes jokers » de son auteur. */
   secret: boolean;
+  /** Date du décès confirmé du candidat, s'il est mort pendant la saison. */
+  deathDate: string | null;
 }
 
 /** Identifiant du dernier calcul des points de la saison. */
@@ -161,14 +163,14 @@ export async function getPlayerJokers(seasonId: string, userId: string): Promise
     predicted_date: string | null;
     selections: { user_id: string; personality_id: string; personalities: { display_name: string } } | null;
   }[];
-  const cursed = rows.filter((j) => j.type === "jeando").map((j) => j.selections?.personality_id).filter((x): x is string => !!x);
+  const targets = [...new Set(rows.map((j) => j.selections?.personality_id).filter((x): x is string => !!x))];
   const [profiles, { data: deaths }] = await Promise.all([
     getProfiles([...new Set(rows.map((j) => j.selections?.user_id).filter((x): x is string => !!x))]),
-    cursed.length
-      ? supabase.from("events").select("personality_id").eq("season_id", seasonId).eq("status", "confirmed").in("personality_id", cursed)
-      : Promise.resolve({ data: [] as { personality_id: string }[] }),
+    targets.length
+      ? supabase.from("events").select("personality_id, death_date").eq("season_id", seasonId).eq("status", "confirmed").in("personality_id", targets)
+      : Promise.resolve({ data: [] as { personality_id: string; death_date: string }[] }),
   ]);
-  const dead = new Set((deaths ?? []).map((e) => e.personality_id as string));
+  const dead = new Map((deaths ?? []).map((e) => [e.personality_id as string, e.death_date as string]));
   const order: JokerType[] = ["countdown", "creve", "complicite", "jeando"];
   return rows
     .map((j) => {
@@ -184,6 +186,7 @@ export async function getPlayerJokers(seasonId: string, userId: string): Promise
         targetPlayerId: own ? null : target,
         predictedDate: j.predicted_date,
         secret: j.type === "jeando" && !dead.has(j.selections?.personality_id ?? ""),
+        deathDate: dead.get(j.selections?.personality_id ?? "") ?? null,
       };
     })
     .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));

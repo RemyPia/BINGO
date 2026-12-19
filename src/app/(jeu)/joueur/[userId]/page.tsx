@@ -1,21 +1,18 @@
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
-import { CartonView, JokerBadge } from "@/components/carton";
+import { CartonView } from "@/components/carton";
+import { PlayerJokersButton, type JokersLock } from "@/components/player-jokers";
 import { RANK_COLORS } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
-import { JOKER_LABEL } from "@/lib/carton-types";
-import { getCurrentProfile, getCurrentSeason, requireGameAccess, seasonFromParam } from "@/lib/data";
+import type { JokerType } from "@/lib/carton-types";
+import { jokerDeadlines } from "@/lib/calendar";
+import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess, seasonFromParam } from "@/lib/data";
+import { parisMoment } from "@/lib/dates";
 import { getAchievements } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
-
-const fmtDate = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-
-function jokerDetail(j: PlayerJoker) {
-  return j.type === "countdown" ? (j.predictedDate ? fmtDate(j.predictedDate) : "") : j.targetPlayer ? `chez ${j.targetPlayer}` : "";
-}
 
 export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const { userId } = await props.params;
@@ -44,16 +41,32 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
 
   // Les listes des autres restent secrètes jusqu'à la révélation (sauf pour un admin)
   const revealed = !!season.reveal_at && new Date(season.reveal_at) <= new Date();
-  const canSeeList = me || profile.role === "admin" || revealed;
+  const isAdmin = profile.role === "admin";
+  const canSeeList = me || isAdmin || revealed;
+  // Jokers des autres : cachés tant qu'on n'a pas posé ses premiers jokers, avant leur échéance (admin : toujours visibles)
+  const deadline = jokerDeadlines(season).complicite;
+  const checkLock = canSeeList && !me && !isAdmin && !(deadline && new Date(deadline) <= new Date());
 
-  const [{ data: rankRow }, carton, allJokers, unlocked] = await Promise.all([
+  const [{ data: rankRow }, carton, allJokers, unlocked, myJokers, ruleSet] = await Promise.all([
     supabase.from("current_ranking").select("rank, total_points, deaths_count").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     canSeeList ? getCarton(season, userId) : Promise.resolve(null),
     canSeeList ? getPlayerJokers(season.id, userId) : Promise.resolve([] as PlayerJoker[]),
     getAchievements(season.id, userId),
+    checkLock ? supabase.from("jokers").select("type").eq("season_id", season.id).eq("user_id", profile.id) : Promise.resolve({ data: [] as { type: JokerType }[] }),
+    checkLock && season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
   ]);
   // Un Jeand'O ne s'affiche qu'au décès, même sur le profil de son auteur (il le retrouve dans « Mes jokers »)
   const jokers = allJokers.filter((j) => !j.secret);
+  let lock: JokersLock | null = null;
+  if (checkLock) {
+    const count = (t: JokerType) => (myJokers.data ?? []).filter((j) => j.type === t).length;
+    const todo: JokersLock["todo"] = [
+      { type: "countdown", done: count("countdown"), total: 1 },
+      { type: "creve", done: count("creve"), total: 1 },
+      { type: "complicite", done: count("complicite"), total: ruleSet?.rules.complicitePerPlayer ?? 2 },
+    ];
+    if (!todo.every((t) => t.done >= t.total)) lock = { deadline: deadline ? parisMoment(deadline) : null, todo };
+  }
   const items = carton?.items ?? [];
   const deaths = rankRow?.deaths_count ?? items.filter((i) => i.dead).length;
   const rank = rankRow?.rank ?? null;
@@ -80,7 +93,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
       />
       <Body className="gap-2.5">
         <div className="contents d:grid d:grid-cols-[340px_minmax(0,620px)] d:items-start d:gap-7">
-          {/* Colonne gauche : fiche, stats, jokers */}
+          {/* Colonne gauche : fiche, stats */}
           <div className="contents d:sticky d:top-6 d:flex d:flex-col d:gap-4">
             <section className="flex items-center gap-3.5 d:glass d:flex-col d:gap-2.5 d:px-6 d:py-[26px] d:text-center">
               <span className="d:hidden">
@@ -109,44 +122,16 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
                 </div>
               ))}
             </section>
-
-            {jokers.length > 0 && (
-              <section className="glass hidden d:block">
-                <div className="px-4 pb-1.5 pt-4">
-                  <h2 className="titre">Jokers</h2>
-                </div>
-                {jokers.map((j) => (
-                  <div key={j.id} className="ligne flex min-h-14 items-center gap-3.5 px-4">
-                    <span className="w-[26px] text-center">
-                      <JokerBadge type={j.type} size={20} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="label block">{JOKER_LABEL[j.type]}</span>
-                      <span className="text-sm font-bold">{j.name}</span>
-                    </span>
-                    <span className="text-[13px] text-gris">{jokerDetail(j)}</span>
-                  </div>
-                ))}
-              </section>
-            )}
           </div>
 
           {/* Carton */}
           <div className="flex flex-col gap-2.5 d:gap-3.5">
-            {!canSeeList ? secret : items.length === 0 ? <p className="glass px-3.5 py-3 text-sm">Liste vide.</p> : <CartonView items={items} label={me ? "Mon carton" : `Carton de ${player.pseudo}`} />}
-
-            {/* Mobile : jokers en 3 cartes sous le carton */}
-            {jokers.length > 0 && (
-              <section className="grid grid-cols-3 gap-2 d:hidden">
-                {jokers.map((j) => (
-                  <div key={j.id} className="glass flex flex-col items-center justify-center gap-[3px] px-1.5 py-2.5 text-center">
-                    <JokerBadge type={j.type} size={22} />
-                    <span className="font-label text-xs uppercase tracking-[.06em] text-rose">{JOKER_LABEL[j.type]}</span>
-                    <span className="text-[13px] font-bold leading-tight">{j.name}</span>
-                    <span className="text-xs text-gris">{jokerDetail(j)}</span>
-                  </div>
-                ))}
-              </section>
+            {!canSeeList ? secret : items.length === 0 ? <p className="glass px-3.5 py-3 text-sm">Liste vide.</p> : (
+              <CartonView
+                items={items}
+                label={me ? "Mon carton" : `Carton de ${player.pseudo}`}
+                aside={<PlayerJokersButton pseudo={player.pseudo} me={me} viewerId={profile.id} jokers={jokers} lock={lock} />}
+              />
             )}
 
             {canSeeList && <SuccesJoueur unlocked={unlocked} me={me} />}

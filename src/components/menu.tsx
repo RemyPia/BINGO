@@ -84,7 +84,6 @@ export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, next
   const ligue: NavItem[] = [
     { href: "/classement", label: "Classement", icon: "classement", match: ["/classement", "/joueur"] },
     { href: "/stats", label: "Stats", icon: "stats" },
-    ...(listValidated || isAdmin ? [{ href: "/les-jokers", label: "Les jokers", icon: "lesJokers" } satisfies NavItem] : []),
     ...(seesGame ? [{ href: "/hall-of-fame", label: "Hall of Fame", icon: "hof" } satisfies NavItem] : []),
     ...(SAISONS_VISIBLES ? [{ href: "/saisons", label: "Saisons et palmarès", icon: "saisons" } satisfies NavItem] : []),
   ];

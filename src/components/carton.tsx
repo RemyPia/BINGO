@@ -139,7 +139,7 @@ export function CandidateList({ items, onOpen, potentialLabel = "PTS POT." }: { 
 }
 
 /** Deux boutons carrés (grille / lignes), centrés sous le carton ; l'actif en rose. */
-export function VueToggle({ list, setList }: { list: boolean; setList: (v: boolean) => void }) {
+export function VueToggle({ list, setList, className = "justify-center" }: { list: boolean; setList: (v: boolean) => void; className?: string }) {
   const btn = (active: boolean, label: string, icon: "grille" | "lignes", onClick: () => void) => (
     <button
       type="button"
@@ -152,21 +152,41 @@ export function VueToggle({ list, setList }: { list: boolean; setList: (v: boole
     </button>
   );
   return (
-    <div className="flex justify-center gap-1">
+    <div className={`flex gap-1 ${className}`}>
       {btn(!list, "Vue carton", "grille", () => setList(false))}
       {btn(list, "Vue liste", "lignes", () => setList(true))}
     </div>
   );
 }
 
-/** Carton + bascule carton / liste + panneau candidat. */
-export function CartonView({ items, label, panelActions }: { items: CandidateView[]; label?: string; panelActions?: (c: CandidateView) => ReactNode }) {
+/**
+ * Carton + bascule carton / liste + panneau candidat.
+ * Avec `aside` (profil joueur) : la bascule passe au-dessus du carton, à gauche, et `aside` à droite (bouton SES JOKERS).
+ */
+export function CartonView({
+  items,
+  label,
+  panelActions,
+  aside,
+}: {
+  items: CandidateView[];
+  label?: string;
+  panelActions?: (c: CandidateView) => ReactNode;
+  aside?: ReactNode;
+}) {
   const [list, setList] = useState(false);
   const [open, setOpen] = useState<CandidateView | null>(null);
+  const top = aside !== undefined;
   return (
     <div className="flex flex-col gap-2.5 d:gap-3.5">
+      {top && (
+        <div className="flex items-center justify-between gap-3">
+          <VueToggle list={list} setList={setList} className="justify-start" />
+          {aside}
+        </div>
+      )}
       {list ? <CandidateList items={items} onOpen={setOpen} /> : <CartonGrid items={items} onOpen={setOpen} label={label} />}
-      <VueToggle list={list} setList={setList} />
+      {!top && <VueToggle list={list} setList={setList} />}
       <Sheet open={!!open} onClose={() => setOpen(null)} label={open?.name ?? "Candidat"}>
         {open && <CandidatePanelContent c={open} actions={panelActions?.(open)} />}
       </Sheet>
