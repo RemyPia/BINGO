@@ -82,7 +82,7 @@ export function Podium({ ranking }: { ranking: RankRowData[] }) {
               style={{ background: p.bg, color: p.color }}
             >
               <span className="font-titre text-[34px] leading-none d:text-[44px]">{r.rank}</span>
-              <span className="line-clamp-2 text-xs font-bold leading-tight d:text-[15px]">{r.pseudo}</span>
+              <span className="line-clamp-2 font-titre text-base leading-[1.05] d:text-xl">{r.pseudo}</span>
               <span className="font-label text-[13px] tracking-[.06em] d:text-sm">{Number(r.total_points)} PTS</span>
             </span>
           </Link>
