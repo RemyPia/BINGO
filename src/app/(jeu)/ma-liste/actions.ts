@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { listEditable } from "@/lib/calendar";
 import { parisDay } from "@/lib/dates";
+import { countryCode } from "@/lib/countries";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -172,9 +173,11 @@ const createSchema = z.object({
   category_id: z.uuid("Catégorie requise"),
   country: z
     .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{2}$/, "Pays : code à 2 lettres (FR, BE…)"),
+    .transform((v, ctx) => {
+      const code = countryCode(v);
+      if (!code) ctx.addIssue({ code: "custom", message: "Pays inconnu : choisis-le dans la liste (ex. France, Belgique…)." });
+      return code ?? "";
+    }),
   is_insider: z.enum(["on"]).optional(),
   replace: z.string().optional(),
 });

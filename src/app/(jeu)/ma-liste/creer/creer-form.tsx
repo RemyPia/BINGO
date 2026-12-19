@@ -6,7 +6,17 @@ import { createCandidate } from "../actions";
 
 const label = "flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]";
 
-export function CreerForm({ categories, replace, insiderName }: { categories: Category[]; replace: string; insiderName?: string }) {
+export function CreerForm({
+  categories,
+  countries,
+  replace,
+  insiderName,
+}: {
+  categories: Category[];
+  countries: { code: string; name: string }[];
+  replace: string;
+  insiderName?: string;
+}) {
   const [state, action, pending] = useActionState(createCandidate, undefined);
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -25,20 +35,23 @@ export function CreerForm({ categories, replace, insiderName }: { categories: Ca
         Date de naissance
         <input name="birth_date" type="date" required className="champ normal-case tracking-normal" />
       </label>
-      <div className="grid grid-cols-2 gap-2.5">
-        <label className={label}>
-          Sexe
-          <select name="sex" className="champ normal-case tracking-normal" defaultValue="F">
-            <option value="F">Femme</option>
-            <option value="M">Homme</option>
-            <option value="X">Autre</option>
-          </select>
-        </label>
-        <label className={label}>
-          Pays
-          <input name="country" required maxLength={2} placeholder="FR" className="champ uppercase tracking-normal" />
-        </label>
-      </div>
+      <label className={label}>
+        Sexe
+        <select name="sex" className="champ normal-case tracking-normal" defaultValue="F">
+          <option value="F">Femme</option>
+          <option value="M">Homme</option>
+          <option value="X">Autre</option>
+        </select>
+      </label>
+      <label className={label}>
+        Pays
+        <input name="country" required list="pays-liste" placeholder="France" className="champ normal-case tracking-normal" autoComplete="off" />
+        <datalist id="pays-liste">
+          {countries.map((c) => (
+            <option key={c.code} value={c.name} />
+          ))}
+        </datalist>
+      </label>
       <label className={label}>
         Catégorie
         <select name="category_id" required className="champ normal-case tracking-normal" defaultValue="">
