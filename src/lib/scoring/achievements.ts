@@ -133,6 +133,15 @@ export function computeAchievements(
     });
   }
 
+  // Spare : deux décès de la saison qui se suivent (aucun autre mort entre les deux, cité ou non), tous deux sur la liste
+  const holdersOf = new Map<string, Set<string>>();
+  for (const s of selections) holdersOf.set(s.personalityId, (holdersOf.get(s.personalityId) ?? new Set()).add(s.userId));
+  const inOrder = [...events].sort((a, b) => a.deathDate.localeCompare(b.deathDate) || a.id.localeCompare(b.id));
+  for (let i = 1; i < inOrder.length; i++) {
+    const before = holdersOf.get(inOrder[i - 1].personalityId);
+    for (const userId of holdersOf.get(inOrder[i].personalityId) ?? []) if (before?.has(userId)) unlock(userId, "spare", inOrder[i].deathDate);
+  }
+
   // 3. Jokers
   const paid = new Map<string, string[]>();
   for (const line of result.scores) {

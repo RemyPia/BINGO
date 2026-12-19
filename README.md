@@ -113,7 +113,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 
 ## Succès
 
-27 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
+28 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
 
 - Noms, emojis et conditions affichées : `src/lib/succes.ts`. Règles : `computeAchievements()` (`src/lib/scoring/achievements.ts`), fonction pure testée comme le moteur de points.
 - Enregistrés dans `achievements` (migration `20261217000009_succes.sql`) à chaque recalcul des points et à chaque validation ou refus de liste. Un décès corrigé ou supprimé retire donc les succès qui en dépendaient.
@@ -126,6 +126,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
 | Tour du monde | Double nationalité : une seule retenue par mort, comme pour Auberge espagnole |
+| Spare | Deux décès confirmés de la saison qui se suivent, tous deux sur la liste du joueur. N'importe quel autre mort entre les deux (cité ou non) casse la série. Deux morts le même jour comptent comme qui se suivent |
 | Jackpot, Tout ça pour ça | Total gagné sur le décès, jokers et événements spéciaux compris (un Bernadette réussi donne donc aussi le Jackpot) |
 | Sur le trône | À partir du premier décès de la saison : avant, le classement ne tient qu'aux bonus de sélection |
 | Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |

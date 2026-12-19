@@ -36,10 +36,10 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("27 succès, sans code en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(27);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(27);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([3, 7, 8, 5, 4]);
+  it("28 succès, sans code en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(28);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(28);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([3, 7, 9, 5, 4]);
   });
 });
 
@@ -154,6 +154,16 @@ describe("tableau de chasse", () => {
   it("Loi des séries : 3 décès en 30 jours", () => {
     expect(withDeaths([1, 6, 11], 15).loi_des_series).toBe("2027-02-04");
     expect(withDeaths([1, 6, 11], 16).loi_des_series).toBeUndefined();
+  });
+
+  it("Spare : deux décès d'affilée, sans autre mort entre les deux", () => {
+    const go = (events: DeathEvent[]) => run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("tonton", "p2", 1)], events });
+    expect(go([death("p1", "2027-02-01"), death("p2", "2027-05-01")]).zoe.spare).toBe("2027-05-01");
+    // Un mort que personne n'avait, entre les deux, casse la série
+    expect(go([death("p1", "2027-02-01"), death("p9", "2027-03-01"), death("p2", "2027-05-01")]).zoe.spare).toBeUndefined();
+    expect(go([death("p1", "2027-02-01"), death("p2", "2027-05-01")]).tonton.spare).toBeUndefined();
+    // Un mort d'avant la saison ne compte pas
+    expect(go([death("p1", "2026-12-20"), death("p2", "2027-05-01")]).zoe.spare).toBeUndefined();
   });
 
   it("Jackpot et Tout ça pour ça", () => {
