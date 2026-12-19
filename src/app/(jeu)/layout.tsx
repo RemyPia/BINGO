@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AutoRecalc } from "@/components/auto-recalc";
+import { BottomBar } from "@/components/bottom-bar";
 import { InstallSheet } from "@/components/install-app";
 import type { MenuProps } from "@/components/menu";
 import { SideNav } from "@/components/side-nav";
@@ -72,7 +73,8 @@ export default async function JeuLayout({ children }: LayoutProps<"/">) {
     <>
       <SideNav {...menu} />
       <TopBar {...menu} />
-      <div className="pb-10 d:pb-14 d:pl-[260px]">{children}</div>
+      <div className="pb-[calc(104px+env(safe-area-inset-bottom))] d:pb-14 d:pl-[260px]">{children}</div>
+      <BottomBar seesGame={seesGame} listValidated={listValidated} isAdmin={isAdmin} unread={menu.unread} />
       <InstallSheet />
       {recalcDue && <AutoRecalc />}
     </>

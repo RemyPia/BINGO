@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CountdownCard } from "@/components/countdown";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SeasonTabs } from "@/components/season-tabs";
@@ -64,7 +65,16 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
 
   return (
     <Page>
-      <ScreenHeader title="Mes jokers" back="/accueil" backLabel="Accueil" />
+      <ScreenHeader
+        title="Mes jokers"
+        back="/accueil"
+        backLabel="Accueil"
+        right={
+          <Link href="/les-jokers" className="font-label text-[13px] uppercase tracking-[.08em] text-rose underline-offset-4 hover:underline">
+            Les jokers de tous →
+          </Link>
+        }
+      />
       <Body className="gap-2.5 pt-2 d:pt-0">
         <SeasonTabs path="/jokers" seasons={await getOpenSeasons()} year={season.year} />
         {countdown?.href === "/jokers" && <CountdownCard countdown={{ ...countdown, href: undefined }} />}

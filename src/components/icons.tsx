@@ -8,6 +8,7 @@ export const ICONS = {
   ajouter: "M12 5v14M5 12h14",
   demo: "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   jokers: "M7 3h10l3 4-8 14L4 7z M4 7h16 M10 3l2 4 2-4",
+  lesJokers: "M3 8l7-4 7 4-7 12zM3 8h14M14 4.6l7 3.4-6.4 11",
   succes: "M8 3l4 6 4-6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9.8 15.2l1.6 1.6 2.9-3.2",
   saisons: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   regles: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
