@@ -93,7 +93,7 @@ function Row({
             {c.isInsider && <span className="tag shrink-0 bg-acide text-[10px] text-[#0b1405]">Initié</span>}
           </span>
           <span className="block truncate text-[13px] text-gris">
-            {[`${c.age} ans`, fmtMult(c.multiplier), birthShort(c.birthDate), ...(several ? [] : c.countries.map(countryName))].join(" · ")}
+            {[`${c.age} ans`, birthShort(c.birthDate), ...(several ? [] : c.countries.map(countryName))].join(" · ")}
           </span>
         </span>
         <span className="shrink-0 font-label text-sm tracking-[.04em] text-rose">{fmtPts(c.potential)} PTS</span>
