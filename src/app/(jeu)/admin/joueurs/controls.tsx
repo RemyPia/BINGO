@@ -6,8 +6,8 @@ import { useState, useTransition } from "react";
 import { parisDay, parisLabel } from "@/lib/dates";
 import { archiveSeason, createNextSeason, deletePlayer, newAccessCode, resetPin, setRegistrations, setRole, setSeasonDate } from "./actions";
 
-export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: boolean; hasCode: boolean }) {
-  const [code, setCode] = useState<string | null>(null);
+export function AccessCode({ registrationsOpen, hasCode, initialCode }: { registrationsOpen: boolean; hasCode: boolean; initialCode: string | null }) {
+  const [code, setCode] = useState<string | null>(initialCode);
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(registrationsOpen);
   const [err, setErr] = useState<string | null>(null);
@@ -15,7 +15,7 @@ export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: 
   return (
     <div className="glass flex flex-col gap-3 px-3.5 py-3.5 d:border-0 d:bg-transparent d:p-0">
       <div className="flex gap-2.5">
-        <span className="champ flex flex-1 items-center font-titre text-[26px] tracking-[.04em] d:text-[30px]">{code ?? (hasCode ? "MORT-••••" : "Aucun code")}</span>
+        <span className="champ flex flex-1 items-center font-titre text-[26px] tracking-[.04em] d:text-[30px]">{code ?? (hasCode ? "••••" : "Aucun code")}</span>
         {code && (
           <button
             type="button"
@@ -27,7 +27,7 @@ export function AccessCode({ registrationsOpen, hasCode }: { registrationsOpen: 
           </button>
         )}
       </div>
-      {!code && hasCode && <p className="text-xs text-gris">Le code n&apos;est affiché qu&apos;au moment où tu le crées.</p>}
+      {!code && hasCode && <p className="text-xs text-gris">Code créé avant l&apos;affichage permanent : fais NOUVEAU CODE pour le voir.</p>}
       <button
         type="button"
         className="btn btn-contour"

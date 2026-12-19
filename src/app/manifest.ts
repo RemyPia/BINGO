@@ -6,6 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Bingo de la Mort",
     short_name: "Bingo",
+    description: "RIP cependant",
     lang: "fr",
     start_url: "/accueil",
     scope: "/",

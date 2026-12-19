@@ -36,12 +36,13 @@ export default async function AdminJoueursPage() {
   // Code d'accès et état des listes : saison à venir si elle est ouverte
   const season = await getListSeason();
   const supabase = await createClient();
-  const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }, { data: pins }] = await Promise.all([
+  const [{ data: players }, { data: seasonRow }, { data: parts }, { data: last }, { data: pins }, { data: accessCode }] = await Promise.all([
     supabase.from("profiles").select("id, pseudo, first_name, last_name, avatar_path, role").order("pseudo"),
     season ? supabase.from("seasons").select("access_code_hash").eq("id", season.id).single() : Promise.resolve({ data: null }),
     season ? supabase.from("season_participants").select("user_id, list_status").eq("season_id", season.id) : Promise.resolve({ data: [] }),
     supabase.from("seasons").select("year").order("year", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("admin_player_pins"),
+    season ? supabase.rpc("admin_access_code", { p_season_id: season.id }) : Promise.resolve({ data: null }),
   ]);
   const status = new Map((parts ?? []).map((p) => [p.user_id, p.list_status as string]));
   const codes = new Map(((pins ?? []) as { user_id: string; pin: string | null }[]).map((p) => [p.user_id, p.pin]));
@@ -72,7 +73,7 @@ export default async function AdminJoueursPage() {
               <>
                 <section className="flex flex-col gap-2 d:glass d:gap-4 d:px-6 d:pb-5 d:pt-[22px]">
                   <h2 className="titre d:text-[22px]">Code d&apos;accès{next ? ` · saison ${next.year}` : ""}</h2>
-                  <AccessCode key={season.id} registrationsOpen={season.registrations_open} hasCode={!!seasonRow?.access_code_hash} />
+                  <AccessCode key={season.id} registrationsOpen={season.registrations_open} hasCode={!!seasonRow?.access_code_hash} initialCode={(accessCode as string | null) ?? null} />
                 </section>
                 {next && calendar(next)}
                 {calendar(current)}

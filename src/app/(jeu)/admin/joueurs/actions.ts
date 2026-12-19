@@ -12,7 +12,7 @@ async function admin() {
   return { profile, supabase: await createClient() };
 }
 
-/** Nouveau code d'accès (affiché une seule fois : la base n'en garde qu'une empreinte). */
+/** Nouveau code d'accès, visible ensuite en permanence par les admins. */
 export async function newAccessCode() {
   const { supabase } = await admin();
   const season = await getListSeason();
