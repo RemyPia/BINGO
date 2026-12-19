@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
+import { PaysInput, PaysListe, type PaysOption } from "@/components/pays-field";
 import { searchPersons, type PersonHit } from "../deces/actions";
 import { mergeInto, saveFiche } from "./actions";
 
@@ -10,7 +11,7 @@ export interface FicheData {
   name: string;
   birthDate: string;
   deathDate: string;
-  countries: string;
+  countries: string[];
   categoryId: string;
   description: string;
   photo: string;
@@ -32,7 +33,17 @@ function Preview({ photo, x, y, w, h, label }: { photo: string; x: number; y: nu
   );
 }
 
-export function FicheForm({ data, categories, banner }: { data: FicheData; categories: { id: string; name: string }[]; banner?: React.ReactNode }) {
+export function FicheForm({
+  data,
+  categories,
+  countries,
+  banner,
+}: {
+  data: FicheData;
+  categories: { id: string; name: string }[];
+  countries: PaysOption[];
+  banner?: React.ReactNode;
+}) {
   const [state, action, pending] = useActionState(saveFiche, undefined);
   const [photo, setPhoto] = useState(data.photo);
   const [x, setX] = useState(data.focusX);
@@ -93,10 +104,15 @@ export function FicheForm({ data, categories, banner }: { data: FicheData; categ
                 Décès
                 <input name="death_date" type="date" defaultValue={data.deathDate} className="champ normal-case tracking-normal" />
               </label>
-              <label className={`${fld} col-span-2`}>
+              <label className={fld}>
                 Pays
-                <input name="countries" defaultValue={data.countries} placeholder="FR, BE" className="champ normal-case tracking-normal" />
+                <PaysInput name="country_1" list="pays-liste" options={countries} defaultCode={data.countries[0]} />
               </label>
+              <label className={fld}>
+                2e pays
+                <PaysInput name="country_2" list="pays-liste" options={countries} defaultCode={data.countries[1]} placeholder="Binational" />
+              </label>
+              <PaysListe id="pays-liste" options={countries} />
             </div>
             <label className={fld}>
               Catégorie

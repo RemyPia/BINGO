@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { countryOptions } from "@/lib/countries";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
@@ -45,12 +46,13 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
         <FicheForm
           banner={banner}
           categories={cats ?? []}
+          countries={countryOptions()}
           data={{
             id: p.id,
             name: p.display_name,
             birthDate: p.birth_date,
             deathDate: p.death_date ?? "",
-            countries: ((p.personality_nationalities ?? []) as { country_code: string }[]).map((n) => n.country_code).join(", "),
+            countries: ((p.personality_nationalities ?? []) as { country_code: string }[]).map((n) => n.country_code),
             categoryId: p.category_id ?? "",
             description: p.description ?? "",
             photo: p.photo_path ?? "",

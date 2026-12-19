@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { PaysInput, PaysListe, type PaysOption } from "@/components/pays-field";
 import type { Category } from "@/lib/lists";
 import { createCandidate } from "../actions";
 
@@ -13,7 +14,7 @@ export function CreerForm({
   insiderName,
 }: {
   categories: Category[];
-  countries: { code: string; name: string }[];
+  countries: PaysOption[];
   replace: string;
   insiderName?: string;
 }) {
@@ -45,12 +46,8 @@ export function CreerForm({
       </label>
       <label className={label}>
         Pays
-        <input name="country" required list="pays-liste" placeholder="France" className="champ normal-case tracking-normal" autoComplete="off" />
-        <datalist id="pays-liste">
-          {countries.map((c) => (
-            <option key={c.code} value={c.name} />
-          ))}
-        </datalist>
+        <PaysInput name="country" list="pays-liste" options={countries} required />
+        <PaysListe id="pays-liste" options={countries} />
       </label>
       <label className={label}>
         Catégorie

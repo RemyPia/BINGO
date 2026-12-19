@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { countryCode } from "@/lib/countries";
 import { getCurrentProfile, getOpenSeasons } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { normalizeName } from "@/lib/names";
@@ -31,11 +32,14 @@ export async function saveFiche(_: FicheState, form: FormData): Promise<FicheSta
   const seasons = await getOpenSeasons();
   // Un mort de la saison rapporte des points : il se saisit avec ses circonstances, pas ici
   if (death && deathChanged && seasons.length && death >= parisDay(seasons[0].starts_at)) return { error: "Mort pendant la saison : passe par « Ajouter un décès »." };
-  const codes = String(form.get("countries") ?? "")
-    .split(/[,/ ]+/)
-    .map((c) => c.trim().toUpperCase())
-    .filter((c) => /^[A-Z]{2}$/.test(c))
-    .slice(0, 2);
+  const codes: string[] = [];
+  for (const field of ["country_1", "country_2"]) {
+    const typed = String(form.get(field) ?? "").trim();
+    if (!typed) continue;
+    const code = countryCode(typed);
+    if (!code) return { error: `Pays inconnu : « ${typed} ». Choisis-le dans la liste.` };
+    if (!codes.includes(code)) codes.push(code);
+  }
   const row = {
     display_name: name,
     name_normalized: normalizeName(name),

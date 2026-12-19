@@ -42,7 +42,7 @@ function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () =
         <span className="block whitespace-nowrap text-[9.5px] text-[#6E6878] d:text-xs">
           {c.age} ans · {fmtMult(c.multiplier)}
         </span>
-        <span className="block whitespace-nowrap text-[9px] text-[#6E6878] d:text-[11px]">{[birthShort(c.birthDate), c.countries[0]].filter(Boolean).join(" · ")}</span>
+        <span className="block truncate whitespace-nowrap text-[9px] text-[#6E6878] d:text-[11px]">{[birthShort(c.birthDate), c.countries[0] && countryName(c.countries[0])].filter(Boolean).join(" · ")}</span>
         <span className="block font-label text-[11px] tracking-[.04em] text-[#D3157F] d:text-sm">{fmtPts(c.potential)} PTS</span>
       </span>
     </button>
