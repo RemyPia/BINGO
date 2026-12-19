@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
+import { listEditable } from "@/lib/calendar";
 import { parisDay } from "@/lib/dates";
+import { isDemoMode } from "@/lib/demo";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,9 +26,12 @@ async function context() {
   if (!part) {
     await supabase.from("season_participants").insert({ season_id: season.id, user_id: profile.id });
   }
-  const editable = !part || part.list_status === "draft" || part.list_status === "refused";
-  return { profile, season, supabase, editable };
+  const editable = listEditable(part?.list_status, season, await isDemoMode());
+  const closed = !editable && (!part || part.list_status === "draft" || part.list_status === "refused");
+  return { profile, season, supabase, editable, closed };
 }
+
+const CLOSED = "Les listes sont clôturées : la tienne ne se modifie plus.";
 
 function done() {
   revalidatePath("/ma-liste");
@@ -40,8 +45,8 @@ export async function addCandidate(personalityId: string, replaceSelectionId?: s
 
 /** `categoryId` : celle choisie dans Créer un candidat. Sinon, celle de la fiche par défaut ; le joueur peut la changer dans sa liste. */
 async function insertCandidate(personalityId: string, replaceSelectionId: string | undefined, isInsider: boolean, categoryId: string | null = null) {
-  const { profile, season, supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+  const { profile, season, supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est soumise : elle ne se modifie plus." };
 
   const { data: sels } = await supabase
     .from("selections")
@@ -87,8 +92,8 @@ async function insertCandidate(personalityId: string, replaceSelectionId: string
 }
 
 export async function removeCandidate(selectionId: string) {
-  const { supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+  const { supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est soumise : elle ne se modifie plus." };
   await supabase.from("selections").delete().eq("id", selectionId);
   done();
   return { ok: "removed" };
@@ -96,8 +101,8 @@ export async function removeCandidate(selectionId: string) {
 
 export async function setCategory(selectionId: string, categoryId: string) {
   if (!z.uuid().safeParse(categoryId).success) return { error: "Choisis une catégorie." };
-  const { supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise." };
+  const { supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est soumise." };
   const { error } = await supabase.from("selections").update({ category_id: categoryId }).eq("id", selectionId);
   if (error) return { error: "Catégorie non enregistrée. Réessaie." };
   done();
@@ -106,8 +111,8 @@ export async function setCategory(selectionId: string, categoryId: string) {
 
 /** Candidat à plusieurs nationalités : le joueur choisit celle qui compte. */
 export async function setNationality(selectionId: string, country: string) {
-  const { profile, supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise." };
+  const { profile, supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est soumise." };
   const { data: sel } = await supabase
     .from("selections")
     .select("personalities (personality_nationalities (country_code))")
@@ -130,8 +135,8 @@ const messageSchema = z.string().trim().max(500, "Message trop long (500 caract�
 export async function submitList(message: string) {
   const parsed = messageSchema.safeParse(message);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { profile, season, supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est déjà soumise." };
+  const { profile, season, supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est déjà soumise." };
   const { data: sels } = await supabase
     .from("selections")
     .select("category_id, nationality, personalities (personality_nationalities (country_code))")
@@ -189,8 +194,8 @@ async function create(form: FormData): Promise<ListActionState> {
   const parsed = createSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
-  const { profile, season, supabase, editable } = await context();
-  if (!editable) return { error: "Ta liste est soumise : elle ne se modifie plus." };
+  const { profile, season, supabase, editable, closed } = await context();
+  if (!editable) return { error: closed ? CLOSED : "Ta liste est soumise : elle ne se modifie plus." };
 
   const isInsider = d.is_insider === "on";
   if (isInsider) {

@@ -1,7 +1,8 @@
 import "server-only";
 import type { JokerType } from "./carton-types";
 import type { Season } from "./data";
-import { parisInstant, parisLabel } from "./dates";
+import { nextCountdown, type Countdown } from "./calendar";
+import { parisInstant } from "./dates";
 import { SUCCES_MAJ, type SuccesCode } from "./succes";
 import { createClient } from "./supabase/server";
 
@@ -29,35 +30,17 @@ export async function getOpenCheh(seasons: Season[], userId: string): Promise<Ch
   return open ? { eventId: open.id, name: open.personalities.display_name, closesAt: open.cheh_closes_at } : null;
 }
 
-/** Échéance de chaque joker. Ceux de sa propre liste se posent avec elle (à défaut, avec les Complicités). */
-export function jokerDeadlines(season: Season): Record<JokerType, string | null> {
-  const own = season.submission_deadline ?? season.complicite_deadline;
-  return { countdown: own, creve: own, complicite: season.complicite_deadline, jeando: season.jeando_deadline };
-}
-
-/** Échéances des jokers encore à jouer (disparaît une fois les jokers joués ou les dates passées). */
-export async function getJokerDeadline(season: Season, userId: string, complicites: number): Promise<string | null> {
+/** Prochaine échéance (clôture, révélation, jokers) à afficher en compte à rebours. Les jokers déjà joués ne comptent plus. */
+export async function getCountdown(season: Season, userId: string, complicites: number): Promise<Countdown | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("jokers").select("type").eq("season_id", season.id).eq("user_id", userId);
   const played = (t: JokerType) => (data ?? []).filter((j) => j.type === t).length;
-  const deadlines = jokerDeadlines(season);
-  const now = Date.now();
-  const LABELS: [JokerType, string, number][] = [
-    ["countdown", "Bernadette", 1],
-    ["creve", "Crève, salaud.e !", 1],
-    ["complicite", "Complicité", complicites],
-    ["jeando", "Jeand'O", 1],
-  ];
-  // Regroupées par date : « Bernadette et Complicité avant le 10 janvier · Jeand'O avant le 20 janvier »
-  const byDay = new Map<string, string[]>();
-  for (const [type, label, count] of LABELS) {
-    const d = deadlines[type];
-    if (!d || new Date(d).getTime() <= now || played(type) >= count) continue;
-    byDay.set(parisLabel(d), [...(byDay.get(parisLabel(d)) ?? []), label]);
-  }
-  if (!byDay.size) return null;
-  const join = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0]);
-  return [...byDay].map(([day, labels]) => `${join(labels)} avant le ${day}`).join(" · ");
+  return nextCountdown(season, {
+    countdown: 1 - played("countdown"),
+    creve: 1 - played("creve"),
+    complicite: complicites - played("complicite"),
+    jeando: 1 - played("jeando"),
+  });
 }
 
 /**

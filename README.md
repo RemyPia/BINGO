@@ -67,6 +67,20 @@ Dans un navigateur mobile, l'accueil affiche une carte « Installer l'app » (�
 
 Fiche de l'app : `src/app/manifest.ts`. Icônes (tête de mort du logo) : `public/icones/` (dessin d'origine : `source.svg`), `src/app/apple-icon.png` ; onglet du navigateur, en version simplifiée : `src/app/icon.svg` et `src/app/favicon.ico`. Pas de mode hors ligne.
 
+## Calendrier de la saison (décidé par Rémy le 19 déc.)
+
+| Échéance | Date (heure de Paris) | Effet |
+|---|---|---|
+| Clôture des listes | 31 décembre à 23h59 | Un brouillon ne se modifie plus et ne se soumet plus. Une liste refusée reste corrigeable jusqu'à la révélation |
+| Révélation des listes | 1er janvier à 18h | Listes, classement et stats des autres visibles |
+| Premiers jokers | 10 janvier à 23h59 | Bernadette, Crève, salaud.e ! et Complicité |
+| Jeand'O | 20 janvier à 23h59 | Ouvre après les premiers jokers |
+
+- Compte à rebours (jours, heures, minutes, secondes) sur l'accueil, Ma liste et Mes jokers : une seule échéance à la fois, dans l'ordre du tableau. À zéro, la page passe à la suivante. Une échéance de jokers disparaît une fois ses jokers joués.
+- Dates modifiables dans Admin › Saison, joueurs et accès (révélation à 18h, échéances à 23h59). Une saison créée sans ces dates reçoit le 31 décembre à 23h59 et le 1er janvier à 18h.
+- En mode démo, rien n'est bloqué. Effacer la démo remet la révélation au 1er janvier à 18h.
+- Migration `20261219000001_calendrier_2027.sql`, logique dans `src/lib/calendar.ts`.
+
 ## Saison suivante : on la prépare pendant que l'autre se termine
 
 Deux saisons au plus sont ouvertes (`status <> 'archived'`) : la plus ancienne est la saison **en cours** (`getCurrentSeason`, `current_season_id()`), l'autre la saison **à venir** (`getNextSeason`). Les listes se composent et se valident toujours pour la plus récente des deux (`getListSeason`).
@@ -161,7 +175,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités (sauf en démo) |
-| Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'à la clôture des listes (à défaut, l'échéance Complicité) |
+| Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'au 10 janvier avec la Complicité (premiers jokers, décidé par Rémy le 19 déc.) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort |

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getOpenSeasons } from "@/lib/data";
-import { jokerDeadlines } from "@/lib/game";
+import { jokerDeadlines } from "@/lib/calendar";
 import { createClient } from "@/lib/supabase/server";
 
 const ERRORS: Record<string, string> = {

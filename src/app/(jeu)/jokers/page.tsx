@@ -1,10 +1,12 @@
+import { CountdownCard } from "@/components/countdown";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SeasonTabs } from "@/components/season-tabs";
 import { getPlayerJokers, getProfiles } from "@/lib/carton";
 import { getCurrentProfile, getListSeason, getOpenSeasons, getRuleSet, seasonFromParam } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { isDemoMode } from "@/lib/demo";
-import { jokerDeadlines } from "@/lib/game";
+import { jokerDeadlines } from "@/lib/calendar";
+import { getCountdown } from "@/lib/game";
 import { getFullList } from "@/lib/lists";
 import { shortName } from "@/lib/names";
 import { readAll } from "@/lib/supabase/read-all";
@@ -58,12 +60,14 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
   const rules = ruleSet?.rules;
   const deadlines = jokerDeadlines(season);
   const complicitesOpen = !!deadlines.complicite && new Date(deadlines.complicite) > new Date();
+  const countdown = await getCountdown(season, profile.id, rules?.complicitePerPlayer ?? 2);
 
   return (
     <Page>
       <ScreenHeader title="Mes jokers" back="/accueil" backLabel="Accueil" />
       <Body className="gap-2.5 pt-2 d:pt-0">
         <SeasonTabs path="/jokers" seasons={await getOpenSeasons()} year={season.year} />
+        {countdown?.href === "/jokers" && <CountdownCard countdown={{ ...countdown, href: undefined }} />}
         <JokerCards
           key={season.id}
           played={played}

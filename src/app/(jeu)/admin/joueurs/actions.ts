@@ -42,8 +42,9 @@ export async function setSeasonDate(seasonId: string, field: string, date: strin
   const season = (await getOpenSeasons()).find((s) => s.id === seasonId);
   if (!season || !DATE_FIELDS.includes(field as (typeof DATE_FIELDS)[number])) return { error: "Champ inconnu." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Date invalide." };
-  const end = field !== "starts_at" && field !== "reveal_at";
-  const iso = parisInstant(date, end ? "23:59:59" : "00:00:00");
+  // Révélation à 18h, début de saison à minuit, échéances à 23h59
+  const time = field === "reveal_at" ? "18:00:00" : field === "starts_at" ? "00:00:00" : "23:59:59";
+  const iso = parisInstant(date, time);
   const { error } = await supabase.from("seasons").update({ [field]: iso }).eq("id", season.id);
   if (error) return { error: "Enregistrement impossible." };
   revalidatePath("/", "layout");

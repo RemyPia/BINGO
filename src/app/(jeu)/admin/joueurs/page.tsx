@@ -56,7 +56,7 @@ export default async function AdminJoueursPage() {
         <DateRow seasonId={s.id} field="submission_deadline" label="Clôture des listes" value={s.submission_deadline} past={isPast(s.submission_deadline)} />
         <DateRow seasonId={s.id} field="reveal_at" label="Révélation des listes" value={s.reveal_at} past={isPast(s.reveal_at)} />
         <DateRow seasonId={s.id} field="starts_at" label="Début de la saison" value={s.starts_at} past={false} />
-        <DateRow seasonId={s.id} field="complicite_deadline" label="Échéance Complicité" value={s.complicite_deadline} past={isPast(s.complicite_deadline)} />
+        <DateRow seasonId={s.id} field="complicite_deadline" label="Premiers jokers" value={s.complicite_deadline} past={isPast(s.complicite_deadline)} />
         <DateRow seasonId={s.id} field="jeando_deadline" label="Échéance Jeand'O" value={s.jeando_deadline} past={isPast(s.jeando_deadline)} />
         <DateRow seasonId={s.id} field="ends_at" label="Fin de la saison" value={s.ends_at} past={false} />
       </div>

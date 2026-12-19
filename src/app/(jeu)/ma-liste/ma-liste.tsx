@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { CandidatePanelContent } from "@/components/candidate-panel";
 import { JokerBadge } from "@/components/carton";
 import { Jeton } from "@/components/jeton";
@@ -154,6 +154,8 @@ export function MaListe({
   categories,
   selectionPoints,
   bonuses,
+  editable,
+  countdown,
 }: {
   items: CandidateView[];
   categoryOf: Record<string, string>;
@@ -166,6 +168,10 @@ export function MaListe({
   categories: Category[];
   selectionPoints: number;
   bonuses: CriterionProgress[];
+  /** Encore modifiable : brouillon avant la clôture des listes, liste refusée avant la révélation (toujours en démo). */
+  editable: boolean;
+  /** Compte à rebours de la clôture (ou de la révélation) des listes. */
+  countdown: ReactNode;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -176,7 +182,6 @@ export function MaListe({
   const [bonusCode, setBonusCode] = useState<string | null>(null);
   const carton = useRef<HTMLElement>(null);
   const bonus = bonuses.find((b) => b.code === bonusCode && b.ids.length > 0) ?? null;
-  const editable = status === "draft" || status === "refused";
   // Le carton n'existe qu'une fois la liste validée : les candidats y sont alors tirés au hasard
   const validated = status === "validated" || status === "locked";
   const open = items.find((c) => c.selectionId === openId) ?? null;
@@ -224,6 +229,11 @@ export function MaListe({
         <b className="font-label uppercase tracking-[.06em] text-rose">Liste refusée</b>
         {rejectionReason && <p className="mt-1">{rejectionReason}</p>}
       </div>
+    ) : status === "draft" && !editable ? (
+      <div className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2.5 text-sm">
+        <b className="font-label uppercase tracking-[.06em] text-rose">Listes clôturées</b>
+        <p className="mt-1">Ta liste n&apos;a pas été soumise à temps.</p>
+      </div>
     ) : status === "validated" || status === "locked" ? (
       <p className="border border-acide bg-[rgba(108,255,79,.1)] px-3 py-2.5 text-sm">
         <b className="font-label uppercase tracking-[.06em] text-acide">Liste validée ✓</b>
@@ -262,6 +272,7 @@ export function MaListe({
         <div className="flex flex-col gap-2 d:gap-4">
           <div className="d:hidden">{counter}</div>
           {banner}
+          {!validated && countdown}
           <section
             ref={carton}
             aria-label={validated ? "Mon carton" : "Ma liste"}

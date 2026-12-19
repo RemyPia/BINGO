@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile, getCurrentSeason } from "@/lib/data";
+import { parisInstant } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { recalculate } from "./actions";
 
@@ -18,7 +19,8 @@ async function rpc(name: "seed_demo" | "clear_demo") {
   // Démo = saison en cours : listes révélées (verrouillées il y a 44 jours) pour que chacun voie les fiches des autres
   const season = await getCurrentSeason();
   if (season) {
-    const revealAt = name === "seed_demo" ? new Date(Date.now() - 44 * 86_400_000).toISOString() : null;
+    // Démo effacée : révélation remise au 1er janvier à 18h
+    const revealAt = name === "seed_demo" ? new Date(Date.now() - 44 * 86_400_000).toISOString() : parisInstant(`${season.year}-01-01`, "18:00:00");
     await supabase.from("seasons").update({ reveal_at: revealAt }).eq("id", season.id);
   }
   // Classement à jour tout de suite : le moteur de calcul tourne côté serveur
