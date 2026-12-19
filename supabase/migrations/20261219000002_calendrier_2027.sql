@@ -148,7 +148,7 @@ begin
   if new.type = 'jeando' then
     if exists (
       select 1 from public.jokers j
-      where j.target_selection_id = new.target_selection_id and j.type in ('countdown', 'complicite')
+      where j.target_selection_id = new.target_selection_id and j.type in ('complicite', 'creve')
     ) then
       raise exception 'jeando_target_already_jokered';
     end if;

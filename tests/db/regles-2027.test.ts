@@ -75,7 +75,7 @@ describe("jokers 2027", () => {
     await joker(TONTON, "countdown", sels[TONTON][2], "2027-05-01");
   });
 
-  it("le Jeand'O ouvre après les Complicités, évite les candidats protégés, 3 au plus par liste", async () => {
+  it("le Jeand'O ouvre après les premiers jokers, évite les candidats protégés, 3 au plus par liste", async () => {
     await asUser(db, ZOE);
     await expect(joker(ZOE, "jeando", sels[TONTON][3])).rejects.toThrow(/jeando_not_open/);
     await asSuperuser(db);
@@ -83,7 +83,8 @@ describe("jokers 2027", () => {
     await asUser(db, C);
     await expect(joker(C, "complicite", sels[TONTON][3])).rejects.toThrow(/joker_deadline_passed/);
     await expect(joker(C, "jeando", sels[TONTON][0])).rejects.toThrow(/already_jokered/);
-    await expect(joker(C, "jeando", sels[TONTON][2])).rejects.toThrow(/already_jokered/);
+    // Protégés : Complicité ou Crève, salaud.e ! (le Bernadette ne protège plus, règles en bleu du 19 déc.)
+    await expect(joker(C, "jeando", sels[ZOE][0])).rejects.toThrow(/already_jokered/);
     await joker(C, "jeando", sels[TONTON][3]);
     await asUser(db, D);
     await joker(D, "jeando", sels[TONTON][1]);
