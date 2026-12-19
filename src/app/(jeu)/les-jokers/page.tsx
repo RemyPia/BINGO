@@ -8,7 +8,7 @@ import { getProfiles } from "@/lib/carton";
 import { JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { jokerDeadlines } from "@/lib/calendar";
 import { getCurrentProfile, getCurrentSeason, getOpenSeasons, getRuleSet, requireGameAccess, seasonFromParam } from "@/lib/data";
-import { parisMoment } from "@/lib/dates";
+import { parisDay, parisMoment } from "@/lib/dates";
 import { shortName } from "@/lib/names";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +46,7 @@ export default async function LesJokersPage(props: PageProps<"/les-jokers">) {
   const profile = await getCurrentProfile();
   const sp = await props.searchParams;
   const season = await seasonFromParam(sp.saison, await getCurrentSeason());
-  const parJoker = sp.vue === "joker";
+  const parJoueur = sp.vue === "joueur";
   const header = <ScreenHeader title="Les jokers" />;
   if (!season) {
     return (
@@ -160,26 +160,19 @@ export default async function LesJokersPage(props: PageProps<"/les-jokers">) {
   const players = [...ids]
     .filter((id) => parts.some((p) => p.user_id === id) || lines.some((l) => l.author === id))
     .sort((a, b) => (rankOf.get(a) ?? 999) - (rankOf.get(b) ?? 999) || (profiles.get(a)?.pseudo ?? "").localeCompare(profiles.get(b)?.pseudo ?? "", "fr"));
-  const total = lines.length;
+  const today = parisDay();
   // Onglets d'affichage : gardent la saison choisie
   const q = season.year !== (await getCurrentSeason())?.year ? `saison=${season.year}` : "";
 
   return (
     <Page>
-      <ScreenHeader
-        title="Les jokers"
-        right={
-          <span className="font-titre text-xl leading-none d:text-[30px]" aria-label={`${total} jokers posés`}>
-            {total} <span className="text-gris">posés</span>
-          </span>
-        }
-      />
+      {header}
       <Body className="gap-3 pt-2 d:gap-6 d:pt-0">
         <SeasonTabs path="/les-jokers" seasons={await getOpenSeasons()} year={season.year} />
         <nav aria-label="Affichage" className="grid grid-cols-2 gap-1.5 d:flex">
           {[
-            { href: `/les-jokers${q ? `?${q}` : ""}`, label: "Par joueur", on: !parJoker },
-            { href: `/les-jokers?vue=joker${q ? `&${q}` : ""}`, label: "Par joker", on: parJoker },
+            { href: `/les-jokers${q ? `?${q}` : ""}`, label: "Par joker", on: !parJoueur },
+            { href: `/les-jokers?vue=joueur${q ? `&${q}` : ""}`, label: "Par joueur", on: parJoueur },
           ].map((t) => (
             <Link key={t.label} href={t.href} aria-current={t.on ? "page" : undefined} className="onglet d:px-6">
               {t.label}
@@ -187,11 +180,12 @@ export default async function LesJokersPage(props: PageProps<"/les-jokers">) {
           ))}
         </nav>
 
-        {parJoker ? (
+        {!parJoueur ? (
           <div className="grid gap-3 d:grid-cols-2 d:items-start d:gap-6">
             {ORDER.map((type) => {
               const list = lines
-                .filter((l) => l.type === type)
+                // Bernadette : disparaît une fois la date pariée passée
+                .filter((l) => l.type === type && (type !== "countdown" || (l.predictedDate ?? "") >= today))
                 .sort((a, b) =>
                   type === "countdown" ? (a.predictedDate ?? "").localeCompare(b.predictedDate ?? "") : a.name.localeCompare(b.name, "fr"),
                 );
@@ -203,7 +197,7 @@ export default async function LesJokersPage(props: PageProps<"/les-jokers">) {
                     <span className="font-label text-xs uppercase tracking-[.08em] text-gris">{list.length}</span>
                   </div>
                   {list.length === 0 ? (
-                    <p className="px-4 pb-4 text-sm text-gris">{type === "jeando" ? "Révélés au décès du candidat." : "Aucun pour l'instant."}</p>
+                    <p className="px-4 pb-4 text-sm text-gris">{type === "jeando" ? "Révélés au décès du candidat." : type === "countdown" ? "Aucune date à venir." : "Aucun pour l'instant."}</p>
                   ) : (
                     <ul className="flex flex-col pb-1.5">
                       {list.map((l) => (
