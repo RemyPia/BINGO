@@ -11,14 +11,9 @@ export default function ConnexionPage() {
         <PinField label="Code à 4 chiffres" />
       </AuthForm>
       <p className="self-center text-sm text-gris">Code oublié ? Demande à un admin, il peut le voir.</p>
-      <section className="glass mt-auto flex flex-col items-center gap-2.5 px-4 py-3.5 text-center d:mt-2.5 d:flex-row d:gap-3.5 d:px-[18px] d:py-4 d:text-left">
-        <span className="flex-1 text-sm leading-[1.4] text-[#C9C3B6]">
-          Pas encore de compte ? Il te faut le code du bingo.
-        </span>
-        <Link href="/inscription" className="btn btn-contour w-full d:min-h-[42px] d:w-auto d:px-4">
-          S&apos;inscrire
-        </Link>
-      </section>
+      <Link href="/inscription" className="btn btn-acide mt-auto w-full d:mt-2.5">
+        Créer un compte
+      </Link>
     </>
   );
 }
