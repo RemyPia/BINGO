@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LogoMenu, MenuAccount, MenuFooter, MenuLinks, type MenuProps } from "./menu";
 
-/** Menu latéral fixe (desktop ≥ 960 px). En mobile, les mêmes entrées s'ouvrent depuis la barre du haut (TopBar). */
+/** Menu latéral fixe (desktop ≥ 960 px). En mobile, les mêmes entrées s'ouvrent depuis l'onglet Menu en bas à droite (BottomBar). */
 export function SideNav(props: MenuProps) {
   return (
     <nav

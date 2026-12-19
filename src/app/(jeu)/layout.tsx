@@ -69,9 +69,9 @@ export default async function JeuLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <SideNav {...menu} />
-      <TopBar {...menu} />
+      <TopBar />
       <div className="pb-[calc(104px+env(safe-area-inset-bottom))] d:pb-14 d:pl-[260px]">{children}</div>
-      <BottomBar seesGame={seesGame} listValidated={listValidated} isAdmin={isAdmin} unread={menu.unread} />
+      <BottomBar {...menu} />
       <InstallSheet />
       {recalcDue && <AutoRecalc />}
     </>
