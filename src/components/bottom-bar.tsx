@@ -20,7 +20,7 @@ const BurgerIcon = () => (
   </svg>
 );
 const CloseIcon = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true">
     <path d="M5 5l14 14M19 5L5 19" />
   </svg>
 );
@@ -31,7 +31,7 @@ const LABEL = "font-label text-[11px] uppercase tracking-[.08em]";
 /**
  * Barre d'onglets du bas (mobile) : Accueil, Classement, Succès, et le menu ☰ en bas à droite.
  * Le menu s'ouvre en panneau par la gauche (<dialog> modal : Échap, focus et blocage de la page gérés par le navigateur).
- * Le panneau s'arrête à 75 % de la largeur : la case du bas à droite reste libre et devient ✕ Fermer.
+ * Le panneau s'arrête à 75 % de la largeur : la case du bas à droite reste libre et devient ✕ Fermer (✕ dans un rond rose).
  * Les notifications sont dans le menu (cloche de la carte profil) ; leur pastille s'affiche sur l'onglet Menu.
  * Nouveau joueur : Classement et Succès grisés avec un cadenas jusqu'à la validation de sa liste.
  */
@@ -157,7 +157,9 @@ export function BottomBar(props: MenuProps) {
             onClick={close}
             className={`${CELL} absolute bottom-[env(safe-area-inset-bottom)] right-0 h-16 w-1/4 cursor-pointer text-rose`}
           >
-            <CloseIcon />
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose text-[#070A1E] shadow-[0_0_0_4px_rgba(255,63,164,.22),0_4px_14px_rgba(255,63,164,.45)]">
+              <CloseIcon />
+            </span>
             <span className={LABEL}>Fermer</span>
           </button>
         </div>
