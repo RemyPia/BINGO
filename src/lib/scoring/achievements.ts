@@ -133,10 +133,11 @@ export function computeAchievements(
     });
   }
 
-  // Spare : deux décès de la saison qui se suivent (aucun autre mort entre les deux, cité ou non), tous deux sur la liste
+  // Spare : parmi les morts cités (sur au moins une liste), deux qui se suivent sont tous deux sur la liste du joueur.
+  // Un mort que personne n'avait ne compte pas et ne casse pas la série.
   const holdersOf = new Map<string, Set<string>>();
   for (const s of selections) holdersOf.set(s.personalityId, (holdersOf.get(s.personalityId) ?? new Set()).add(s.userId));
-  const inOrder = [...events].sort((a, b) => a.deathDate.localeCompare(b.deathDate) || a.id.localeCompare(b.id));
+  const inOrder = events.filter((e) => holdersOf.has(e.personalityId)).sort((a, b) => a.deathDate.localeCompare(b.deathDate) || a.id.localeCompare(b.id));
   for (let i = 1; i < inOrder.length; i++) {
     const before = holdersOf.get(inOrder[i - 1].personalityId);
     for (const userId of holdersOf.get(inOrder[i].personalityId) ?? []) if (before?.has(userId)) unlock(userId, "spare", inOrder[i].deathDate);

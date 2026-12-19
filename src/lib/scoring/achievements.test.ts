@@ -156,11 +156,14 @@ describe("tableau de chasse", () => {
     expect(withDeaths([1, 6, 11], 16).loi_des_series).toBeUndefined();
   });
 
-  it("Spare : deux décès d'affilée, sans autre mort entre les deux", () => {
-    const go = (events: DeathEvent[]) => run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("tonton", "p2", 1)], events });
+  it("Spare : deux morts cités d'affilée sur sa liste", () => {
+    const go = (events: DeathEvent[]) =>
+      run({ personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), sel("tonton", "p2", 1), sel("tonton", "p3", 2)], events });
     expect(go([death("p1", "2027-02-01"), death("p2", "2027-05-01")]).zoe.spare).toBe("2027-05-01");
-    // Un mort que personne n'avait, entre les deux, casse la série
-    expect(go([death("p1", "2027-02-01"), death("p9", "2027-03-01"), death("p2", "2027-05-01")]).zoe.spare).toBeUndefined();
+    // Un mort que personne n'avait ne casse pas la série
+    expect(go([death("p1", "2027-02-01"), death("p9", "2027-03-01"), death("p2", "2027-05-01")]).zoe.spare).toBe("2027-05-01");
+    // Un mort cité par un autre joueur, entre les deux, la casse
+    expect(go([death("p1", "2027-02-01"), death("p3", "2027-03-01"), death("p2", "2027-05-01")]).zoe.spare).toBeUndefined();
     expect(go([death("p1", "2027-02-01"), death("p2", "2027-05-01")]).tonton.spare).toBeUndefined();
     // Un mort d'avant la saison ne compte pas
     expect(go([death("p1", "2026-12-20"), death("p2", "2027-05-01")]).zoe.spare).toBeUndefined();

@@ -126,7 +126,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
 | Tour du monde | Double nationalité : une seule retenue par mort, comme pour Auberge espagnole |
-| Spare | Deux décès confirmés de la saison qui se suivent, tous deux sur la liste du joueur. N'importe quel autre mort entre les deux (cité ou non) casse la série. Deux morts le même jour comptent comme qui se suivent |
+| Spare | Parmi les morts cités (sur au moins une liste), deux décès confirmés de la saison qui se suivent, tous deux sur la liste du joueur. Un mort que personne n'avait ne compte pas ; un mort cité par d'autres, entre les deux, casse la série. Deux morts le même jour comptent comme qui se suivent |
 | Jackpot, Tout ça pour ça | Total gagné sur le décès, jokers et événements spéciaux compris (un Bernadette réussi donne donc aussi le Jackpot) |
 | Sur le trône | À partir du premier décès de la saison : avant, le classement ne tient qu'aux bonus de sélection |
 | Remontada | 15 places entre deux jours où des points tombent : il faut au moins 16 joueurs classés |

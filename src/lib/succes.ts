@@ -33,7 +33,7 @@ export const SUCCES = [
       { code: "grand_ecart", emoji: "🤸", nom: "Grand écart", condition: "50 ans d'écart entre deux morts" },
       { code: "tour_du_monde", emoji: "🌍", nom: "Tour du monde", condition: "Des morts de 5 nationalités" },
       { code: "loi_des_series", emoji: "🎳", nom: "Loi des séries", condition: "3 décès en 30 jours" },
-      { code: "spare", emoji: "✌️", nom: "Spare", condition: "Deux décès d'affilée, sans autre mort entre les deux" },
+      { code: "spare", emoji: "✌️", nom: "Spare", condition: "Deux morts cités d'affilée sur ta liste" },
       { code: "jackpot", emoji: "💰", nom: "Jackpot", condition: "50 points ou plus sur un seul décès" },
       { code: "tout_ca_pour_ca", emoji: "🥜", nom: "Tout ça pour ça", condition: "Un décès qui rapporte moins de 2 points" },
     ],
@@ -66,4 +66,4 @@ export type SuccesCode = SuccesDef["code"];
 export const TOUS_LES_SUCCES: SuccesDef[] = SUCCES.flatMap((g): SuccesDef[] => [...g.succes]);
 
 /** Dernier changement de règle des succès : ils se recalculent à la première visite d'un admin après cet instant (prévoir le temps du déploiement). */
-export const SUCCES_MAJ = "2026-12-19T23:30:00Z";
+export const SUCCES_MAJ = "2026-12-19T23:45:00Z";
