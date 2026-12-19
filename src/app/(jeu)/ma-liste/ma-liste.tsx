@@ -7,7 +7,7 @@ import { CandidatePanelContent } from "@/components/candidate-panel";
 import { JokerBadge } from "@/components/carton";
 import { Jeton } from "@/components/jeton";
 import { Sheet } from "@/components/sheet";
-import { countryName, fmtMult, fmtPts, type CandidateView } from "@/lib/carton-types";
+import { countryName, fmtPts, type CandidateView } from "@/lib/carton-types";
 import { birthShort } from "@/lib/identity";
 import type { Category, ListStatus } from "@/lib/lists";
 import type { CriterionProgress } from "@/lib/scoring/progress";
@@ -40,7 +40,7 @@ function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () =
       <span className="w-full text-center leading-[1.15]">
         <span className="block truncate text-[10px] font-bold text-[#2A2530] d:text-[13px]">{c.name}</span>
         <span className="block whitespace-nowrap text-[9.5px] text-[#6E6878] d:text-xs">
-          {c.age} ans · {fmtMult(c.multiplier)}
+          {c.age} ans
         </span>
         <span className="block truncate whitespace-nowrap text-[9px] text-[#6E6878] d:text-[11px]">{[birthShort(c.birthDate), c.countries[0] && countryName(c.countries[0])].filter(Boolean).join(" · ")}</span>
         <span className="block font-label text-[11px] tracking-[.04em] text-[#D3157F] d:text-sm">{fmtPts(c.potential)} PTS</span>
