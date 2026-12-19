@@ -171,6 +171,7 @@ const createSchema = z.object({
   birth_date: z.iso.date("Date de naissance invalide"),
   sex: z.enum(["F", "M", "X"]),
   category_id: z.uuid("Catégorie requise"),
+  description: z.string().trim().min(1, "Description requise").max(300, "Description trop longue (300 caractères max)"),
   country: z
     .string()
     .transform((v, ctx) => {
@@ -216,6 +217,7 @@ async function create(form: FormData): Promise<ListActionState> {
       birth_date: d.birth_date,
       sex: d.sex,
       category_id: d.category_id,
+      description: d.description,
       // Délit d'initié = quelqu'un que le joueur connaît : la fiche est une personne privée.
       is_private: isInsider,
       created_by: profile.id,

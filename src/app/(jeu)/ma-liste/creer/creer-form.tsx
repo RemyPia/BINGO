@@ -62,6 +62,17 @@ export function CreerForm({
           ))}
         </select>
       </label>
+      <label className={label}>
+        Description
+        <textarea
+          name="description"
+          required
+          rows={3}
+          maxLength={300}
+          placeholder="Qui est-ce ? Ex. : chanteur de variété, ancienne ministre, mon voisin…"
+          className="champ py-3 normal-case tracking-normal"
+        />
+      </label>
       <label className="flex items-center justify-between gap-3">
         <span className="text-sm">
           <b className="font-label uppercase tracking-[.06em]">Délit d&apos;initié</b>
