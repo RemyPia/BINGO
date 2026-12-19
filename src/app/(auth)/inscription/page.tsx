@@ -13,7 +13,7 @@ export default function InscriptionPage() {
           <Field label="Nom" name="last_name" autoComplete="family-name" placeholder="Nom" />
         </div>
         <Field label="Pseudo" name="pseudo" autoComplete="username" placeholder="Visible par les autres joueurs" maxLength={28} />
-        <Field label="Date d'anniversaire" name="birth_date" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} />
+        <Field label="Date de naissance" name="birth_date" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} />
         <PinField label="Choisis ton code" visible />
         <p className="-mt-2 text-xs text-gris">Les admins voient ce code : ne mets pas celui de ta carte ou de ton téléphone.</p>
       </AuthForm>

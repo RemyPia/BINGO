@@ -42,10 +42,10 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   redirect("/accueil");
 }
 
-/** Date d'anniversaire (AAAA-MM-JJ, champ date du navigateur), plausible et pas dans le futur. */
+/** Date de naissance (AAAA-MM-JJ, champ date du navigateur), plausible et pas dans le futur. */
 const birthDate = z.iso
-  .date("Date d'anniversaire requise")
-  .refine((d) => d >= "1900-01-01" && d <= new Date().toISOString().slice(0, 10), "Date d'anniversaire invalide");
+  .date("Date de naissance requise")
+  .refine((d) => d >= "1900-01-01" && d <= new Date().toISOString().slice(0, 10), "Date de naissance invalide");
 
 const baseSchema = z.object({
   pseudo: z.string().trim().min(2, "Pseudo trop court").max(28, "Pseudo trop long"),
@@ -63,7 +63,7 @@ const SIGNUP_ERRORS: Record<string, string> = {
   invalid_access_code: "Code du bingo incorrect.",
 };
 
-/** Inscription : code du bingo, prénom, nom, pseudo, date d'anniversaire et code à 4 chiffres. */
+/** Inscription : code du bingo, prénom, nom, pseudo, date de naissance et code à 4 chiffres. */
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const parsed = signupSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(form, parsed.error.issues[0].message);

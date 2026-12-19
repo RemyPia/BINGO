@@ -93,7 +93,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
                 <span className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</span>
                 {(fullName || me || player.birth_date) && (
                   <span className="text-[13px] text-gris d:text-sm">
-                    {[fullName, me ? "C'est toi" : "", player.birth_date ? `Anniversaire le ${formatBirthday(player.birth_date)}` : ""].filter(Boolean).join(" · ")}
+                    {[fullName, me ? "C'est toi" : "", player.birth_date ? `Né(e) le ${formatBirthDate(player.birth_date)}` : ""].filter(Boolean).join(" · ")}
                   </span>
                 )}
               </span>
@@ -157,8 +157,8 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   );
 }
 
-/** « 14 mars » à partir d'une date AAAA-MM-JJ (l'année reste privée). */
-function formatBirthday(iso: string) {
-  const [, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+/** « 14 mars 1988 » à partir d'une date AAAA-MM-JJ. */
+function formatBirthDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
