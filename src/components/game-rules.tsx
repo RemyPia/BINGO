@@ -158,7 +158,7 @@ export function GameRules({ data, wide = false }: { data: BaremeData; wide?: boo
             <Rule label="⌚ Le Bernadette" hint="Tu paries sur la date du décès d'un.e candidat.e. Bon jour, celui du décès ou de l'annonce officielle : ces points s'ajoutent à ceux du décès">
               <Value n={data.countdownPoints} unit="pts" />
             </Rule>
-            <Rule label="😡 Crève, salaud.e !" hint="Tu désignes un.e candidat.e : tu gagnes s'il ou elle meurt, tu perds s'il ou elle finit l'année">
+            <Rule label="😡 Crève, salaud.e !" hint="Tu désignes un.e candidat.e de ta liste : tu gagnes s'il ou elle meurt, tu perds s'il ou elle finit l'année">
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <Value n={data.creveBonus} unit="pts" />
                 <Value n={data.creveMalus} unit="pts" />
