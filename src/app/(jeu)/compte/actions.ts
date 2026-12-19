@@ -8,11 +8,17 @@ import { createClient } from "@/lib/supabase/server";
 
 export type CompteState = { error?: string; ok?: string } | undefined;
 
-/** Pseudo, prénom, nom. */
+/** Pseudo, prénom, nom, date de naissance (une fois par an, contrôlé par la base). */
 export async function saveIdentity(_: CompteState, form: FormData): Promise<CompteState> {
   const profile = await getCurrentProfile();
   const pseudo = String(form.get("pseudo") ?? "").trim();
   if (pseudo.length < 2 || pseudo.length > 28) return { error: "Le pseudo fait entre 2 et 28 caractères." };
+  // Champ désactivé quand la date est bloquée : il n'est alors pas envoyé, on n'y touche pas
+  const birth = form.get("birth_date");
+  const birthDate = typeof birth === "string" ? birth.trim() : null;
+  if (birthDate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || birthDate < "1900-01-01" || birthDate > new Date().toISOString().slice(0, 10))) {
+    return { error: "Date de naissance invalide." };
+  }
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
@@ -20,8 +26,10 @@ export async function saveIdentity(_: CompteState, form: FormData): Promise<Comp
       pseudo,
       first_name: String(form.get("first_name") ?? "").trim() || null,
       last_name: String(form.get("last_name") ?? "").trim() || null,
+      ...(birthDate ? { birth_date: birthDate } : {}),
     })
     .eq("id", profile.id);
+  if (error?.message.includes("birth_date_once_a_year")) return { error: "Ta date de naissance ne se change qu'une fois par an." };
   if (error) return { error: error.code === "23505" ? "Ce pseudo est déjà pris." : "Enregistrement impossible." };
   revalidatePath("/", "layout");
   return { ok: "Enregistré." };

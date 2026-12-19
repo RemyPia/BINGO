@@ -27,12 +27,18 @@ export function CompteForm({
   lastName,
   fullName,
   avatar,
+  birthDate,
+  birthDateLockedUntil,
 }: {
   pseudo: string;
   firstName: string;
   lastName: string;
   fullName: string;
   avatar: string | null;
+  /** AAAA-MM-JJ, ou "" si inconnue. */
+  birthDate: string;
+  /** Date (en toutes lettres) à partir de laquelle elle redevient modifiable ; null : modifiable. */
+  birthDateLockedUntil: string | null;
 }) {
   const router = useRouter();
   const [state, action, saving] = useActionState(saveIdentity, undefined);
@@ -102,6 +108,21 @@ export function CompteForm({
                 <input name="last_name" defaultValue={lastName} className="champ normal-case tracking-normal" />
               </label>
             </div>
+            <label className={field}>
+              Date de naissance
+              <input
+                name="birth_date"
+                type="date"
+                defaultValue={birthDate}
+                min="1900-01-01"
+                max={new Date().toISOString().slice(0, 10)}
+                disabled={!!birthDateLockedUntil}
+                className="champ normal-case tracking-normal disabled:opacity-60"
+              />
+              <span className="font-sans text-xs normal-case tracking-normal text-gris">
+                {birthDateLockedUntil ? `Modifiable à nouveau le ${birthDateLockedUntil}.` : "Modifiable une fois par an."}
+              </span>
+            </label>
           </div>
           {state?.error && (
             <p role="alert" className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2 text-sm">
