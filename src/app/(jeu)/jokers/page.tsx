@@ -26,7 +26,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     );
   }
   const supabase = await createClient();
-  const [played, { candidates }, ruleSet, { data: sels }, { data: events }, { data: shields }] = await Promise.all([
+  const [played, { candidates }, ruleSet, { data: sels }, { data: events }, { data: shields }, { data: fullLists }] = await Promise.all([
     getPlayerJokers(season.id, profile.id),
     getFullList(season, profile.id),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
@@ -40,6 +40,8 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
     ),
     supabase.from("events").select("personality_id").in("status", ["confirmed", "to_verify"]),
     readAll(() => supabase.from("jokers").select("target_selection_id", { count: "exact" }).eq("season_id", season.id).in("type", ["complicite", "creve"]).order("id")),
+    // Listes qui ont déjà leurs 3 Jeand'O : plus proposées
+    supabase.rpc("jeando_full_lists", { p_season: season.id }),
   ]);
   const dead = new Set((events ?? []).map((e) => e.personality_id));
   const own: Option[] = candidates.filter((c) => !c.deathDate).map((c) => ({ id: c.selectionId!, label: c.name, photo: c.photo }));
@@ -77,6 +79,7 @@ export default async function JokersPage(props: PageProps<"/jokers">) {
           own={own}
           targets={targets}
           shielded={shields.map((j) => j.target_selection_id)}
+          fullLists={(fullLists ?? []) as string[]}
           rules={{
             countdown: rules?.countdownPoints ?? 101,
             creveBonus: rules?.creveBonus ?? 10,

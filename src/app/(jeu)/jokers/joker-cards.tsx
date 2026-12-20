@@ -25,7 +25,7 @@ const TEXTS: Record<JokerType, string> = {
   countdown: "Un candidat de ta liste, une date de décès prédite.",
   creve: "Un candidat de ta liste : il meurt, tu gagnes ; il finit l'année, tu perds.",
   complicite: "Mise sur le candidat d'un autre joueur : s'il meurt, tu touches ses points aussi.",
-  jeando: "Maudis en secret le candidat d'un autre joueur : s'il meurt, ce joueur ne marque rien.",
+  jeando: "Maudis en secret le candidat d'un autre joueur : s'il meurt, ce joueur ne marque rien. 3 au maximum par carton, jamais sur une Complicité ni un Crève, salaud.e !",
 };
 const selectCls = "champ appearance-none pr-9";
 const arrow = { backgroundImage: "linear-gradient(45deg,transparent 50%,#ECE6D6 50%),linear-gradient(135deg,#ECE6D6 50%,transparent 50%)", backgroundPosition: "calc(100% - 20px) 50%, calc(100% - 15px) 50%", backgroundSize: "5px 5px", backgroundRepeat: "no-repeat" };
@@ -62,6 +62,7 @@ export function JokerCards({
   own,
   targets,
   shielded,
+  fullLists,
   rules,
   deadlines,
   jeandoOpensAt,
@@ -74,6 +75,8 @@ export function JokerCards({
   targets: TargetPlayer[];
   /** Candidats qui portent une Complicité ou un Crève, salaud.e ! : interdits au Jeand'O. */
   shielded: string[];
+  /** Joueurs dont la liste a déjà ses 3 Jeand'O : plus proposés au Jeand'O. */
+  fullLists: string[];
   rules: { countdown: number; creveBonus: number; creveMalus: number; complicites: number };
   deadlines: Record<JokerType, string | null>;
   /** Le Jeand'O n'ouvre qu'après la clôture des Complicités. */
@@ -148,7 +151,10 @@ export function JokerCards({
     ) : d ? (
       <Tag tone="os">Avant le {fmt(d)}</Tag>
     ) : null;
-    const player = targets.find((t) => t.id === form[`${type}-p`]);
+    // Jeand'O : 3 au maximum par liste, jamais sur une Complicité ni un Crève, salaud.e !
+    const players =
+      type === "jeando" ? targets.filter((t) => !fullLists.includes(t.id) && t.candidates.some((c) => !shielded.includes(c.id))) : targets;
+    const player = players.find((t) => t.id === form[`${type}-p`]);
     const choices = (player?.candidates ?? []).filter((c) => type !== "jeando" || !shielded.includes(c.id));
     const ready = !!form[`${type}-c`] && (type !== "countdown" || !!form[`${type}-d`]);
     return (
@@ -165,7 +171,7 @@ export function JokerCards({
                   select("Candidat", `${type}-c`, own, disabled)
                 ) : (
                   <>
-                    {select("Joueur", `${type}-p`, targets, disabled, { [`${type}-c`]: "" })}
+                    {select("Joueur", `${type}-p`, players, disabled, { [`${type}-c`]: "" })}
                     {select("Candidat", `${type}-c`, choices, disabled || !player)}
                   </>
                 )}
