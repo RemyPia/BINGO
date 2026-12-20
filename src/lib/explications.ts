@@ -6,7 +6,7 @@ type Params = Record<string, number>;
 const TEXTS: Record<string, (p: Params) => string> = {
   // Circonstances
   evidence: (p) => `Choisi.e par ${p.min ?? 2} joueur.ses ou plus`,
-  normie: (p) => `Choisi.e par ${p.min ?? 10} joueur.ses ou plus. Se cumule avec L'évidence même`,
+  normie: (p) => `Choisi.e par ${p.min ?? 10} joueur.ses ou plus. Remplace L'évidence même (ne se cumule pas)`,
   delit_initie: () => "Tu connais ce ou cette candidat.e personnellement. Un.e seul.e par liste, décès à prouver",
   en_famille: () => "Deux candidat.es de ta liste sont de la même famille : le bonus compte au second décès",
   strike: () => "Plusieurs candidat.es meurent dans le même événement",

@@ -176,7 +176,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 |---|---|
 | Combinaison des multiplicateurs | Multiplier (réglable) |
 | Pas naturel + Déloyal | Seul le plus favorable compte |
-| L'évidence même + Normie | Se cumulent : ×0,15 (confirmé par Rémy le 17 déc.) |
+| L'évidence même + Normie | Ne se cumulent pas : à partir de 10 listes, Normie (×0,3) remplace L'évidence même (décidé par Rémy le 20 déc., avant : cumul ×0,15) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités |

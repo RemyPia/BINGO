@@ -377,14 +377,14 @@ describe("points de mort 2027", () => {
     expect(combine([3, 0], "add")).toBe(0);
   });
 
-  it("Normie se cumule avec L'évidence même à partir de 10 joueurs", () => {
+  it("Normie remplace L'évidence même à partir de 10 joueurs (pas de cumul)", () => {
     const at = (n: number) => {
       const players = Array.from({ length: n }, (_, i) => `j${i}`);
       const r = computeScores(baseInput({ participants: players, personalities: [person("p", "1960-01-01")], selections: players.map((u) => sel(`s-${u}`, u, "p")), events: [death("p", "2027-05-01")] }));
       return deathPoints(r, "j0");
     };
     expect(at(9)).toBe(5);
-    expect(at(10)).toBe(1.5); // 10 × 0,5 × 0,3
+    expect(at(10)).toBe(3); // 10 × 0,3 (Normie seul)
   });
 
   it("En famille : seulement pour le joueur qui avait les deux, au second décès", () => {

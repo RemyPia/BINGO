@@ -113,9 +113,10 @@ export function DeathForm({
   for (const m of mods) if (selected.includes(m.code) && m.multiplier !== null) factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup });
   const chehPassed = cheh && chehResult === true;
   if (chehDef && chehPassed) factors.push({ code: "cheh", label: chehDef.label, x: chehDef.multiplier, group: null });
-  for (const m of shared)
-    if (person && listsOf(person) >= m.min && m.multiplier !== null)
-      factors.push({ code: m.code, label: m.label, x: m.multiplier, group: m.stackGroup, note: `dans ${listsOf(person)} listes` });
+  // L'évidence même, Normie : ne se cumulent pas, seul le seuil le plus haut atteint compte
+  const sharedHit = person ? shared.filter((m) => listsOf(person) >= m.min).sort((a, b) => b.min - a.min)[0] : undefined;
+  if (person && sharedHit && sharedHit.multiplier !== null)
+    factors.push({ code: sharedHit.code, label: sharedHit.label, x: sharedHit.multiplier, group: sharedHit.stackGroup, note: `dans ${listsOf(person)} listes` });
   const policies = new Map<string, string>();
   for (const m of [...mods, ...shared]) if (m.stackGroup) policies.set(m.stackGroup, m.stackPolicy);
   const kept: F[] = [];

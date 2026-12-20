@@ -201,10 +201,12 @@ export function computeScores(input: ScoringInput): ScoringResult {
       const codes = new Set(event.modifierCodes);
       if (selection.isInsider) codes.add("delit_initie");
       if (cheh) codes.add("cheh");
-      // L'évidence même, Normie : selon le nombre de joueurs qui ont ce candidat
-      for (const m of rules.modifiers) {
-        if (m.source === "auto_shared" && eventHolders.length >= (m.params?.min ?? 2)) codes.add(m.code);
-      }
+      // L'évidence même, Normie : selon le nombre de joueurs qui ont ce candidat.
+      // Ne se cumulent pas : seul le seuil le plus haut atteint compte (Normie remplace L'évidence même)
+      const shared = rules.modifiers
+        .filter((m) => m.source === "auto_shared" && eventHolders.length >= (m.params?.min ?? 2))
+        .sort((a, b) => (b.params?.min ?? 2) - (a.params?.min ?? 2))[0];
+      if (shared) codes.add(shared.code);
       // En famille : seulement pour le joueur qui avait aussi le proche déjà mort
       const hasRelative = !!relative && (holders.get(relative.personalityId) ?? []).some((s) => s.userId === selection.userId);
       if (!hasRelative) codes.delete("en_famille");
