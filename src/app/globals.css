@@ -50,6 +50,8 @@ body {
   color: var(--color-os);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  /* Un pseudo d'un seul mot trop long (ex. une adresse e-mail) passe à la ligne au lieu de déborder */
+  overflow-wrap: break-word;
 }
 
 /* Bloc bleu nuit translucide (utilitaire : s'emploie aussi avec d:glass) */

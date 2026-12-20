@@ -103,7 +103,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
                 <Avatar pseudo={player.pseudo} url={player.avatar_path} size={160} />
               </span>
               <span className="min-w-0 flex-1 d:flex d:flex-col d:items-center d:gap-2.5">
-                <span className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</span>
+                <span className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] [overflow-wrap:anywhere] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</span>
                 {(fullName || me) && (
                   <span className="text-[13px] text-gris d:text-sm">
                     {[fullName, me ? "C'est toi" : ""].filter(Boolean).join(" · ")}

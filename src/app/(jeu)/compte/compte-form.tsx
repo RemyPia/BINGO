@@ -81,7 +81,7 @@ export function CompteForm({
             <Avatar pseudo={pseudo} url={avatar} size={96} />
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="font-titre text-[28px] uppercase leading-none d:mt-1.5 d:text-[34px]">{pseudo}</span>
+            <span className="font-titre text-[28px] uppercase leading-none [overflow-wrap:anywhere] d:mt-1.5 d:text-[34px]">{pseudo}</span>
             {fullName && <span className="mt-1 text-[13px] text-gris d:mt-2.5 d:text-sm">{fullName}</span>}
           </span>
         </div>

@@ -73,7 +73,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                 <Avatar pseudo={player.pseudo} url={player.avatar_path} size={52} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-titre text-[22px] uppercase leading-none d:text-[34px]">{player.pseudo}</p>
+                <p className="font-titre text-[22px] uppercase leading-none [overflow-wrap:anywhere] d:text-[34px]">{player.pseudo}</p>
                 <p className="mt-1 text-xs text-gris d:text-sm">
                   {[name, participant.submittedAt ? `soumise le ${fmtDay(participant.submittedAt)}` : ""].filter(Boolean).join(" · ")}
                 </p>
