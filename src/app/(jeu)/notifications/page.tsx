@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { fmtPts } from "@/lib/carton-types";
 import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { markAllRead } from "./actions";
+import { NotifList, type NotifItem } from "./notif-list";
 import { Settings } from "./settings";
 
 interface Notif {
@@ -89,24 +88,9 @@ function render(n: Notif) {
   }
 }
 
-function Row({ n }: { n: Notif }) {
+function toItem(n: Notif): NotifItem {
   const r = render(n);
-  const unread = !n.read_at;
-  return (
-    <Link href={r.href} className={`ligne ligne-lien flex min-h-[64px] items-center gap-3.5 px-3.5 py-2.5 d:min-h-[73px] d:px-4 ${unread ? "bg-[rgba(255,63,164,.06)]" : ""}`}>
-      <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center ${r.tone}`}>
-        {r.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm leading-[1.35] d:text-[15px]">{r.text}</span>
-        <span className="block text-xs text-gris d:text-[13px]">
-          {when(n.created_at)}
-          {"extra" in r ? r.extra : ""}
-        </span>
-      </span>
-      {unread && <span aria-label="Non lue" className="h-2.5 w-2.5 shrink-0 rounded-full bg-rose" />}
-    </Link>
-  );
+  return { id: n.id, unread: !n.read_at, href: r.href, tone: r.tone, icon: r.icon, text: r.text, meta: when(n.created_at) + ("extra" in r ? r.extra : "") };
 }
 
 export default async function NotificationsPage() {
@@ -117,43 +101,15 @@ export default async function NotificationsPage() {
     supabase.from("notification_settings").select("deaths, jokers, points, deadlines, ranking").eq("user_id", profile.id).maybeSingle(),
   ]);
   const list = (notifs ?? []) as Notif[];
-  const fresh = list.filter((n) => !n.read_at);
-  const older = list.filter((n) => n.read_at);
-  const toutLu = fresh.length > 0 && (
-    <form action={markAllRead}>
-      <button type="submit" className="btn btn-contour min-h-9 px-3 text-sm d:min-h-[42px] d:px-[22px] d:text-base">
-        Tout lu
-      </button>
-    </form>
-  );
 
   return (
     <Page>
-      <ScreenHeader title="Notifications" right={toutLu} />
+      <ScreenHeader title="Notifications" />
       <Body className="gap-[18px]">
         <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[minmax(0,1fr)_360px] d:items-start d:gap-7">
           <div className="flex flex-col gap-[18px] d:gap-7">
             {list.length === 0 && <p className="glass p-4 text-sm text-gris">Aucune notification pour le moment.</p>}
-            {fresh.length > 0 && (
-              <section className="flex flex-col gap-2 d:gap-3">
-                <h2 className="titre">Nouvelles</h2>
-                <div className="glass">
-                  {fresh.map((n) => (
-                    <Row key={n.id} n={n} />
-                  ))}
-                </div>
-              </section>
-            )}
-            {older.length > 0 && (
-              <section className="flex flex-col gap-2 d:gap-3">
-                <h2 className="titre">Plus tôt</h2>
-                <div className="glass">
-                  {older.map((n) => (
-                    <Row key={n.id} n={n} />
-                  ))}
-                </div>
-              </section>
-            )}
+            <NotifList items={list.map(toItem)} />
           </div>
           <section className="flex flex-col gap-2 d:glass d:gap-0">
             <h2 className="titre d:px-4 d:pb-2 d:pt-[18px] d:text-[22px]">Recevoir</h2>

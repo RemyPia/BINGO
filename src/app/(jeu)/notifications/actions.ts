@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
+/** Appelée à l'ouverture de la page. Le layout est rafraîchi pour mettre à jour la pastille du menu. */
 export async function markAllRead() {
   const profile = await getCurrentProfile();
   const supabase = await createClient();
-  await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", profile.id).is("read_at", null);
+  const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", profile.id).is("read_at", null);
+  if (error) return;
   revalidatePath("/", "layout");
 }
 
