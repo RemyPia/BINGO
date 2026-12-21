@@ -13,7 +13,7 @@ export const SUCCES = [
       { code: "ehpad", emoji: "🧓", nom: "EHPAD", condition: "Âge moyen de ta liste au-dessus de 80 ans" },
       { code: "kamikaze", emoji: "🪂", nom: "Kamikaze", condition: "Âge moyen de ta liste sous 50 ans" },
       { code: "necromancien", emoji: "🧟", nom: "Nécromancien", condition: "3 Zombies dans ta liste" },
-      { code: "faux_depart", emoji: "🚦", nom: "Éjaculateur précoce", condition: "Un candidat mort avant le 1er janvier, liste déjà validée" },
+      { code: "faux_depart", emoji: "💦", nom: "Éjaculateur précoce", condition: "Un candidat mort avant le 1er janvier, liste déjà validée" },
     ],
   },
   {
