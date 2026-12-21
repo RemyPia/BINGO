@@ -93,6 +93,7 @@ export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, next
     { href: "/admin/deces", label: "Décès", icon: "deces" },
     { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
     { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
+    { href: "/admin/notifications", label: "Envoyer une notif", icon: "notifications" },
     ...(JOURNAL_VISIBLE ? [{ href: "/admin/journal", label: "Journal et export", icon: "journal" } satisfies NavItem] : []),
     { href: "/admin", label: "Autres outils", icon: "outils", match: ["/admin/import", "/admin/anonyme"], exact: true },
   ];

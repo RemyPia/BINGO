@@ -83,6 +83,14 @@ function render(n: Notif) {
         href: "/ma-liste",
         text: p.status === "validated" ? <>Ta liste est validée.</> : <>Ta liste est refusée{p.reason ? ` : ${p.reason}` : "."}</>,
       };
+    // Écrite par un admin (Admin › Envoyer une notif)
+    case "message":
+      return {
+        icon: <Icon name="notifications" size={18} />,
+        tone: "bg-acide text-[#0B1405]",
+        href: p.href === "/ma-liste" ? "/ma-liste" : "/accueil",
+        text: <>{String(p.text ?? "")}</>,
+      };
     default:
       return { icon: <span>⌚</span>, tone: "bg-[rgba(120,140,220,.18)]", href: "/jokers", text: <>{String(p.text ?? "Nouvelle notification")}</> };
   }

@@ -39,6 +39,7 @@ Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme
 
 ### Premier compte et code d'accès
 
+- Envoyer une notif : Admin › **Envoyer une notif** (`admin_send_notification()`, migration `20261221000001_notif_admin.sql`, admins seulement). À tous, à ceux dont la liste n'est pas soumise, ou à un joueur ; 200 caractères. Arrive dans l'appli seulement, quels que soient les réglages « Recevoir ». Chaque envoi est noté dans `audit_logs`.
 - Le **tout premier compte créé devient admin**, sans code d'accès.
 - Ensuite, chaque inscription exige le code du bingo de la saison (prénom et nom aussi). Il se règle dans Admin › Saison, joueurs et accès, ou dans le SQL Editor (code en majuscules) :
   ```sql
