@@ -209,7 +209,7 @@ export function DeathForm({
             <p className="self-end pb-3 text-xs leading-tight text-gris d:text-[13px]">Si l&apos;annonce tombe un autre jour : elle compte aussi pour Le Bernadette.</p>
           </div>
           {seasons.length > 1 && <p className="text-[13px] text-gris">Compté dans la saison {season.year}.</p>}
-          {zombie && <p className="border border-jaune px-3 py-2 text-sm text-jaune">Mort avant le début de la saison : aucun point de mort. Listes déjà validées : succès Faux départ, sans malus. Les autres : malus Zombie.</p>}
+          {zombie && <p className="border border-jaune px-3 py-2 text-sm text-jaune">Mort avant le début de la saison : aucun point de mort. Listes déjà validées : succès Éjaculateur précoce, sans malus. Les autres : malus Zombie.</p>}
         </section>
 
         <section className="flex flex-col gap-2.5 d:glass d:gap-4 d:px-6 d:pb-6 d:pt-[22px]">
