@@ -101,6 +101,8 @@ export interface DeathEvent {
   id: string;
   personalityId: string;
   deathDate: string; // AAAA-MM-JJ
+  /** Instant ISO où un admin a confirmé le décès (Faux départ). */
+  recordedAt?: string | null;
   /** Date de l'annonce officielle : compte aussi pour Le Bernadette. */
   announcedDate?: string | null;
   /** « En famille » : le décès du proche mort avant. Le bonus ne va qu'aux joueurs qui ont les deux. */
@@ -130,6 +132,8 @@ export interface ScoringInput {
   ruleSet: RuleSet;
   chehMode: "vote" | "admin";
   participants: string[];
+  /** Instant ISO où la liste de chaque joueur a été validée (Faux départ). */
+  validatedAt?: Record<string, string | null>;
   personalities: Personality[];
   selections: Selection[];
   jokers: Joker[];

@@ -296,12 +296,12 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
 
   const start = parisDay(season.starts_at);
   const [participants, selections, jokers, events, awards, specialAwards, categories, birthdays, earlier] = await Promise.all([
-    supabase.from("season_participants").select("user_id, list_status, submitted_at").eq("season_id", season.id),
+    supabase.from("season_participants").select("user_id, list_status, submitted_at, validated_at").eq("season_id", season.id),
     readAll(() => supabase.from("selections").select("id, user_id, personality_id, category_id, nationality, is_insider, slot", { count: "exact" }).eq("season_id", season.id).order("id")),
     readAll(() => supabase.from("jokers").select("user_id, type, target_selection_id, predicted_date", { count: "exact" }).eq("season_id", season.id).order("id")),
     supabase
       .from("events")
-      .select("id, personality_id, death_date, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, event_modifiers (modifier_code)")
+      .select("id, personality_id, death_date, validated_at, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, event_modifiers (modifier_code)")
       .eq("season_id", season.id)
       .eq("status", "confirmed"),
     readAll(() => supabase.from("selection_bonus_awards").select("user_id, criterion_code, awarded", { count: "exact" }).eq("season_id", season.id).order("user_id").order("criterion_code")),
@@ -309,7 +309,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     supabase.from("categories").select("id").eq("is_active", true),
     supabase.from("profiles").select("id, birth_date"),
     // Morts d'une saison précédente : Zombies s'ils sont encore dans une liste
-    supabase.from("events").select("id, personality_id, death_date").neq("season_id", season.id).eq("status", "confirmed").lt("death_date", start),
+    supabase.from("events").select("id, personality_id, death_date, validated_at").neq("season_id", season.id).eq("status", "confirmed").lt("death_date", start),
   ]);
   // Sans les décès ou les listes au complet, un calcul effacerait ou fausserait les points
   const failed = events.error ?? earlier.error ?? participants.error ?? selections.error ?? jokers.error ?? awards.error ?? specialAwards.error;
@@ -358,6 +358,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       id: e.id,
       personalityId: e.personality_id,
       deathDate: e.death_date,
+      recordedAt: e.validated_at,
       announcedDate: e.announced_on,
       relativeEventId: e.relative_event_id,
       modifierCodes: (e.event_modifiers ?? []).map((m: { modifier_code: string }) => m.modifier_code),
@@ -368,9 +369,9 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   }
 
   const picked = new Set(personalityIds);
-  const before = (id: string, personalityId: string, deathDate: string) =>
-    deathEvents.push({ id, personalityId, deathDate, announcedDate: null, relativeEventId: null, modifierCodes: [], cheh: null, chehAdminChecked: null });
-  for (const e of earlier.data ?? []) if (picked.has(e.personality_id)) before(e.id, e.personality_id, e.death_date);
+  const before = (id: string, personalityId: string, deathDate: string, recordedAt: string | null = null) =>
+    deathEvents.push({ id, personalityId, deathDate, recordedAt, announcedDate: null, relativeEventId: null, modifierCodes: [], cheh: null, chehAdminChecked: null });
+  for (const e of earlier.data ?? []) if (picked.has(e.personality_id)) before(e.id, e.personality_id, e.death_date, e.validated_at);
   // Un décès saisi dans l'appli l'emporte sur la date de la fiche
   const recorded = new Set(deathEvents.map((e) => e.personalityId));
   for (const [id, date] of knownDeaths) if (!recorded.has(id)) before(`fiche:${id}`, id, date);
@@ -382,6 +383,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
       ruleSet: ruleSet.rules,
       chehMode: season.cheh_mode,
       participants: counted,
+      validatedAt: Object.fromEntries((participants.data ?? []).map((p) => [p.user_id as string, p.validated_at as string | null])),
       personalities: people,
       selections: selections.data.map((s) => ({
         id: s.id,

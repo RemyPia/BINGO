@@ -13,7 +13,7 @@ import type {
   Selection,
   StackPolicy,
 } from "./types";
-import { asListed, evaluateCriteria, selectionTotal, type ListEntry } from "./criteria";
+import { asListed, evaluateCriteria, isFalseStart, selectionTotal, type ListEntry } from "./criteria";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -148,7 +148,10 @@ export function computeScores(input: ScoringInput): ScoringResult {
         const person = personById.get(s.personalityId);
         return person ? [{ selection: s, person: asListed(s, person) }] : [];
       }),
-      criteriaContext,
+      {
+        ...criteriaContext,
+        falseStarts: new Set(input.events.filter((e) => isFalseStart(e, input.validatedAt?.[userId], season.start)).map((e) => e.personalityId)),
+      },
       input.adminAwards.filter((a) => a.userId === userId),
     );
     result.warnings.forEach((w) => warnings.add(w));

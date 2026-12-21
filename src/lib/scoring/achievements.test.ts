@@ -36,11 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("40 succès, sans code ni emoji en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(40);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(40);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(40);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([6, 7, 15, 8, 4]);
+  it("41 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(41);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(41);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(41);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([7, 7, 15, 8, 4]);
   });
 });
 
@@ -328,5 +328,35 @@ describe("classement", () => {
     expect(end.zoe.grande_faucheuse).toBe("2027-12-31");
     expect(end.tonton.poulidor).toBe("2027-12-31");
     expect(end.tonton.grande_faucheuse).toBeUndefined();
+  });
+});
+
+describe("Faux départ", () => {
+  const validated = "2026-12-21T07:47:42Z";
+  const go = (recordedAt: string | null, deathDate = "2026-12-18", validatedAt: string | null = validated) => {
+    const input: Partial<ScoringInput> = {
+      ruleSet: { ...DEFAULT_RULE_SET, criteria: DEFAULT_RULE_SET.criteria.filter((c) => c.code === "zombie"), specialEvents: [] },
+      personalities: [person("p")],
+      selections: [sel("zoe", "p", 1), sel("tonton", "p", 1)],
+      // Tonton est validé après l'enregistrement du décès : Zombie
+      validatedAt: { zoe: validatedAt, tonton: "2026-12-25T10:00:00Z" },
+      events: [death("p", deathDate, { recordedAt })],
+    };
+    const r = run(input);
+    const full = { chehMode: "vote", participants: ["zoe", "tonton"], jokers: [], adminAwards: [], categoriesCount: 10, season: { year: 2027, start: "2027-01-01", end: "2027-12-31" }, today: "2027-07-01", ...input } as ScoringInput;
+    const total = (u: string) => computeScores(full).rankings.find((x) => x.userId === u)!.totalPoints;
+    return { succes: r.zoe.faux_depart, tonton: r.tonton.faux_depart, zoe: total("zoe"), autre: total("tonton") };
+  };
+
+  it("décès enregistré après la validation : succès et pas de malus ; l'autre liste garde le sien", () => {
+    expect(go("2026-12-21T17:41:51Z")).toEqual({ succes: "2026-12-21", tonton: undefined, zoe: 0, autre: -1 });
+  });
+  it("enregistré avant la validation, date inconnue ou liste sans date : Zombie", () => {
+    expect(go("2026-12-20T10:00:00Z")).toMatchObject({ succes: undefined, zoe: -1 });
+    expect(go(null)).toMatchObject({ succes: undefined, zoe: -1 });
+    expect(go("2026-12-21T17:41:51Z", "2026-12-18", null)).toMatchObject({ succes: undefined, zoe: -1 });
+  });
+  it("mort pendant la saison : pas un faux départ", () => {
+    expect(go("2027-01-02T10:00:00Z", "2027-01-01").succes).toBeUndefined();
   });
 });

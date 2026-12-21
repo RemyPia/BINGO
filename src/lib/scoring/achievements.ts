@@ -3,7 +3,7 @@
 
 import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
-import { asListed, distinctNationalities } from "./criteria";
+import { asListed, distinctNationalities, isFalseStart } from "./criteria";
 import { ageAt, chehPassed, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
@@ -89,7 +89,10 @@ export function computeAchievements(
     const average = mine.reduce((sum, s) => sum + ageAt(people.get(s.personalityId)!.birthDate, season.start), 0) / mine.length;
     if (average > 80) unlock(userId, "ehpad", on);
     if (average < 50) unlock(userId, "kamikaze", on);
-    if (mine.filter((s) => zombies.has(s.personalityId)).length >= 3) unlock(userId, "necromancien", on);
+    // Faux départ : pas un Zombie. Daté du jour où le décès a été enregistré
+    const falseStarts = new Map(input.events.filter((e) => isFalseStart(e, input.validatedAt?.[userId], season.start)).map((e) => [e.personalityId, e.recordedAt!]));
+    if (mine.filter((s) => zombies.has(s.personalityId) && !falseStarts.has(s.personalityId)).length >= 3) unlock(userId, "necromancien", on);
+    for (const s of mine) if (falseStarts.has(s.personalityId)) unlock(userId, "faux_depart", parisDay(falseStarts.get(s.personalityId)!));
   }
 
   // 2. Les décès et le tableau de chasse

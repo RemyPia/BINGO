@@ -14,6 +14,8 @@ export interface CriteriaContext {
   categoriesCount: number;
   /** Personnalités déjà mortes avant le début de la saison. */
   zombies?: Set<string>;
+  /** Parmi elles, celles dont la mort a été enregistrée une fois cette liste validée : pas de malus Zombie. */
+  falseStarts?: Set<string>;
   lists?: {
     /** Nombre de joueurs par personnalité. */
     holders: Map<string, number>;
@@ -22,6 +24,13 @@ export interface CriteriaContext {
     oldest: string | null;
   };
 }
+
+/**
+ * Faux départ : mort avant la saison, mais enregistrée après la validation de la liste. Le joueur ne pouvait plus
+ * changer de candidat : pas de malus Zombie (décidé par Rémy le 21 déc. 2026).
+ */
+export const isFalseStart = (death: { deathDate: string; recordedAt?: string | null }, listValidatedAt: string | null | undefined, seasonStart: string) =>
+  death.deathDate < seasonStart && !!death.recordedAt && !!listValidatedAt && Date.parse(death.recordedAt) > Date.parse(listValidatedAt);
 
 /** Vrai / faux, ou un nombre de fois (Zombie : une fois par candidat). */
 type Evaluator = (entries: ListEntry[], params: Record<string, number>, ctx: CriteriaContext) => boolean | number;
@@ -100,7 +109,7 @@ export const EVALUATORS: Record<string, Evaluator> = {
     const min = p.min ?? 10;
     return maxCount(names.map((n) => n.first).filter(Boolean)) >= min || maxCount(names.map((n) => n.last).filter(Boolean)) >= min;
   },
-  zombie: (e, _p, ctx) => e.filter((x) => ctx.zombies?.has(x.person.id)).length,
+  zombie: (e, _p, ctx) => e.filter((x) => ctx.zombies?.has(x.person.id) && !ctx.falseStarts?.has(x.person.id)).length,
   hipster: (e, _p, ctx) => !!ctx.lists && e.every((x) => ctx.lists!.holders.get(x.person.id) === 1),
   midi_zouzous: (e, _p, ctx) => !!ctx.lists?.youngest && e.some((x) => !ctx.zombies?.has(x.person.id) && x.person.birthDate === ctx.lists!.youngest),
   chiffres_lettres: (e, _p, ctx) => !!ctx.lists?.oldest && e.some((x) => !ctx.zombies?.has(x.person.id) && x.person.birthDate === ctx.lists!.oldest),

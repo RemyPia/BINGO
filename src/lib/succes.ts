@@ -13,6 +13,7 @@ export const SUCCES = [
       { code: "ehpad", emoji: "🧓", nom: "EHPAD", condition: "Âge moyen de ta liste au-dessus de 80 ans" },
       { code: "kamikaze", emoji: "🪂", nom: "Kamikaze", condition: "Âge moyen de ta liste sous 50 ans" },
       { code: "necromancien", emoji: "🧟", nom: "Nécromancien", condition: "3 Zombies dans ta liste" },
+      { code: "faux_depart", emoji: "🚦", nom: "Faux départ", condition: "Un candidat mort avant le 1er janvier, liste déjà validée" },
     ],
   },
   {
@@ -78,4 +79,4 @@ export type SuccesCode = SuccesDef["code"];
 export const TOUS_LES_SUCCES: SuccesDef[] = SUCCES.flatMap((g): SuccesDef[] => [...g.succes]);
 
 /** Dernier changement de règle des succès : ils se recalculent à la première visite d'un admin après cet instant (prévoir le temps du déploiement). */
-export const SUCCES_MAJ = "2026-12-20T00:15:00Z";
+export const SUCCES_MAJ = "2026-12-21T19:45:00Z";
