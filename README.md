@@ -189,6 +189,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |
+| Quine (10 points) | Chaque ligne horizontale complète du carton (cases 1-4, 5-8…), donc 50 points au maximum, le jour du décès qui la complète. Même définition que le succès Quine : un candidat mort avant la saison occupe sa case, mais il faut un décès de la saison dans la ligne. Rattachée à ce décès (page du décès, Jackpot) ; un Jeand'O ne l'annule pas. Décidé par Rémy le 21 déc., migration `20261222000001_quine.sql` |
 | Goal-average | À égalité, le joueur qui a perdu le moins de points passe devant |
 
 Les événements datés (31 octobre, 25 décembre, fin de partie), la fermeture des votes Cheh et un changement de barème déclenchent un recalcul à la première visite d'un admin (`AutoRecalc`).

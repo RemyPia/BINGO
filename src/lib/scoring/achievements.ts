@@ -4,6 +4,7 @@
 import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
 import { asListed, distinctNationalities, isFalseStart } from "./criteria";
+import { CELLS, completedLines } from "./lines";
 import { ageAt, chehPassed, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
@@ -32,9 +33,6 @@ const DEATH_STEPS: [number, SuccesCode][] = [
   [10, "hecatombe"],
 ];
 /** Carton : 4 colonnes × 5 lignes. */
-const COLUMNS = 4;
-const CELLS = 20;
-const lineOf = (slot: number) => Math.floor((slot - 1) / COLUMNS);
 
 export function computeAchievements(
   input: ScoringInput,
@@ -120,21 +118,13 @@ export function computeAchievements(
       .sort((a, b) => a.date.localeCompare(b.date));
 
     const covered = selections.filter((s) => s.userId === userId && zombies.has(s.personalityId));
-    const lines = new Map<number, number>();
-    for (const s of covered) if (s.slot) lines.set(lineOf(s.slot), (lines.get(lineOf(s.slot)) ?? 0) + 1);
-    let fullLines = 0;
+    const full = completedLines(dead.map((d) => ({ slot: d.slot, date: d.date, item: d })), covered.map((s) => s.slot));
+    if (full[0]) unlock(userId, "quine", full[0].date);
+    if (full[1]) unlock(userId, "double_quine", full[1].date);
     dead.forEach((d, i) => {
       const soFar = dead.slice(0, i + 1);
       for (const [count, code] of DEATH_STEPS) if (soFar.length === count) unlock(userId, code, d.date);
       if (covered.length + soFar.length === CELLS) unlock(userId, "carton_plein", d.date);
-
-      if (d.slot) {
-        const line = lineOf(d.slot);
-        lines.set(line, (lines.get(line) ?? 0) + 1);
-        if (lines.get(line) === COLUMNS) fullLines += 1;
-        if (fullLines >= 1) unlock(userId, "quine", d.date);
-        if (fullLines >= 2) unlock(userId, "double_quine", d.date);
-      }
 
       if (holders.get(d.person.id) === 1) unlock(userId, "nez_creux", d.date);
       if (d.age >= 100) unlock(userId, "vin_de_garde", d.date);

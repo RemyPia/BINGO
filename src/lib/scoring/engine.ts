@@ -14,6 +14,7 @@ import type {
   StackPolicy,
 } from "./types";
 import { asListed, evaluateCriteria, isFalseStart, selectionTotal, type ListEntry } from "./criteria";
+import { completedLines } from "./lines";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -337,6 +338,22 @@ export function computeScores(input: ScoringInput): ScoringResult {
   }
 
   awardDay("first_blood", held[0]?.deathDate);
+
+  // Quine : chaque ligne complète du carton rapporte, le jour du décès qui la complète (décidé par Rémy le 21 déc. 2026).
+  // Rattachée à ce décès : elle compte dans ses points (page du décès, succès Jackpot). Un Jeand'O ne l'annule pas.
+  const quine = specials.get("quine");
+  if (quine) {
+    for (const userId of input.participants) {
+      const own = selections.filter((s) => s.userId === userId);
+      const deaths = own
+        .filter((s) => eventByPerson.has(s.personalityId))
+        .map((s) => ({ slot: s.slot, date: eventByPerson.get(s.personalityId)!.deathDate, item: s }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      for (const l of completedLines(deaths, own.filter((s) => zombies.has(s.personalityId)).map((s) => s.slot))) {
+        special("quine", userId, quine.points, l.date, { eventId: eventByPerson.get(l.item.personalityId)!.id, selectionId: l.item.id }, { line: l.line + 1 });
+      }
+    }
+  }
 
   // Trick or treat, le 31 octobre à 23h59 : les derniers à avoir marqué volent le leader
   const halloween = `${season.year}-10-31`;

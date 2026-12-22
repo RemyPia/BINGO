@@ -85,5 +85,6 @@ export const DEFAULT_RULE_SET: RuleSet = {
     { code: "clitis_wood", label: "Clitis Wood", points: -5 },
     { code: "death_note", label: "Death Note", points: 5 },
     { code: "anonyme", label: "Anonyme mais pourtant", points: 5 },
+    { code: "quine", label: "Quine", points: 10 },
   ],
 };

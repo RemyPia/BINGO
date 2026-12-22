@@ -26,6 +26,7 @@ const TEXTS: Record<string, (p: Params) => string> = {
   lanterne_rouge: () => "Tu es en dernière position le 25 décembre à minuit",
   clitis_wood: () => "Par Normie de ta liste encore vivant.e à la fin de la partie",
   death_note: () => "Tu as le plus de candidat.es mort.es à la fin de la partie (ex æquo : chacun.e marque)",
+  quine: () => "Une ligne complète de ton carton : chaque ligne compte, le jour du décès qui la complète. Un.e candidat.e déjà mort.e avant la partie occupe sa case",
   anonyme: () => "Un.e anonyme homonyme d'un.e de tes candidat.es meurt : prouve-le avec une coupure de presse. Une fois par liste, validé par un admin",
 };
 

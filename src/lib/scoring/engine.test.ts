@@ -502,6 +502,29 @@ describe("jokers 2027", () => {
 });
 
 describe("événements spéciaux", () => {
+  it("Quine : 10 points par ligne complète, le jour du décès qui la complète", () => {
+    const four = ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "z"].map((id) => person(id, "1960-01-01"));
+    const mine = four.map((p, i) => ({ ...sel(`s${i}`, "a", p.id), slot: p.id === "z" ? 12 : i + 1 }));
+    const go = (evts: DeathEvent[]) => {
+      const r = computeScores(baseInput({ ruleSet: only("quine"), participants: ["a"], personalities: four, selections: mine, today: "2027-12-01", events: evts }));
+      return r.scores.filter((l) => l.detail.special === "quine").map((l) => [l.date, l.points, l.eventId, l.detail.line]);
+    };
+    const d = (id: string, day: string) => death(id, day);
+    // Ligne 1 complète le 4 avril ; ligne 2 (cases 5-8) incomplète
+    expect(go([d("q1", "2027-01-01"), d("q2", "2027-02-01"), d("q4", "2027-04-01"), d("q3", "2027-03-01"), d("q5", "2027-05-01")])).toEqual([["2027-04-01", 10, "e-q4", 1]]);
+    expect(go([d("q1", "2027-01-01"), d("q2", "2027-02-01"), d("q3", "2027-03-01")])).toEqual([]);
+    // Deux lignes : 20 points
+    expect(go(["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8"].map((id, i) => d(id, `2027-0${(i % 9) + 1}-01`))).map((x) => x[1])).toEqual([10, 10]);
+    // Un mort d'avant la saison occupe sa case, mais seul il ne fait rien
+    const withZombie = (evts: DeathEvent[]) => {
+      const sels = mine.map((s) => (s.personalityId === "z" ? { ...s, slot: 4 } : s.personalityId === "q4" ? { ...s, slot: 12 } : s));
+      const r = computeScores(baseInput({ ruleSet: only("quine"), participants: ["a"], personalities: four, selections: sels, today: "2027-12-01", events: evts }));
+      return r.scores.filter((l) => l.detail.special === "quine").map((l) => [l.date, l.points]);
+    };
+    expect(withZombie([d("z", "2026-06-01"), d("q1", "2027-01-01"), d("q2", "2027-02-01"), d("q3", "2027-03-01")])).toEqual([["2027-03-01", 10]]);
+    expect(withZombie([d("z", "2026-06-01")])).toEqual([]);
+  });
+
   const players = ["a", "b", "c"];
   const people = ["p1", "p2", "p3"].map((id) => person(id, "1960-01-01"));
   const selections = [sel("sa", "a", "p1"), sel("sb", "b", "p2"), sel("sc", "c", "p3")];
