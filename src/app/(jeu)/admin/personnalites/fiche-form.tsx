@@ -11,6 +11,7 @@ export interface FicheData {
   name: string;
   birthDate: string;
   deathDate: string;
+  sex: "F" | "M" | "X" | "";
   countries: string[];
   categoryId: string;
   description: string;
@@ -114,6 +115,17 @@ export function FicheForm({
               </label>
               <PaysListe id="pays-liste" options={countries} />
             </div>
+            <label className={fld}>
+              Sexe
+              <select name="sex" required defaultValue={data.sex} className="champ normal-case tracking-normal">
+                <option value="" disabled>
+                  Choisir
+                </option>
+                <option value="F">Femme</option>
+                <option value="M">Homme</option>
+                <option value="X">Autre</option>
+              </select>
+            </label>
             <label className={fld}>
               Catégorie
               <select name="category_id" defaultValue={data.categoryId} className="champ normal-case tracking-normal">
