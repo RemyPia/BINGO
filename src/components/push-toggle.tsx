@@ -39,7 +39,7 @@ export function PushCard() {
         <Icon name="notifications" size={24} className="text-rose" />
         <span className="min-w-0 flex-1">
           <span className="block font-label text-[13px] uppercase tracking-[.06em] text-gris">Activer les notifs</span>
-          <span className="block text-sm font-bold">Décès, votes Cheh, messages des admins</span>
+          <span className="block text-sm font-bold">Tes morts, tes jokers, messages des admins</span>
         </span>
       </button>
       <button type="button" aria-label="Masquer" onClick={hideCard} className="flex w-12 cursor-pointer items-center justify-center text-lg text-gris hover:text-os">
