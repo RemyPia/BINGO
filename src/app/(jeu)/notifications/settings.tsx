@@ -6,6 +6,7 @@ import { setSetting } from "./actions";
 const LABELS: [string, string][] = [
   ["deaths", "Morts de ma liste"],
   ["all_deaths", "Toutes les morts"],
+  ["cheh", "Votes Cheh"],
   ["jokers", "Jokers joués sur mes candidats"],
   ["points", "Points gagnés"],
   ["deadlines", "Échéances"],

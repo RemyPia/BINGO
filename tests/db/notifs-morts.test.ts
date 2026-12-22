@@ -23,4 +23,17 @@ it("une mort prévient ceux qui l'avaient, et ceux qui ont coché « Toutes les 
   await db.query(`insert into events (personality_id, season_id, death_date, status) values ($1, $2, '2027-03-12', 'confirmed')`, [person, season]);
   const got = (await db.query<{ user_id: string }>(`select user_id from notifications where type = 'death' order by user_id`)).rows.map((r) => r.user_id);
   expect(got).toEqual([AVEC, TOUTES]);
+
+  // Avec un vote Cheh : tout le monde est prévenu, sauf ceux qui ont décoché « Votes Cheh » (AVEC garde la mort, sans le vote)
+  await db.query(`delete from notifications`);
+  await db.query(`delete from events`);
+  await db.query(`update notification_settings set cheh = false where user_id = any($1)`, [[AVEC, SANS]]);
+  await db.query(`insert into events (personality_id, season_id, death_date, status, cheh_admin_checked, cheh_closes_at) values ($1, $2, '2027-03-12', 'confirmed', true, now() + interval '1 day')`, [person, season]);
+  const vote = (await db.query<{ user_id: string; vote: boolean }>(`select user_id, payload->>'closes_at' is not null as vote from notifications where type = 'death' order by user_id`)).rows;
+  expect(vote).toEqual([
+    { user_id: ADMIN, vote: true },
+    { user_id: AVEC, vote: false },
+    { user_id: TOUTES, vote: true },
+    { user_id: COUPEE, vote: true },
+  ]);
 }, 60_000);

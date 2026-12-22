@@ -108,7 +108,7 @@ export default async function NotificationsPage() {
   const supabase = await createClient();
   const [{ data: notifs }, { data: settings }] = await Promise.all([
     supabase.from("notifications").select("id, type, payload, read_at, created_at").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(60),
-    supabase.from("notification_settings").select("deaths, all_deaths, jokers, points, deadlines, ranking").eq("user_id", profile.id).maybeSingle(),
+    supabase.from("notification_settings").select("deaths, all_deaths, cheh, jokers, points, deadlines, ranking").eq("user_id", profile.id).maybeSingle(),
   ]);
   const list = (notifs ?? []) as Notif[];
 
@@ -125,7 +125,7 @@ export default async function NotificationsPage() {
             <h2 className="titre d:px-4 d:pb-2 d:pt-[18px] d:text-[22px]">Recevoir</h2>
             <div className="flex flex-col gap-2.5 d:[&>div]:border-0 d:[&>div]:bg-transparent">
               {(PUSH_POUR_TOUS || profile.role === "admin") && <PushRow />}
-              <Settings values={settings ?? { deaths: true, all_deaths: false, jokers: true, points: true, deadlines: true, ranking: false }} />
+              <Settings values={settings ?? { deaths: true, all_deaths: false, cheh: true, jokers: true, points: true, deadlines: true, ranking: false }} />
             </div>
           </section>
         </div>

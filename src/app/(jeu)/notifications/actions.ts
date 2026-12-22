@@ -13,7 +13,7 @@ export async function markAllRead() {
   revalidatePath("/", "layout");
 }
 
-const KEYS = ["deaths", "all_deaths", "jokers", "points", "deadlines", "ranking"] as const;
+const KEYS = ["deaths", "all_deaths", "cheh", "jokers", "points", "deadlines", "ranking"] as const;
 
 export async function setSetting(key: string, value: boolean) {
   if (!KEYS.includes(key as (typeof KEYS)[number])) return;
