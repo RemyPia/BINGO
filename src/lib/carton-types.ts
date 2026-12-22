@@ -44,6 +44,9 @@ export const JOKER_LABEL: Record<JokerType, string> = { countdown: "Le Bernadett
 /** Jokers posés sur sa propre liste (les autres visent la liste d'un autre joueur). */
 export const OWN_LIST_JOKERS: JokerType[] = ["countdown", "creve"];
 
+/** Décès qui comptent pour le joueur : pendant la saison. Un Zombie ou un Éjaculateur précoce (mort avant) n'y est pas. */
+export const seasonDeathsCount = (items: Pick<CandidateView, "dead">[], seasonStart: string) => items.filter((i) => i.dead && i.dead.date >= seasonStart).length;
+
 export const fmtPts = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 export const fmtMult = (m: number | null) => (m === null ? "×[m]" : `×${String(m).replace(".", ",")}`);
 

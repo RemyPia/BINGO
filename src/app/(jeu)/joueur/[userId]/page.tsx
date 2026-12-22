@@ -6,10 +6,10 @@ import { RANK_COLORS } from "@/components/ranking";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
-import type { JokerType } from "@/lib/carton-types";
+import { seasonDeathsCount, type JokerType } from "@/lib/carton-types";
 import { jokerDeadlines } from "@/lib/calendar";
 import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess, seasonFromParam } from "@/lib/data";
-import { parisMoment } from "@/lib/dates";
+import { parisDay, parisMoment } from "@/lib/dates";
 import { getAchievements } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
@@ -68,7 +68,8 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
     if (!todo.every((t) => t.done >= t.total)) lock = { deadline: deadline ? parisMoment(deadline) : null, todo };
   }
   const items = carton?.items ?? [];
-  const deaths = rankRow?.deaths_count ?? items.filter((i) => i.dead).length;
+  // Pas encore dans le classement : même règle que le calcul des points, seuls les morts de la saison comptent
+  const deaths = rankRow?.deaths_count ?? seasonDeathsCount(items, parisDay(season.starts_at));
   const rank = rankRow?.rank ?? null;
 
   const stats: [string, string, string | undefined][] = [

@@ -23,6 +23,7 @@ function query(table: string) {
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: query }) }));
 
 import { getCarton } from "@/lib/carton";
+import { seasonDeathsCount } from "@/lib/carton-types";
 import type { Season } from "@/lib/data";
 import { getFullList, searchPersonalities } from "@/lib/lists";
 import { buildQuery, deathRange, neutralDescription, parseResults, BATCHES } from "@/lib/wikidata";
@@ -52,6 +53,13 @@ describe("candidats déjà morts", () => {
   it.each(["validated", "locked"])("liste %s : ils apparaissent", async (s) => {
     status(s);
     expect(await dead()).toEqual(["fiche", "saisi", "en-saison"]);
+  });
+
+  it("ils apparaissent sur le carton mais ne comptent pas dans le nombre de décès", async () => {
+    status("validated");
+    const { items } = await getCarton(season, "zoe");
+    expect(items.filter((i) => i.dead)).toHaveLength(3);
+    expect(seasonDeathsCount(items, "2027-01-01")).toBe(1);
   });
 
   it("l'admin les voit à la validation", async () => {
