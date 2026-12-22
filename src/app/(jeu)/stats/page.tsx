@@ -60,10 +60,13 @@ export default async function StatsPage() {
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
   ]);
   const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: Person }[];
-  const deaths = (events ?? []) as unknown as { personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string } }[];
-  const dead = new Set(deaths.map((e) => e.personality_id));
+  const confirmed = (events ?? []) as unknown as { personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string } }[];
   const today = parisDay();
   const start = parisDay(season.starts_at);
+  // Seuls les morts de la saison comptent dans les chiffres ; un mort d'avant (Zombie, Éjaculateur précoce) n'est pas pour autant en vie
+  const deaths = confirmed.filter((e) => e.death_date >= start);
+  const dead = new Set(deaths.map((e) => e.personality_id));
+  const gone = new Set(confirmed.map((e) => e.personality_id));
   const end = parisDay(season.ends_at);
   const refDate = seasonRefDate(season);
   const rules = ruleSet?.rules ?? null;
@@ -85,7 +88,7 @@ export default async function StatsPage() {
   // Top 10 (candidats encore en vie)
   const byPerson = new Map<string, Alive>();
   for (const r of rows) {
-    if (dead.has(r.personality_id) || r.personalities.death_date) continue;
+    if (gone.has(r.personality_id) || r.personalities.death_date) continue;
     const c = byPerson.get(r.personality_id) ?? { id: r.personality_id, name: r.personalities.display_name, photo: r.personalities.photo_path, age: ageAt(r.personalities.birth_date, today), count: 0 };
     c.count++;
     byPerson.set(r.personality_id, c);
@@ -117,7 +120,7 @@ export default async function StatsPage() {
   const projection = projectRanking(
     ranking.map((r) => ({ userId: r.user_id, pseudo: r.pseudo, rank: r.rank, points: Number(r.total_points) })),
     rows
-      .filter((r) => !dead.has(r.personality_id) && !r.personalities.death_date)
+      .filter((r) => !gone.has(r.personality_id) && !r.personalities.death_date)
       .map((r) => ({ userId: r.user_id, age: ageAt(r.personalities.birth_date, today), sex: r.personalities.sex, points: potential(rules, r.personalities.birth_date, refDate).points })),
     daysLeft,
   );
