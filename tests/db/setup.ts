@@ -47,6 +47,13 @@ do $$ begin
   create role service_role nologin bypassrls;
 exception when duplicate_object then null; end $$;
 grant usage on schema public, auth, extensions to anon, authenticated, service_role;
+-- Coffre (Vault) et pg_net de Supabase : les appels à la route d'envoi des notifs sont notés dans net.calls
+create schema if not exists vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+create schema if not exists net;
+create table net.calls (id serial primary key, url text, body jsonb, headers jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+returns bigint language sql as $$ insert into net.calls (url, body, headers) values (url, body, headers) returning id::bigint $$;
 `;
 
 const GRANTS = `

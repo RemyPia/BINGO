@@ -3,6 +3,8 @@ import { CartonView } from "@/components/carton";
 import { ChehBanner } from "@/components/cheh-banner";
 import { CountdownCard } from "@/components/countdown";
 import { InstallCard } from "@/components/install-app";
+import { PushCard } from "@/components/push-toggle";
+import { PUSH_POUR_TOUS } from "@/lib/options";
 import { ListProgressCard } from "@/components/list-progress";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
@@ -72,6 +74,7 @@ export default async function AccueilPage() {
 
         <div className="flex flex-col gap-2.5 px-5 pt-3.5 d:gap-6 d:px-0 d:pt-0">
           <InstallCard />
+          {(PUSH_POUR_TOUS || profile.role === "admin") && <PushCard />}
           {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} closesAt={cheh.closesAt} />}
           <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
             {/* Mobile : échéances et rang au-dessus du carton */}
@@ -143,6 +146,7 @@ async function NewPlayerHome() {
         <h1 className="titre-ecran min-h-[54px] items-end max-d:sr-only d:flex">Accueil</h1>
         <div className="flex flex-col gap-3 px-5 pt-3.5 d:gap-5 d:px-0 d:pt-0">
           <InstallCard />
+          {(PUSH_POUR_TOUS || profile.role === "admin") && <PushCard />}
           {countdown && countdown.href !== "/jokers" && <CountdownCard countdown={countdown} />}
           <ListProgressCard year={season.year} deadline={season.submission_deadline} progress={progress} />
           <p className="px-1 text-sm leading-snug text-[#C9C3B6]">
