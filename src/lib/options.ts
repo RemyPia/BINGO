@@ -11,3 +11,14 @@ export const SAISONS_VISIBLES: boolean = false;
  * Passer à `true` pour la remettre.
  */
 export const JOURNAL_VISIBLE: boolean = false;
+
+/**
+ * Notifs sur l'écran verrouillé (21-22 déc. 2026). Clé publique VAPID : elle n'a rien de secret.
+ * La clé privée et le secret partagé avec la base sont dans les réglages de Netlify (VAPID_PRIVATE_KEY, PUSH_SECRET).
+ */
+export const VAPID_PUBLIC_KEY = "BEijOX4h0NFxsbrdg32zmXKUZ7g58VNuM7Xd1OCmNmj9UBgqsj0gOkB1Ius2Eh9OGr8eY09XP0stwDfd9NHZjEA";
+
+/**
+ * `false` : seuls les admins voient « Activer les notifs », le temps du test. Passer à `true` pour tous les joueurs.
+ */
+export const PUSH_POUR_TOUS: boolean = false;

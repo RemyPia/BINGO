@@ -1,7 +1,9 @@
 import { Icon } from "@/components/icons";
+import { PushRow } from "@/components/push-toggle";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { fmtPts } from "@/lib/carton-types";
 import { getCurrentProfile } from "@/lib/data";
+import { PUSH_POUR_TOUS } from "@/lib/options";
 import { createClient } from "@/lib/supabase/server";
 import { NotifList, type NotifItem } from "./notif-list";
 import { Settings } from "./settings";
@@ -121,7 +123,8 @@ export default async function NotificationsPage() {
           </div>
           <section className="flex flex-col gap-2 d:glass d:gap-0">
             <h2 className="titre d:px-4 d:pb-2 d:pt-[18px] d:text-[22px]">Recevoir</h2>
-            <div className="d:[&>div]:border-0 d:[&>div]:bg-transparent">
+            <div className="flex flex-col gap-2.5 d:[&>div]:border-0 d:[&>div]:bg-transparent">
+              {(PUSH_POUR_TOUS || profile.role === "admin") && <PushRow />}
               <Settings values={settings ?? { deaths: true, jokers: true, points: true, deadlines: true, ranking: false }} />
             </div>
           </section>
