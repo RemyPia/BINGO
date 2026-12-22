@@ -17,6 +17,9 @@ const FILTERS = [
   ["decedees", "Décédées"],
 ] as const;
 
+/** Personnalités affichées par page. */
+const PAR_PAGE = 100;
+
 export default async function AdminPersonnalitesPage(props: PageProps<"/admin/personnalites">) {
   const profile = await getCurrentProfile();
   if (profile.role !== "admin") redirect("/accueil");
@@ -25,6 +28,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
   const tab = str("onglet") === "categories" ? "categories" : "personnalites";
   const filter = str("filtre");
   const q = str("q");
+  const page = Math.max(1, Math.floor(Number(str("page"))) || 1);
   const supabase = await createClient();
 
   const [{ data: cats }, { count: toCheck }, { count: noPhoto }, { data: deadRows }] = await Promise.all([
@@ -44,7 +48,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
   if (filter === "verifier") query = query.or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)");
   if (filter === "photo") query = query.is("photo_path", null);
   if (filter === "decedees") query = query.or(["death_date.not.is.null", ...(deaths.size ? [`id.in.(${[...deaths.keys()].slice(0, 300).join(",")})`] : [])].join(","));
-  const { data: people, count } = tab === "personnalites" ? await query.order("display_name").limit(100) : { data: [], count: 0 };
+  const { data: people, count } = tab === "personnalites" ? await query.order("display_name").order("id").range((page - 1) * PAR_PAGE, page * PAR_PAGE - 1) : { data: [], count: 0 };
   const rows = (people ?? []) as unknown as {
     id: string;
     display_name: string;
@@ -64,6 +68,12 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
     return `/admin/personnalites${p.size ? `?${p}` : ""}`;
   };
+  // Page au-delà de la fin (liste raccourcie, lien ancien) : retour au début
+  if (tab === "personnalites" && page > 1 && rows.length === 0) redirect(href({}));
+  const total = count ?? 0;
+  const first = (page - 1) * PAR_PAGE + 1;
+  const last = first + rows.length - 1;
+  const nf = new Intl.NumberFormat("fr-FR");
   const etat = (r: (typeof rows)[number]) =>
     r.created_by && !r.last_verified_at ? (
       <span className="tag bg-jaune text-[#1a1405]">Créé par un joueur</span>
@@ -124,8 +134,8 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
             <section className="glass">
               <div className="flex items-baseline justify-between px-4 pb-1 pt-3 text-[13px] text-gris">
                 <span>
-                  {count ?? 0} personnalité{(count ?? 0) > 1 ? "s" : ""}
-                  {(count ?? 0) > rows.length ? ` · ${rows.length} affichées` : ""}
+                  {nf.format(total)} personnalité{total > 1 ? "s" : ""}
+                  {total > rows.length ? ` · ${nf.format(first)} à ${nf.format(last)}` : ""}
                 </span>
                 <span>Tri : A → Z</span>
               </div>
@@ -177,6 +187,20 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
               </table>
               {rows.length === 0 && <p className="px-4 py-4 text-sm text-gris">Aucune personnalité.</p>}
             </section>
+            {total > PAR_PAGE && (
+              <nav className="flex flex-wrap justify-center gap-2.5" aria-label="Pages">
+                {page > 1 && (
+                  <Link href={href({ page: page > 2 ? String(page - 1) : "" })} className="btn btn-contour">
+                    ← Précédents
+                  </Link>
+                )}
+                {last < total && (
+                  <Link href={href({ page: String(page + 1) })} className="btn btn-contour">
+                    Voir les {Math.min(PAR_PAGE, total - last)} suivants →
+                  </Link>
+                )}
+              </nav>
+            )}
           </>
         )}
       </Body>
