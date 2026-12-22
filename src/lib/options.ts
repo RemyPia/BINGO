@@ -19,6 +19,6 @@ export const JOURNAL_VISIBLE: boolean = false;
 export const VAPID_PUBLIC_KEY = "BEijOX4h0NFxsbrdg32zmXKUZ7g58VNuM7Xd1OCmNmj9UBgqsj0gOkB1Ius2Eh9OGr8eY09XP0stwDfd9NHZjEA";
 
 /**
- * `false` : seuls les admins voient « Activer les notifs », le temps du test. Passer à `true` pour tous les joueurs.
+ * `true` depuis le 22 déc. 2026 (test de Rémy concluant) : tous les joueurs voient « Activer les notifs ». `false` : admins seulement.
  */
-export const PUSH_POUR_TOUS: boolean = false;
+export const PUSH_POUR_TOUS: boolean = true;
