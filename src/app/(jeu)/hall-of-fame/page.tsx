@@ -4,6 +4,7 @@ import { latestRunId } from "@/lib/carton";
 import { ageAt } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
+import { VUES_CONNU } from "@/lib/options";
 import { potential } from "@/lib/lists";
 import { normalizeName } from "@/lib/names";
 import { readAll } from "@/lib/supabase/read-all";
@@ -48,6 +49,8 @@ export default async function HallOfFamePage() {
         .from("death_watch")
         .select("wikidata_id, title, name, birth_date, death_date", { count: "exact" })
         .eq("state", "outside")
+        // Seulement ceux que l'on connaît un peu en France ; pas encore mesuré = pas affiché
+        .gte("views", VUES_CONNU)
         .gte("death_date", since)
         .lte("death_date", parisDay(season.ends_at))
         .order("wikidata_id"),

@@ -75,7 +75,7 @@ export function buildQuery(b: WikidataBatch, dead: DeathRange) {
     ? `VALUES ?in { ${ids(b.countries)} } ?p wdt:P27 ?in .`
     : "";
   const except = b.except ? `MINUS { VALUES ?out { ${ids(b.except)} } ?p wdt:P27 ?out }` : "";
-  return `${PREFIXES}SELECT ?p ?birth ?death ?image ?sl ?title ?gender ?label ?labelEn ?desc
+  return `${PREFIXES}SELECT ?p ?birth ?death ?image ?sl ?title ?gender ?label ?labelMul ?labelEn ?desc
   (GROUP_CONCAT(DISTINCT ?iso; separator=",") AS ?isos)
   (GROUP_CONCAT(DISTINCT ?occLabel; separator="|") AS ?occs)
 WHERE {
@@ -93,10 +93,11 @@ WHERE {
   OPTIONAL { ?p wdt:P27 ?c . ?c wdt:P297 ?iso }
   OPTIONAL { ?p wdt:P106 ?occ . ?occ rdfs:label ?occLabel FILTER(lang(?occLabel) = "fr") }
   OPTIONAL { ?p rdfs:label ?label FILTER(lang(?label) = "fr") }
+  OPTIONAL { ?p rdfs:label ?labelMul FILTER(lang(?labelMul) = "mul") }
   OPTIONAL { ?p rdfs:label ?labelEn FILTER(lang(?labelEn) = "en") }
   OPTIONAL { ?p schema:description ?desc FILTER(lang(?desc) = "fr") }
 }
-GROUP BY ?p ?birth ?death ?image ?sl ?title ?gender ?label ?labelEn ?desc`;
+GROUP BY ?p ?birth ?death ?image ?sl ?title ?gender ?label ?labelMul ?labelEn ?desc`;
 }
 
 export interface ImportRow {
@@ -185,7 +186,9 @@ export function parseResults(bindings: SparqlBinding[]): PoolRow[] {
   for (const b of bindings) {
     const uri = b.p?.value ?? "";
     const id = uri.split("/").pop() ?? "";
-    const name = b.label?.value ?? b.labelEn?.value;
+    // Wikidata range de plus en plus de noms sous « mul » (toutes langues) et retire alors le français et l'anglais ;
+    // à défaut, le titre de la page Wikipédia, toujours présent
+    const name = b.label?.value ?? b.labelMul?.value ?? b.labelEn?.value ?? b.title?.value.replace(/\s*\([^)]*\)$/, "");
     const birth = b.birth?.value?.slice(0, 10);
     const death = b.death?.value?.slice(0, 10);
     const image = b.image?.value;

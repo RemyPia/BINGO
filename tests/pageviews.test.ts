@@ -22,3 +22,17 @@ it("additionne les jours et redemande les pages laissées sans réponse", async 
   expect([...views].sort()).toEqual([["A", 15], ["Z", 0], ["b b", 15]]);
   expect(calls).toEqual([["A", "b b", "Z"], ["A"]]);
 });
+
+it("insiste, et ne compte jamais à 0 une page restée sans réponse", async () => {
+  vi.useFakeTimers();
+  let n = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    n++;
+    const titles = new URL(url).searchParams.get("titles")!.split("|");
+    return { ok: true, json: async () => ({ query: { pages: titles.map((t) => (t === "Tardif" && n > 8 ? { title: t, pageviews: { j1: 500 } } : { title: t })) } }) };
+  });
+  const views = fetchViews(["Tardif", "Muet"]);
+  await vi.runAllTimersAsync();
+  expect([...(await views)]).toEqual([["Tardif", 500]]);
+  vi.useRealTimers();
+});

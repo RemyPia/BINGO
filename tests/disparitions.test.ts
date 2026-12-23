@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { categories, lireMort } from "@/lib/disparitions";
+import { categories, lireMort, vuesAvant } from "@/lib/disparitions";
 import type { Entite } from "@/lib/photos-wikidata";
 
 const val = (value: unknown, rank = "normal") => ({ rank, mainsnak: { datavalue: { value } } });
@@ -34,4 +34,11 @@ it("écarte ce qui n'est pas une personne et les dates imprécises", () => {
   expect(lireMort(page, flou)!.death_date).toBeNull();
   const annee = { ...bosquier, claims: { ...bosquier.claims, P569: [day("1942-00-00", "normal", 9)] } } as unknown as Entite;
   expect(lireMort(page, annee)!.birth_date).toBe("1942-01-01");
+});
+
+it("mesure la notoriété avant la mort, sans la ruée qui suit", () => {
+  const jours = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, "0")}`, i === 0 ? null : 30]));
+  // Mort le 21 : 20 jours avant, dont un sans donnée, ramenés à 60
+  expect(vuesAvant({ ...jours, "2026-11-21": 179_093, "2026-11-22": 122_194 }, "2026-11-21")).toBe(1710);
+  expect(vuesAvant(jours, "2026-11-04")).toBeNull();
 });

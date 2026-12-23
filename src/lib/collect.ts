@@ -45,6 +45,8 @@ export async function collect(on: { log: (line: string) => void; progress: (shar
     rows.map((r) => r.title),
     (done, total) => on.progress(0.2 + (0.8 * done) / total),
   );
+  const silent = rows.filter((r) => !views.has(r.title)).sort((a, b) => b.sitelinks - a.sitelinks);
+  if (silent.length) on.log(`${silent.length} pages sans réponse de Wikipédia, comptées à 0 : ${silent.slice(0, 20).map((r) => r.name).join(", ")}`);
   for (const r of rows) r.views = views.get(r.title) ?? 0;
   return select(rows);
 }

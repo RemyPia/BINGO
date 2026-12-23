@@ -19,6 +19,10 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: string) => {
       const p = new URL(input).searchParams;
+      if (p.get("prop") === "pageviews") {
+        const jours = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, "0")}`, 50]));
+        return Response.json({ query: { pages: [{ title: "Inconnue", pageviews: { ...jours, "2026-12-21": 90_000 } }] } });
+      }
       if (p.get("generator")) {
         // Deux lots : la suite est bien demandée
         if (!p.get("gcmtitle")!.includes("décembre")) return Response.json({ batchcomplete: true });
@@ -38,10 +42,13 @@ afterEach(() => {
 });
 
 it("lit la catégorie du mois en entier et donne les morts à la base", async () => {
-  rpc.mockImplementation(async (name: string) => ({ data: name === "record_deaths" ? 1 : ["Q1", "Q2"], error: null }));
+  const data: Record<string, unknown> = { deaths_unseen: ["Q1", "Q2"], record_deaths: 1, deaths_unmeasured: [{ wikidata_id: "Q2", title: "Inconnue", death_date: "2026-12-21" }] };
+  rpc.mockImplementation(async (name: string) => ({ data: data[name] ?? null, error: null }));
   const res = await call("s3cret");
-  expect(await res.json()).toEqual({ examined: 2, to_confirm: 1 });
-  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths"]);
+  expect(await res.json()).toEqual({ examined: 2, to_confirm: 1, measured: 1 });
+  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths", "deaths_unmeasured", "record_death_views"]);
+  // La ruée du jour de la mort ne compte pas : 50 par jour, ramenés à 60 jours
+  expect(rpc.mock.calls[3][1].p_rows).toEqual([{ wikidata_id: "Q2", views: 3000 }]);
   expect(rpc.mock.calls[1][1].p_rows.map((r: { title: string; name: string; death_date: string }) => [r.title, r.name, r.death_date])).toEqual([
     ["Connu (acteur)", "Connu", "2026-12-21"],
     ["Inconnue", "Inconnue", "2026-12-21"],

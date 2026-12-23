@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { parisDay } from "@/lib/dates";
-import { categories, entites, lireMort, pagesDuMois, PAR_PASSAGE, type Mort } from "@/lib/disparitions";
+import { categories, entites, lireMort, notoriete, pagesDuMois, PAR_PASSAGE, type AMesurer, type Mort } from "@/lib/disparitions";
 import { authorized } from "@/lib/route-secret";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
@@ -26,16 +26,29 @@ export async function POST(request: Request) {
     const pages = (await Promise.all(categories(parisDay()).map(pagesDuMois))).flat();
     const byId = new Map(pages.map((p) => [p.id, p]));
     const todo = (await rpc<string[]>("deaths_unseen", { p_ids: [...byId.keys()] })).slice(0, PAR_PASSAGE);
-    if (!todo.length) return Response.json({ examined: 0, to_confirm: 0 });
+    let morts: Mort[] = [];
+    let to_confirm = 0;
+    if (todo.length) {
+      const fiches = await entites(todo);
+      morts = todo.flatMap((id): Mort[] => {
+        const e = fiches.get(id);
+        const m = e && lireMort(byId.get(id)!, e);
+        return m ? [m] : [];
+      });
+      to_confirm = await rpc<number>("record_deaths", { p_rows: morts });
+    }
 
-    const fiches = await entites(todo);
-    const morts = todo.flatMap((id): Mort[] => {
-      const e = fiches.get(id);
-      const m = e && lireMort(byId.get(id)!, e);
-      return m ? [m] : [];
-    });
-    const to_confirm = await rpc<number>("record_deaths", { p_rows: morts });
-    return Response.json({ examined: morts.length, to_confirm });
+    // Absents de la base : le Hall of Fame n'affiche que les plus connus. Une panne ici ne perd aucun décès, la mesure
+    // est retentée au passage suivant
+    let measured = 0;
+    try {
+      const vues = await notoriete(await rpc<AMesurer[]>("deaths_unmeasured", {}));
+      if (vues.length) await rpc("record_death_views", { p_rows: vues });
+      measured = vues.length;
+    } catch (error) {
+      console.error("notoriété des morts :", error);
+    }
+    return Response.json({ examined: morts.length, to_confirm, measured });
   } catch (error) {
     console.error("décès automatiques :", error);
     return Response.json({ error: "failed" }, { status: 502 });

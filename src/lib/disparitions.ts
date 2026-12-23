@@ -11,6 +11,11 @@ const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", 
 /** Morts examinés à chaque passage, les derniers ajoutés d'abord : le reste attend le passage suivant. */
 export const PAR_PASSAGE = 150;
 
+/** Fenêtre de l'API Wikipédia, en jours : une mort plus ancienne ne peut plus être mesurée. */
+const FENETRE = 60;
+/** Il faut au moins une semaine de consultations avant la mort pour juger. */
+const JOURS_MIN = 7;
+
 export interface Page {
   id: string;
   title: string;
@@ -79,6 +84,40 @@ export async function pagesDuMois(category: string): Promise<Page[]> {
     for (const p of json.query?.pages ?? []) if (p.pageprops?.wikibase_item) out.push({ id: p.pageprops.wikibase_item, title: p.title });
     suite = json.continue ?? {};
   } while (suite.gcmcontinue && out.length < 2000);
+  return out;
+}
+
+export interface AMesurer {
+  wikidata_id: string;
+  title: string;
+  death_date: string;
+}
+
+/** Consultations avant la mort, ramenées à 60 jours. La ruée qui suit la mort ne compte pas. null : pas assez de jours. */
+export function vuesAvant(pageviews: Record<string, number | null>, death: string): number | null {
+  // Les jours sans aucune consultation, ou pas encore publiés, sont « null » : avant la mort, c'est zéro
+  const avant = Object.entries(pageviews).filter(([d]) => d < death);
+  if (avant.length < JOURS_MIN) return null;
+  return Math.round((avant.reduce((s, [, n]) => s + (n ?? 0), 0) / avant.length) * FENETRE);
+}
+
+/** Notoriété en France, à peu près : consultations de la page Wikipédia en français. Une page sans réponse est absente du résultat. */
+export async function notoriete(morts: AMesurer[]): Promise<{ wikidata_id: string; views: number }[]> {
+  const out: { wikidata_id: string; views: number }[] = [];
+  for (const lot of lots(morts, 14)) {
+    const json = await api<{ query?: { normalized?: { from: string; to: string }[]; pages?: { title: string; pageviews?: Record<string, number | null> }[] } }>(WIKIPEDIA, {
+      action: "query",
+      prop: "pageviews",
+      pvipdays: String(FENETRE),
+      titles: lot.map((m) => m.title).join("|"),
+    });
+    const demande = new Map((json.query?.normalized ?? []).map((n) => [n.to, n.from]));
+    for (const p of json.query?.pages ?? []) {
+      const m = lot.find((x) => x.title === (demande.get(p.title) ?? p.title));
+      const views = m && p.pageviews ? vuesAvant(p.pageviews, m.death_date) : null;
+      if (m && views !== null) out.push({ wikidata_id: m.wikidata_id, views });
+    }
+  }
   return out;
 }
 

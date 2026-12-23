@@ -4,7 +4,10 @@
 const API = "https://fr.wikipedia.org/w/api.php";
 const PER_CALL = 14;
 const PARALLEL = 3;
-const MAX_TRIES = 5;
+const MAX_TRIES = 12;
+/** À partir de là, peu de pages par appel et une pause : l'API finit par répondre. */
+const SLOW_AFTER = 3;
+const SLOW_PER_CALL = 3;
 
 interface ViewsResponse {
   error?: { code: string };
@@ -15,7 +18,8 @@ interface ViewsResponse {
 }
 
 // Les résultats sont gardés dans le navigateur : un import interrompu reprend où il en était
-const CACHE = "bingo-import-consultations";
+// (« 2 » : l'ancien cache comptait à 0 les pages sans réponse)
+const CACHE = "bingo-import-consultations-2";
 const CACHE_DAYS = 7;
 
 function readCache(): Map<string, number> {
@@ -46,6 +50,7 @@ export function clearViewsCache() {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Une page restée sans réponse est absente du résultat (jamais comptée à 0 : une star passerait pour une inconnue). */
 export async function fetchViews(titles: string[], onProgress?: (done: number, total: number) => void): Promise<Map<string, number>> {
   const wanted = new Set(titles);
   const all = [...wanted];
@@ -58,8 +63,11 @@ export async function fetchViews(titles: string[], onProgress?: (done: number, t
   async function worker() {
     while (queue.length) {
       if (pause > Date.now()) await wait(pause - Date.now());
-      const batch = queue.splice(0, PER_CALL);
+      const tries = queue[0]?.tries ?? 0;
+      const slow = tries >= SLOW_AFTER;
+      const batch = queue.splice(0, slow ? SLOW_PER_CALL : PER_CALL);
       if (!batch.length) return;
+      if (slow) await wait(500 * (tries - SLOW_AFTER + 1));
       let json: ViewsResponse | null = null;
       try {
         const res = await fetch(`${API}?action=query&format=json&formatversion=2&origin=*&prop=pageviews&pvipdays=60&titles=${encodeURIComponent(batch.map((b) => b.title).join("|"))}`);
@@ -86,7 +94,6 @@ export async function fetchViews(titles: string[], onProgress?: (done: number, t
         const n = found.get(b.title);
         if (n !== undefined) views.set(b.title, n);
         else if (b.tries + 1 < MAX_TRIES) queue.push({ title: b.title, tries: b.tries + 1 });
-        else views.set(b.title, 0);
       }
       if (views.size - saved >= 1000) {
         saved = views.size;

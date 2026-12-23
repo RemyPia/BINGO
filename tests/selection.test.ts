@@ -59,6 +59,15 @@ describe("lecture de Wikidata", () => {
     expect(categoryFor(["journaliste"], null)).toBe("Médias");
   });
 
+  it("lit les noms rangés sous « mul », sinon le titre de la page", () => {
+    // Cas réel (23 déc. 2026) : Michael Caine n'a plus de nom en français ni en anglais, l'import le sautait
+    const v = (value: string) => ({ value });
+    const b = { p: v("http://www.wikidata.org/entity/Q123351"), title: v("Michael Caine (acteur)"), birth: v("1933-03-14T00:00:00Z"), image: v("http://commons.wikimedia.org/wiki/Special:FilePath/X.jpg"), isos: v("GB") };
+    expect(parseResults([{ ...b, labelMul: v("Michael Caine") }])[0].name).toBe("Michael Caine");
+    expect(parseResults([b])[0].name).toBe("Michael Caine");
+    expect(buildQuery(BATCHES[0], deathRange("2026-12-17"))).toContain('"mul"');
+  });
+
   it("repère les footballeurs, pas le football américain", () => {
     const v = (value: string) => ({ value });
     const b = (desc: string) => ({ p: v("http://www.wikidata.org/entity/Q1"), label: v("X"), title: v("X (sport)"), birth: v("1990-01-01T00:00:00Z"), image: v("http://commons.wikimedia.org/wiki/Special:FilePath/X.jpg"), desc: v(desc), isos: v("SU,RU") });
