@@ -165,7 +165,7 @@ Page `/stats`, visible à la révélation des listes (avant pour les admins). Tu
 
 | Tuile | Calcul |
 |---|---|
-| 01 Jours sans décès | Depuis le dernier décès confirmé de la saison (ou depuis le début de la saison). Record : plus longue période sans décès, en cours comprise. Cases des 30 derniers jours |
+| 01 Jours sans décès | Depuis le dernier décès confirmé de la saison parmi les candidats des joueurs, les autres morts ne comptent pas (ou depuis le début de la saison). Record : plus longue période sans décès, en cours comprise. Cases des 30 derniers jours |
 | 02 Âge moyen au décès | Tous les décès confirmés de la saison, cités ou non, comparés à l'âge moyen des candidats (début de saison) |
 | 03 Mortalité des listes | Cases des listes dont le candidat est mort pendant la saison / toutes les cases |
 | 04 Âges : choisis vs morts | % par tranche de 10 ans, candidats uniques (âge au début de la saison) et morts (âge au décès) |

@@ -72,12 +72,15 @@ export default async function StatsPage() {
   const rules = ruleSet?.rules ?? null;
 
   // Chiffres clés
+  // Jours sans décès : seulement les morts d'une liste de joueur (demandé par Rémy le 23 déc.)
+  const listed = new Set(rows.map((r) => r.personality_id));
+  const citedDeaths = deaths.filter((e) => listed.has(e.personality_id));
   const streak = deathStreak(
-    deaths.map((e) => e.death_date),
+    citedDeaths.map((e) => e.death_date),
     start,
     today,
   );
-  const lastDeath = [...deaths].sort((a, b) => b.death_date.localeCompare(a.death_date))[0];
+  const lastDeath = [...citedDeaths].sort((a, b) => b.death_date.localeCompare(a.death_date))[0];
   const deathAges = [...new Map(deaths.map((e) => [e.personality_id, ageAt(e.personalities.birth_date, e.death_date)])).values()];
   const meanDead = mean(deathAges);
   const uniquePeople = [...new Map(rows.map((r) => [r.personality_id, r.personalities])).values()];
