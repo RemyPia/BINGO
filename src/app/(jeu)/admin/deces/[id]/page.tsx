@@ -29,7 +29,7 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
   const chehResult = t && rules ? base > 0 && t.yes / base > rules.threshold : null;
   return (
     <Page>
-      <ScreenHeader title="Modifier un décès" back="/admin/deces" backLabel="Décès" />
+      <ScreenHeader title="Modifier un décès" back="/admin/deces" backLabel="Cimetière" />
       <Body>
         {source && (
           <p className="text-[13px] text-gris">

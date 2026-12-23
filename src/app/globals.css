@@ -199,6 +199,23 @@ body {
   .nv-adm[aria-current="page"] > svg:first-child {
     color: var(--color-acide);
   }
+  /* Ajouter un décès : en or, comme la première marche du podium */
+  .nv-or,
+  .nv-or > svg:first-child,
+  .nv-or[aria-current="page"],
+  .nv-or[aria-current="page"] > svg:first-child {
+    color: #e9c64a;
+  }
+  .nv-or {
+    font-weight: 700;
+  }
+  .nv-or:hover {
+    color: #f6de7e;
+  }
+  .nv-or[aria-current="page"] {
+    background: rgba(233, 198, 74, 0.14);
+    border-left-color: #e9c64a;
+  }
   /* Entrée verrouillée (nouveau joueur) */
   .nv-lock,
   .nv-lock > svg:first-child,

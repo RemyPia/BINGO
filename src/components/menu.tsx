@@ -34,6 +34,8 @@ interface NavItem {
   match?: string[];
   /** Actif seulement sur ce chemin exact. */
   exact?: boolean;
+  /** Entrée mise en avant, en or. */
+  gold?: boolean;
 }
 
 const AJOUTER_DECES = "/admin/deces/nouveau";
@@ -88,25 +90,25 @@ export function MenuLinks({ isAdmin, listValidated, seesGame, listProgress, next
     ...(SAISONS_VISIBLES ? [{ href: "/saisons", label: "Saisons et palmarès", icon: "saisons" } satisfies NavItem] : []),
   ];
   const admin: NavItem[] = [
-    { href: AJOUTER_DECES, label: "Ajouter un décès", icon: "ajouter" },
-    { href: "/admin/listes", label: "Valider les listes", icon: "valider", badge: toValidate },
-    { href: "/admin/deces", label: "Décès", icon: "deces" },
-    { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
-    { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
+    { href: AJOUTER_DECES, label: "Ajouter un décès", icon: "ajouter", gold: true },
+    { href: "/admin/deces", label: "Cimetière", icon: "deces" },
     { href: "/admin/notifications", label: "Envoyer une notif", icon: "notifications" },
+    { href: "/admin/personnalites", label: "Personnalités", icon: "personnalites" },
+    { href: "/admin/joueurs", label: "Saison et joueurs", icon: "joueurs" },
+    { href: "/admin/listes", label: "Valider les listes", icon: "valider", badge: toValidate },
     ...(JOURNAL_VISIBLE ? [{ href: "/admin/journal", label: "Journal et export", icon: "journal" } satisfies NavItem] : []),
     { href: "/admin", label: "Autres outils", icon: "outils", match: ["/admin/import", "/admin/anonyme"], exact: true },
   ];
 
   const isActive = (it: NavItem) => {
-    // « Ajouter un décès » a sa propre entrée : elle n'allume pas « Décès »
+    // « Ajouter un décès » a sa propre entrée : elle n'allume pas « Cimetière »
     if (pathname === AJOUTER_DECES) return it.href === AJOUTER_DECES;
     if (it.exact) return pathname === it.href || (it.match ?? []).includes(pathname);
     return (it.match ?? [it.href]).some((m) => pathname === m || pathname.startsWith(m + "/"));
   };
 
   const item = (it: NavItem, adm = false) => (
-    <Link key={it.href} href={it.href} onClick={onNavigate} className={`nv ${adm ? "nv-adm" : ""}`} aria-current={isActive(it) ? "page" : undefined}>
+    <Link key={it.href} href={it.href} onClick={onNavigate} className={`nv ${adm ? "nv-adm" : ""} ${it.gold ? "nv-or" : ""}`} aria-current={isActive(it) ? "page" : undefined}>
       <Icon name={it.icon} />
       {it.label}
       {it.href === "/ma-liste" && listProgress && (

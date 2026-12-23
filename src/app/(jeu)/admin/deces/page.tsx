@@ -38,7 +38,7 @@ export default async function DecesEnregistresPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Décès" right={add} />
+      <ScreenHeader title="Cimetière" right={add} />
       <Body>
         <HorsBase items={outside} />
         <section className="flex flex-col gap-2 d:gap-3">
