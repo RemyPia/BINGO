@@ -9,6 +9,7 @@ import { countries } from "@/lib/identity";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { Categories } from "./categories";
+import { Doublons, type FicheDoublon } from "./doublons";
 import { SansPhoto } from "./sans-photo";
 
 const FILTERS = [
@@ -16,7 +17,17 @@ const FILTERS = [
   ["verifier", "À vérifier"],
   ["photo", "Sans photo"],
   ["decedees", "Décédées"],
+  ["doublons", "Doublons"],
 ] as const;
+
+/** Pourquoi deux fiches sont proposées comme doublons (personality_duplicates). */
+const MOTIFS: Record<string, string> = {
+  date: "Même date de naissance",
+  nom: "Même nom",
+  lettre: "Une lettre d'écart",
+  annee: "Noms proches, même année",
+};
+const COLONNES = "id, display_name, birth_date, death_date, photo_path, category_id, is_private, created_by, last_verified_at, photo_needs_review, wikidata_id, personality_nationalities (country_code)";
 
 /** Personnalités affichées par page. */
 const PAR_PAGE = 100;
@@ -43,13 +54,14 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
 
   let query = supabase
     .from("personalities")
-    .select("id, display_name, birth_date, death_date, photo_path, category_id, is_private, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
+    .select(COLONNES, { count: "exact" })
     .eq("is_active", true);
   if (q) query = query.ilike("name_normalized", `%${normalizeName(q).replace(/\s+/g, "%")}%`);
   if (filter === "verifier") query = query.or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)");
   if (filter === "photo") query = query.is("photo_path", null);
   if (filter === "decedees") query = query.or(["death_date.not.is.null", ...(deaths.size ? [`id.in.(${[...deaths.keys()].slice(0, 300).join(",")})`] : [])].join(","));
-  const { data: people, count } = tab === "personnalites" ? await query.order("display_name").order("id").range((page - 1) * PAR_PAGE, page * PAR_PAGE - 1) : { data: [], count: 0 };
+  const doublons = tab === "personnalites" && filter === "doublons";
+  const { data: people, count } = tab === "personnalites" && !doublons ? await query.order("display_name").order("id").range((page - 1) * PAR_PAGE, page * PAR_PAGE - 1) : { data: [], count: 0 };
   const rows = (people ?? []) as unknown as {
     id: string;
     display_name: string;
@@ -61,8 +73,29 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     created_by: string | null;
     last_verified_at: string | null;
     photo_needs_review: boolean;
+    wikidata_id: string | null;
     personality_nationalities: { country_code: string }[];
   }[];
+  // Doublons : les paires viennent de la base, puis on charge les fiches concernées
+  let paires: { a_id: string; b_id: string; motif: string; a_lists: number; b_lists: number; both_players: string[] }[] = [];
+  let erreurDoublons = false;
+  if (doublons) {
+    const { data, error } = await supabase.rpc("personality_duplicates");
+    paires = (data ?? []) as typeof paires;
+    erreurDoublons = !!error;
+    const ids = [...new Set(paires.flatMap((p) => [p.a_id, p.b_id]))];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: fiches, error: e } = await supabase.from("personalities").select(COLONNES).in("id", ids.slice(i, i + 100));
+      if (e) erreurDoublons = true;
+      rows.push(...((fiches ?? []) as unknown as typeof rows));
+    }
+    const parId = new Map(rows.map((r) => [r.id, r]));
+    const cherche = normalizeName(q);
+    paires = paires.filter((p) => {
+      const [a, b] = [parId.get(p.a_id), parId.get(p.b_id)];
+      return a && b && (!cherche || [a, b].some((f) => normalizeName(f.display_name).includes(cherche)));
+    });
+  }
   for (const r of rows) if (r.death_date && !deaths.has(r.id)) deaths.set(r.id, r.death_date);
   const today = new Date().toISOString().slice(0, 10);
   const href = (patch: Record<string, string>) => {
@@ -71,7 +104,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     return `/admin/personnalites${p.size ? `?${p}` : ""}`;
   };
   // Page au-delà de la fin (liste raccourcie, lien ancien) : retour au début
-  if (tab === "personnalites" && page > 1 && rows.length === 0) redirect(href({}));
+  if (tab === "personnalites" && !doublons && page > 1 && rows.length === 0) redirect(href({}));
   const total = count ?? 0;
   const first = (page - 1) * PAR_PAGE + 1;
   const last = first + rows.length - 1;
@@ -87,6 +120,14 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
   const age = (r: (typeof rows)[number]) => {
     const d = deaths.get(r.id);
     return d ? `${r.birth_date.slice(0, 4)} – ${d.slice(0, 4)}` : `${ageAt(r.birth_date, today)} ans`;
+  };
+  const infos = (r: (typeof rows)[number]) =>
+    [r.category_id ? catName.get(r.category_id) : null, age(r), countries(r.personality_nationalities.map((n) => n.country_code))].filter(Boolean).join(" · ");
+  const jour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
+  const parId = new Map(rows.map((r) => [r.id, r]));
+  const ficheDoublon = (id: string, listes: number): FicheDoublon => {
+    const r = parId.get(id)!;
+    return { id, name: r.display_name, photo: r.photo_path, dead: deaths.has(id), naissance: jour.format(new Date(r.birth_date)), infos: infos(r), ajoutee: !r.wikidata_id, listes };
   };
 
   return (
@@ -133,6 +174,14 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
                 ))}
               </div>
             </div>
+            {doublons ? (
+              <section className="glass">
+                <p className="px-4 pb-1 pt-3 text-[13px] text-gris">
+                  {erreurDoublons ? "Recherche des doublons impossible. Recharge la page." : paires.length ? `${paires.length} doublon${paires.length > 1 ? "s" : ""} possible${paires.length > 1 ? "s" : ""}` : "Aucun doublon."}
+                </p>
+                <Doublons paires={paires.map((p) => ({ motif: MOTIFS[p.motif] ?? p.motif, a: ficheDoublon(p.a_id, p.a_lists), b: ficheDoublon(p.b_id, p.b_lists), joueurs: p.both_players }))} />
+              </section>
+            ) : (
             <section className="glass">
               <div className="flex items-baseline justify-between px-4 pb-1 pt-3 text-[13px] text-gris">
                 <span>
@@ -203,6 +252,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
               )}
               {rows.length === 0 && <p className="px-4 py-4 text-sm text-gris">Aucune personnalité.</p>}
             </section>
+            )}
             {total > PAR_PAGE && (
               <nav className="flex flex-wrap justify-center gap-2.5" aria-label="Pages">
                 {page > 1 && (

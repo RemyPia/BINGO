@@ -114,21 +114,39 @@ export async function savePhotos(items: { id: string; photo: string }[]): Promis
   return { saved, ...(erreur ? { error: "Certaines photos n'ont pas été enregistrées. Recharge la page et réessaie." } : {}) };
 }
 
-/** Fusion : les listes et décès de cette fiche passent sur le doublon gardé, puis la fiche est désactivée. */
-export async function mergeInto(fromId: string, intoId: string) {
+const ERREURS_FUSION: Record<string, string> = {
+  merge_same_list: "Fusion impossible : un joueur a les deux fiches dans sa liste.",
+  merge_two_deaths: "Fusion impossible : un décès est enregistré sur chaque fiche. Supprime d'abord celui en trop.",
+  merge_inactive: "Une des deux fiches a déjà été retirée. Recharge la page.",
+};
+
+/** Fusion : les listes et décès de cette fiche passent sur la fiche gardée, puis elle est désactivée. */
+export async function fusionner(fromId: string, intoId: string): Promise<{ error?: string }> {
   const { supabase } = await admin();
   if (!intoId || fromId === intoId) return { error: "Choisis la fiche à garder." };
-  const { data: sels } = await supabase.from("selections").select("id, season_id, user_id").eq("personality_id", fromId);
-  for (const s of sels ?? []) {
-    const { data: dup } = await supabase.from("selections").select("id").eq("season_id", s.season_id).eq("user_id", s.user_id).eq("personality_id", intoId).maybeSingle();
-    if (dup) await supabase.from("selections").delete().eq("id", s.id);
-    else await supabase.from("selections").update({ personality_id: intoId }).eq("id", s.id);
-  }
-  await supabase.from("events").update({ personality_id: intoId }).eq("personality_id", fromId);
-  const { error } = await supabase.from("personalities").update({ is_active: false }).eq("id", fromId);
-  if (error) return { error: "Fusion impossible." };
-  revalidatePath("/admin/personnalites");
+  const { error } = await supabase.rpc("merge_personalities", { p_from: fromId, p_into: intoId });
+  if (error) return { error: Object.entries(ERREURS_FUSION).find(([code]) => error.message.includes(code))?.[1] ?? "Fusion impossible." };
+  // Âge, pays, sexe ou décès peuvent différer d'une fiche à l'autre : les points des listes concernées changent
+  const seasons = await getOpenSeasons();
+  const { data: sels } = await supabase.from("selections").select("season_id").eq("personality_id", intoId).in("season_id", seasons.map((s) => s.id));
+  for (const s of seasons) if (sels?.some((x) => x.season_id === s.id)) await recalculateSeason(s);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function mergeInto(fromId: string, intoId: string) {
+  const res = await fusionner(fromId, intoId);
+  if (res.error) return res;
   redirect(`/admin/personnalites/${intoId}`);
+}
+
+/** « Pas un doublon » : la paire n'est plus proposée (ou l'est de nouveau). Pas de rechargement, pour pouvoir annuler. */
+export async function ecarterDoublon(id1: string, id2: string, ecarter: boolean): Promise<{ error?: string }> {
+  const { supabase } = await admin();
+  const [a_id, b_id] = [id1, id2].sort();
+  const table = supabase.from("personality_not_duplicates");
+  const { error } = ecarter ? await table.upsert({ a_id, b_id }) : await table.delete().eq("a_id", a_id).eq("b_id", b_id);
+  return error ? { error: "Enregistrement impossible. Réessaie." } : {};
 }
 
 export async function saveCategory(id: string | null, name: string, active: boolean) {

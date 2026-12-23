@@ -99,6 +99,10 @@ Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.
 - **Cadrage** (`src/lib/cadrage.ts`) : position et zoom sont rangés à la fin de `photo_path` (`…jpg#cadre=x,y,zoom`), que le navigateur ignore au chargement. Toute photo s'affiche avec le composant `Photo` (ou `Stele`), qui l'applique. Sans cadrage : centrée, calée en haut.
 - **Onglet Sans photo** (Admin › Personnalités) : copier le nom, coller le lien, zoomer, cadrer, enregistrer. CHERCHER LES PHOTOS interroge Wikidata depuis le navigateur de l'admin (`src/lib/photos-wikidata.ts`) ; « sûre » = date de naissance identique au jour près. Rien n'est enregistré sans validation. Personnes privées et mineurs exclus de la recherche.
 
+## Doublons de personnalités
+
+Admin › Personnalités › **Doublons** : `personality_duplicates()` compare les fiches ajoutées à la main (sans `wikidata_id`) entre elles et avec toute la base. Deux fiches Wikidata ne sont jamais proposées. Motifs : même date de naissance et nom ressemblant, même nom (ou mots inversés), une lettre d'écart, noms proches la même année. **Garder celle-ci** appelle `merge_personalities()`, comme « Fusionner avec un doublon » de la fiche : tout passe ou rien, refusé si un joueur a les deux dans sa liste ou si chaque fiche a un décès. **Pas un doublon** est gardé dans `personality_not_duplicates`. Migration `20261223000002_doublons.sql`, tests `tests/db/doublons.test.ts`.
+
 ## Base de personnalités (20 000 noms)
 
 Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minutes, page ouverte ; un import interrompu reprend où il en était (7 jours).

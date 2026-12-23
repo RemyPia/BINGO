@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { fuzzystrmatch } from "@electric-sql/pglite/contrib/fuzzystrmatch";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ grant execute on function auth.uid() to anon, authenticated;
 export const TEST_CODE = "TEST";
 
 export async function createDb() {
-  const db = await PGlite.create({ extensions: { pg_trgm, pgcrypto } });
+  const db = await PGlite.create({ extensions: { fuzzystrmatch, pg_trgm, pgcrypto } });
   await db.exec(SUPABASE_STUB);
   const dir = join(process.cwd(), "supabase", "migrations");
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
