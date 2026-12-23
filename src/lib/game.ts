@@ -9,6 +9,7 @@ import { createClient } from "./supabase/server";
 export interface ChehOpen {
   eventId: string;
   name: string;
+  photo: string | null;
   closesAt: string;
 }
 
@@ -17,17 +18,17 @@ export async function getOpenCheh(seasons: Season[], userId: string): Promise<Ch
   const supabase = await createClient();
   const { data: events } = await supabase
     .from("events")
-    .select("id, cheh_closes_at, personalities (display_name)")
+    .select("id, cheh_closes_at, personalities (display_name, photo_path)")
     .in("season_id", seasons.map((s) => s.id))
     .eq("status", "confirmed")
     .gt("cheh_closes_at", new Date().toISOString())
     .order("cheh_closes_at", { ascending: true });
-  const rows = (events ?? []) as unknown as { id: string; cheh_closes_at: string; personalities: { display_name: string } }[];
+  const rows = (events ?? []) as unknown as { id: string; cheh_closes_at: string; personalities: { display_name: string; photo_path: string | null } }[];
   if (!rows.length) return null;
   const { data: votes } = await supabase.from("cheh_votes").select("event_id").eq("user_id", userId).in("event_id", rows.map((r) => r.id));
   const voted = new Set((votes ?? []).map((v) => v.event_id));
   const open = rows.find((r) => !voted.has(r.id));
-  return open ? { eventId: open.id, name: open.personalities.display_name, closesAt: open.cheh_closes_at } : null;
+  return open ? { eventId: open.id, name: open.personalities.display_name, photo: open.personalities.photo_path, closesAt: open.cheh_closes_at } : null;
 }
 
 /** Prochaine échéance (clôture, révélation, jokers) à afficher en compte à rebours. Les jokers déjà joués ne comptent plus. */

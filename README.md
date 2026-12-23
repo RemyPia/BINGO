@@ -56,6 +56,12 @@ Pas d'adresse email, donc aucun réglage SMTP, Redirect URL ou connexion anonyme
 
 Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dépôt. Déposer les `.woff2` dans `public/fonts/` (noms dans `public/fonts/LISEZMOI.txt`). Sans eux, Anton prend le relais.
 
+## Accueil : « Du nouveau sur ton carton » et « Dernier parti »
+
+- **Du nouveau** (`src/lib/nouveau.ts`, fonction pure testée) : un seul message sous le rang, la case concernée entourée en rose ; rien à dire, pas de bloc. Ordre : ce qui vient d'arriver (3 jours : Cheh gagné, quine, Jeand'O, décès), Bernadette (3 jours avant), anniversaires (changement de tranche d'âge 2 jours avant, puis anniversaire du jour ; jamais un mineur), Complicité posée chez soi (3 jours), quine à un mort près, Crève (30 derniers jours de la saison). La quine possible passe après les messages datés : elle peut rester vraie des semaines.
+- **Dernier parti** (`src/lib/accueil.ts`) : dernier mort confirmé de la saison, cité ou non. Caché tant que le joueur n'a pas voté Cheh sur ce mort : il est alors dans le bandeau rose.
+- Plus de bascule carton / liste ni de bouton « Ajouter un décès » sur l'accueil (demandé par Rémy le 23 déc.) ; le bouton est dans le menu Administration.
+
 ## Installation sur l'écran d'accueil
 
 Dans un navigateur mobile, l'accueil affiche une carte « Installer l'app » (✕ la masque pour de bon sur l'appareil) et le menu garde l'entrée « Installer l'app ». Les deux disparaissent une fois l'app ouverte depuis l'écran d'accueil.

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DernierPartiCard, NouveauCard } from "@/components/accueil-cards";
 import { CartonView } from "@/components/carton";
 import { ChehBanner } from "@/components/cheh-banner";
 import { CountdownCard } from "@/components/countdown";
@@ -8,6 +9,7 @@ import { PUSH_POUR_TOUS } from "@/lib/options";
 import { ListProgressCard } from "@/components/list-progress";
 import { Logo } from "@/components/logo";
 import { RankRow } from "@/components/ranking";
+import { getDernierParti, getNouveau } from "@/lib/accueil";
 import { getCarton } from "@/lib/carton";
 import { canSeeGame, getCurrentProfile, getCurrentSeason, getListSeason, getNextSeason, getOpenSeasons, getRanking, getRuleSet } from "@/lib/data";
 import { evolutionLabel, getCountdown, getOpenCheh, getRankEvolution } from "@/lib/game";
@@ -27,18 +29,25 @@ export default async function AccueilPage() {
   if (!(await canSeeGame())) return <NewPlayerHome />;
   const next = await getNextSeason();
   const ruleSetPromise = season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null);
-  const [{ items, participant }, ranking, cheh, countdown, evo, nextList] = await Promise.all([
+  const [{ items, participant }, ranking, cheh, countdown, evo, nextList, last, ruleSet] = await Promise.all([
     getCarton(season, profile.id),
     getRanking(season.id),
     getOpenCheh(await getOpenSeasons(), profile.id),
     ruleSetPromise.then((r) => getCountdown(season, profile.id, r?.rules.complicitePerPlayer ?? 2)),
     getRankEvolution(season.id),
     next ? getListSummary(next, profile.id) : Promise.resolve(null),
+    getDernierParti(season),
+    ruleSetPromise,
   ]);
   // Tant que sa liste n'est pas validée, pas de carton : l'avancement de la sélection, avec un accès à « Ma liste »
   const listOpen = participant.status !== "validated" && participant.status !== "locked";
   const me = ranking.find((r) => r.user_id === profile.id);
-  const isAdmin = profile.role === "admin";
+  const news = !listOpen && ruleSet ? await getNouveau(season, profile.id, items, ruleSet.rules) : null;
+  const newsCard = news && (
+    <NouveauCard news={news} candidate={news.selectionIds.length === 1 ? (items.find((c) => c.selectionId === news.selectionIds[0]) ?? null) : null} />
+  );
+  // Pendant son vote Cheh, le dernier parti est déjà dans le bandeau rose
+  const lastCard = last && last.eventId !== cheh?.eventId && <DernierPartiCard last={last} />;
 
   const rankCard = (
     <Link href="/classement" className="glass ligne-lien flex min-h-[52px] items-center gap-3.5 px-3.5 py-1.5 d:min-h-[92px] d:gap-5 d:px-6">
@@ -75,13 +84,14 @@ export default async function AccueilPage() {
         <div className="flex flex-col gap-2.5 px-5 pt-3.5 d:gap-6 d:px-0 d:pt-0">
           <InstallCard />
           {(PUSH_POUR_TOUS || profile.role === "admin") && <PushCard />}
-          {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} closesAt={cheh.closesAt} />}
+          {cheh && <ChehBanner eventId={cheh.eventId} name={cheh.name} photo={cheh.photo} closesAt={cheh.closesAt} />}
           <div className="contents d:grid d:grid-cols-[minmax(0,620px)_minmax(0,1fr)] d:items-start d:gap-7">
-            {/* Mobile : échéances et rang au-dessus du carton */}
+            {/* Mobile : échéances, rang et nouveauté au-dessus du carton, dernier parti dessous */}
             <div className="flex flex-col gap-2.5 d:hidden">
               {nextCard}
               {deadlineCard}
               {rankCard}
+              {newsCard}
             </div>
             {listOpen ? (
               <ListProgressCard
@@ -90,10 +100,12 @@ export default async function AccueilPage() {
                 progress={{ status: participant.status, count: items.length, revealed: false, rejectionReason: participant.rejectionReason }}
               />
             ) : (
-              <CartonView items={items} label="Mon carton" />
+              <CartonView items={items} label="Mon carton" toggle={false} highlight={news?.selectionIds} />
             )}
+            {lastCard && <div className="mt-1.5 d:hidden">{lastCard}</div>}
             <aside className="hidden flex-col gap-4 d:sticky d:top-6 d:flex">
               {rankCard}
+              {newsCard}
               {nextCard}
               {deadlineCard}
               {ranking.length > 0 && (
@@ -117,18 +129,9 @@ export default async function AccueilPage() {
                   )}
                 </section>
               )}
-              {isAdmin && (
-                <Link href="/admin/deces/nouveau" className="btn btn-acide">
-                  + Ajouter un décès
-                </Link>
-              )}
+              {lastCard}
             </aside>
           </div>
-          {isAdmin && (
-            <Link href="/admin/deces/nouveau" className="btn btn-acide d:hidden">
-              + Ajouter un décès
-            </Link>
-          )}
         </div>
       </div>
     </main>
