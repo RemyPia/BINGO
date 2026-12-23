@@ -31,7 +31,7 @@ const pts = (code: string) => rules.criteria.find((c) => c.code === code)!.point
 
 describe("bonus de sélection du profil joueur", () => {
   it("rien d'acquis : liste vide", () => {
-    expect(run(list())).toMatchObject({ items: [], total: 0, capped: false });
+    expect(run(list())).toMatchObject({ items: [], total: 0 });
   });
 
   it("ne montre que l'acquis, avec ce qui réunit les candidats", () => {

@@ -285,13 +285,13 @@ export function obtainedBonuses(
   categories: Category[],
   seasonStart: string,
   { awards, scored }: { awards: AdminAward[]; scored: string[] },
-): { items: ObtainedBonus[]; total: number; capped: boolean } {
+): { items: ObtainedBonus[]; total: number } {
   const { awarded } = evaluateCriteria(rules, toEntries(candidates), { categoriesCount: categories.length, zombies: zombiesOf(candidates, seasonStart) }, awards);
   const progress = new Map(selectionProgress(rules, candidates, categories, seasonStart).map((b) => [b.code, b]));
   const byCode = new Map(awarded.map((c) => [c.code, c]));
   for (const c of rules.criteria) if (CROSS_LIST_CRITERIA.includes(c.code) && scored.includes(c.code)) byCode.set(c.code, { ...c, total: c.points });
   const all = rules.criteria.flatMap((c) => byCode.get(c.code) ?? []);
-  const { raw, total } = selectionTotal(rules, all);
+  const { total } = selectionTotal(rules, all);
   const items = all.map((c) => {
     const b = progress.get(c.code);
     return {
@@ -302,7 +302,7 @@ export function obtainedBonuses(
       points: c.total,
     };
   });
-  return { items, total, capped: total < raw };
+  return { items, total };
 }
 
 /** Ce que la liste seule ne dit pas : bonus accordés par un admin, et critères retenus au dernier calcul des points. */

@@ -86,7 +86,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const listValidated = carton?.participant.status === "validated" || carton?.participant.status === "locked";
   const bonuses =
     carton?.rules && decisions && listValidated && items.length > 0
-      ? { ...obtainedBonuses(carton.rules, carton.candidates, carton.categories, seasonRefDate(season), decisions), cap: carton.rules.selectionCap }
+      ? obtainedBonuses(carton.rules, carton.candidates, carton.categories, seasonRefDate(season), decisions)
       : null;
   // Pas encore dans le classement : même règle que le calcul des points, seuls les morts de la saison comptent
   const deaths = rankRow?.deaths_count ?? seasonDeathsCount(items, parisDay(season.starts_at));
@@ -151,7 +151,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
               />
             )}
 
-            {bonuses && <BonusJoueur items={bonuses.items} total={bonuses.total} cap={bonuses.capped ? bonuses.cap : null} />}
+            {bonuses && <BonusJoueur items={bonuses.items} total={bonuses.total} />}
 
             {canSeeList && <SuccesJoueur unlocked={unlocked} me={me} />}
           </div>
