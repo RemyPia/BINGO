@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { PickerChips } from "@/components/candidate-panel";
 import { Stele } from "@/components/stele";
 import { ageAt, fmtPts } from "@/lib/carton-types";
 import { birthLong } from "@/lib/identity";
@@ -91,7 +92,7 @@ export function DeathForm({
 
   const season = seasons.find((s) => date <= s.end) ?? seasons[seasons.length - 1];
   const { mods, shared, cheh: chehDef, deaths, brackets, basePoints, combineMode, start: seasonStart } = season;
-  const listsOf = (p: PersonHit) => p.lists[season.id] ?? 0;
+  const listsOf = (p: PersonHit) => p.pickers[season.id]?.length ?? 0;
 
   useEffect(() => {
     if (!searching || q.trim().length < 2) return;
@@ -193,6 +194,7 @@ export function DeathForm({
               </div>
             )}
           </div>
+          {person && !searching && <PickerChips pickers={person.pickers[season.id] ?? []} links={false} />}
           <div className="grid grid-cols-2 gap-2.5 d:gap-4">
             <label className={fld}>
               Date du décès

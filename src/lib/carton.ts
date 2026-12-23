@@ -138,6 +138,29 @@ export async function getCarton(season: Season, userId: string) {
   return { items, participant, rules, categories, candidates };
 }
 
+/** Joueurs qui ont choisi ces candidats, par ordre alphabétique : candidat → saison → joueurs. Lu avec les droits du lecteur (RLS). */
+export async function getPickers(seasonIds: string[], personIds: string[]) {
+  const out = new Map<string, Record<string, PlayerChip[]>>();
+  if (!seasonIds.length || !personIds.length) return out;
+  const supabase = await createClient();
+  const { data } = await readAll(() =>
+    supabase.from("selections").select("user_id, personality_id, season_id", { count: "exact" }).in("season_id", seasonIds).in("personality_id", personIds).order("id"),
+  );
+  const picks = data as { user_id: string; personality_id: string; season_id: string }[];
+  const profiles = await getProfiles([...new Set(picks.map((p) => p.user_id))]);
+  const chips = picks.map((p) => {
+    const prof = profiles.get(p.user_id);
+    return { ...p, chip: { id: p.user_id, pseudo: prof?.pseudo ?? "?", avatar: prof?.avatar_path ?? null } };
+  });
+  chips.sort((a, b) => a.chip.pseudo.localeCompare(b.chip.pseudo, "fr"));
+  for (const { personality_id, season_id, chip } of chips) {
+    const bySeason = out.get(personality_id) ?? {};
+    (bySeason[season_id] ??= []).push(chip);
+    out.set(personality_id, bySeason);
+  }
+  return out;
+}
+
 /** Pseudos et avatars de plusieurs joueurs. */
 export async function getProfiles(ids: string[]) {
   const map = new Map<string, { pseudo: string; avatar_path: string | null; first_name: string | null; last_name: string | null }>();

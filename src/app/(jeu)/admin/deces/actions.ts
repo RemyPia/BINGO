@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getPickers } from "@/lib/carton";
+import type { PlayerChip } from "@/lib/carton-types";
 import { getCurrentProfile, getOpenSeasons, type Season } from "@/lib/data";
 import { normalizeName } from "@/lib/names";
 import { parisDay } from "@/lib/dates";
 import { recalculateSeason } from "@/lib/recalculate";
 import { createClient } from "@/lib/supabase/server";
-import { countBySeason } from "./count";
 
 async function admin() {
   const profile = await getCurrentProfile();
@@ -32,11 +33,11 @@ export interface PersonHit {
   birthDate: string;
   photo: string | null;
   sex: "F" | "M" | "X" | null;
-  /** Nombre de listes où elle figure, par saison ouverte. */
-  lists: Record<string, number>;
+  /** Joueurs qui l'ont dans leur liste, par saison ouverte. */
+  pickers: Record<string, PlayerChip[]>;
 }
 
-/** Recherche d'une personnalité (avec le nombre de listes où elle figure). */
+/** Recherche d'une personnalité (avec les joueurs qui l'ont dans leur liste). */
 export async function searchPersons(q: string): Promise<PersonHit[]> {
   const { seasons, supabase } = await admin();
   const norm = normalizeName(q);
@@ -47,10 +48,11 @@ export async function searchPersons(q: string): Promise<PersonHit[]> {
     .ilike("name_normalized", `%${norm.replace(/\s+/g, "%")}%`)
     .order("display_name")
     .limit(12);
-  const ids = (data ?? []).map((p) => p.id);
-  const { data: sels } = ids.length ? await supabase.from("selections").select("personality_id, season_id").in("season_id", seasons.map((s) => s.id)).in("personality_id", ids) : { data: [] };
-  const lists = (id: string) => countBySeason((sels ?? []).filter((s) => s.personality_id === id));
-  return (data ?? []).map((p) => ({ id: p.id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, lists: lists(p.id) }));
+  const pickers = await getPickers(
+    seasons.map((s) => s.id),
+    (data ?? []).map((p) => p.id),
+  );
+  return (data ?? []).map((p) => ({ id: p.id, name: p.display_name, birthDate: p.birth_date, photo: p.photo_path, sex: p.sex, pickers: pickers.get(p.id) ?? {} }));
 }
 
 export interface DeathOption {

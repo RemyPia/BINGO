@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
-import { PierreTombale } from "@/components/candidate-panel";
+import { PickerChips, PierreTombale } from "@/components/candidate-panel";
 import { ChehVote } from "@/components/cheh-vote";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { getProfiles, latestRunId } from "@/lib/carton";
+import { getPickers, getProfiles, latestRunId } from "@/lib/carton";
 import { ageAt, fmtPts, JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { getCurrentProfile, getRuleSet } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -24,20 +24,24 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, season_id, death_date, cheh_closes_at, status, personalities (display_name, birth_date, photo_path, description)")
+    .select("id, season_id, personality_id, death_date, cheh_closes_at, status, personalities (display_name, birth_date, photo_path, description)")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) notFound();
   const person = ev.personalities as unknown as { display_name: string; birth_date: string; photo_path: string | null; description: string | null };
-  const { data: season } = await supabase.from("seasons").select("rule_set_id").eq("id", ev.season_id).single();
-  const [ruleSet, runId, { data: tally }, { data: myVote }, { data: mods }] = await Promise.all([
+  const { data: season } = await supabase.from("seasons").select("rule_set_id, reveal_at").eq("id", ev.season_id).single();
+  const [ruleSet, runId, { data: tally }, { data: myVote }, { data: mods }, pickersByPerson] = await Promise.all([
     season?.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     latestRunId(ev.season_id),
     supabase.rpc("cheh_tally", { p_event_id: eventId }),
     supabase.from("cheh_votes").select("vote").eq("event_id", eventId).eq("user_id", profile.id).maybeSingle(),
     supabase.from("event_modifiers").select("modifier_code").eq("event_id", eventId),
+    getPickers([ev.season_id], [ev.personality_id]),
   ]);
   const rules = ruleSet?.rules ?? null;
+  // Avant la révélation, un joueur ne lit que sa propre liste : le compte serait faux, on ne montre rien
+  const revealed = !!season?.reveal_at && new Date(season.reveal_at) <= new Date();
+  const pickers = revealed || profile.role === "admin" ? (pickersByPerson.get(ev.personality_id)?.[ev.season_id] ?? []) : [];
   const { data: scores } = runId
     ? await supabase.from("scores").select("user_id, kind, base, multiplier, points, detail").eq("score_run_id", runId).eq("event_id", eventId)
     : { data: [] };
@@ -122,6 +126,7 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
         <div className="flex flex-col gap-3.5 d:grid d:grid-cols-[440px_minmax(0,1fr)] d:items-start d:gap-7">
           <div className="flex flex-col gap-3.5 d:gap-[30px]">
             {tomb}
+            <PickerChips pickers={pickers} />
             {ev.cheh_closes_at && (open || t.yes + t.no > 0) && (
               <ChehVote
                 eventId={eventId}

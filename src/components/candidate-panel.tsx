@@ -6,8 +6,8 @@ import { birthLong, countries } from "@/lib/identity";
 import { Avatar } from "./avatar";
 import { Stele } from "./stele";
 
-/** Puces des joueurs qui ont choisi le candidat (liens vers leur profil). */
-export function PickerChips({ pickers, count }: { pickers: PlayerChip[]; count?: number }) {
+/** Puces des joueurs qui ont choisi le candidat (liens vers leur profil, sauf `links={false}` : au milieu d'un formulaire). */
+export function PickerChips({ pickers, count, links = true }: { pickers: PlayerChip[]; count?: number; links?: boolean }) {
   const n = count ?? pickers.length;
   if (!n) return null;
   return (
@@ -16,12 +16,23 @@ export function PickerChips({ pickers, count }: { pickers: PlayerChip[]; count?:
         Choisi par {n} joueur{n > 1 ? "s" : ""}
       </span>
       <div className="flex flex-wrap gap-1.5">
-        {pickers.map((p) => (
-          <Link key={p.id} href={`/joueur/${p.id}`} className="puce">
-            <Avatar pseudo={p.pseudo} url={p.avatar} size={22} />
-            {p.pseudo}
-          </Link>
-        ))}
+        {pickers.map((p) => {
+          const chip = (
+            <>
+              <Avatar pseudo={p.pseudo} url={p.avatar} size={22} />
+              {p.pseudo}
+            </>
+          );
+          return links ? (
+            <Link key={p.id} href={`/joueur/${p.id}`} className="puce">
+              {chip}
+            </Link>
+          ) : (
+            <span key={p.id} className="puce">
+              {chip}
+            </span>
+          );
+        })}
       </div>
     </div>
   );
