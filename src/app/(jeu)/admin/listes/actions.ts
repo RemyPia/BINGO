@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
-import { refreshAchievements } from "@/lib/recalculate";
+import { recalculateSeason, refreshAchievements } from "@/lib/recalculate";
+import { REBOOT } from "@/lib/scoring/criteria";
 import { createClient } from "@/lib/supabase/server";
 
 export type ValidationState = { error?: string } | undefined;
@@ -33,7 +34,16 @@ export async function decideList(_: ValidationState, form: FormData): Promise<Va
     .eq("season_id", season.id)
     .eq("user_id", userId);
   if (error) return { error: "Enregistrement impossible." };
-  await refreshAchievements(season);
+  const { data: reboot } = await supabase
+    .from("selection_bonus_awards")
+    .select("awarded")
+    .eq("season_id", season.id)
+    .eq("user_id", userId)
+    .eq("criterion_code", REBOOT)
+    .maybeSingle();
+  // Reboot : le joueur démarre tout de suite avec son malus au classement
+  if (decision === "validate" && reboot?.awarded) await recalculateSeason(season);
+  else await refreshAchievements(season);
   revalidatePath("/admin/listes");
   redirect("/admin/listes");
 }
@@ -50,4 +60,23 @@ export async function setAward(userId: string, code: string, awarded: boolean) {
     decided_at: new Date().toISOString(),
   });
   revalidatePath(`/admin/listes/${userId}`);
+}
+
+/** Case Reboot : compte recréé après une liste déjà validée. Sur une liste validée, le classement suit aussitôt. */
+export async function setReboot(userId: string, checked: boolean): Promise<{ error?: string }> {
+  const { profile, season, supabase } = await admin();
+  const { error } = await supabase.from("selection_bonus_awards").upsert({
+    season_id: season.id,
+    user_id: userId,
+    criterion_code: REBOOT,
+    awarded: checked,
+    decided_by: profile.id,
+    decided_at: new Date().toISOString(),
+  });
+  if (error) return { error: "Reboot non enregistré." };
+  const { data: part } = await supabase.from("season_participants").select("list_status").eq("season_id", season.id).eq("user_id", userId).maybeSingle();
+  const counted = part?.list_status === "validated" || part?.list_status === "locked";
+  const calc = counted ? await recalculateSeason(season) : {};
+  revalidatePath(`/admin/listes/${userId}`);
+  return calc.error ? { error: `Reboot enregistré, mais le classement n'a pas été recalculé : ${calc.error}` } : {};
 }

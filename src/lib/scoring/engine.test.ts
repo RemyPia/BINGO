@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ageAt, combine, computeScores, isBirthday } from "./engine";
-import { distinctNationalities } from "./criteria";
+import { distinctNationalities, evaluateCriteria, selectionTotal } from "./criteria";
 import { DEFAULT_RULE_SET } from "./defaults";
 import type { DeathEvent, Joker, Personality, RuleSet, ScoringInput, Selection } from "./types";
 
@@ -337,6 +337,21 @@ describe("classement", () => {
 // Règles 2027
 // ---------------------------------------------------------------------------
 const only = (...codes: string[]): RuleSet => ({ ...DEFAULT_RULE_SET, criteria: [], specialEvents: DEFAULT_RULE_SET.specialEvents.filter((e) => codes.includes(e.code)) });
+describe("Reboot", () => {
+  const reboot = DEFAULT_RULE_SET.criteria.find((c) => c.code === "reboot")!;
+  const bonus = DEFAULT_RULE_SET.criteria.find((c) => c.code === "grosses_tetes")!;
+  const total = (awarded: string[], cap: number | null) => {
+    const rules = { ...DEFAULT_RULE_SET, selectionCap: cap, criteria: [reboot, bonus] };
+    return selectionTotal(rules, evaluateCriteria(rules, [], { categoriesCount: 10 }, awarded.map((c) => ({ userId: "zoe", criterionCode: c, awarded: true }))).awarded).total;
+  };
+  it("démarre à -5, plafond ou non", () => {
+    expect(total([], 39)).toBe(0);
+    expect(total(["reboot"], 39)).toBe(-5);
+    expect(total(["reboot", "grosses_tetes"], 39)).toBe(5);
+    expect(total(["reboot", "grosses_tetes"], 8)).toBe(3);
+  });
+});
+
 const withCriteria = (...codes: string[]): RuleSet => ({ ...DEFAULT_RULE_SET, specialEvents: [], criteria: DEFAULT_RULE_SET.criteria.filter((c) => codes.includes(c.code)) });
 const specialOf = (r: ReturnType<typeof computeScores>, code: string) =>
   Object.fromEntries(r.scores.filter((s) => s.detail.special === code).map((s) => [s.userId, s.points]));

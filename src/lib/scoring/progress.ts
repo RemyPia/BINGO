@@ -2,7 +2,7 @@
 // où en est chaque critère, et quels candidats y comptent.
 
 import { explain } from "../explications";
-import { categoryOf, CROSS_LIST_CRITERIA, lastNameInitial, matchNationalities, nameParts, type ListEntry } from "./criteria";
+import { categoryOf, CROSS_LIST_CRITERIA, lastNameInitial, matchNationalities, nameParts, REBOOT, type ListEntry } from "./criteria";
 import type { RuleSet } from "./types";
 
 const LIST_SIZE = 20;
@@ -90,6 +90,8 @@ const MEASURES: Record<string, Measurer> = {
 export function criteriaProgress(rules: RuleSet, entries: ListEntry[], ctx: { categories: string[]; zombies: Set<string> }): CriterionProgress[] {
   const free = Math.max(0, LIST_SIZE - entries.length);
   return rules.criteria.flatMap((c): CriterionProgress[] => {
+    // Ne dépend pas de la liste : rien à montrer pendant la composition
+    if (c.code === REBOOT) return [];
     const base = {
       code: c.code,
       label: c.label,

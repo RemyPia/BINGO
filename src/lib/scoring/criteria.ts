@@ -118,6 +118,9 @@ export const EVALUATORS: Record<string, Evaluator> = {
 /** Critères qui comparent toutes les listes : calculés quand elles sont validées. */
 export const CROSS_LIST_CRITERIA = ["hipster", "midi_zouzous", "chiffres_lettres"];
 
+/** Compte recréé après une liste déjà validée : malus coché par un admin sur « Valider une liste ». */
+export const REBOOT = "reboot";
+
 export interface AwardedCriterion extends SelectionCriterion {
   /** Total du critère (points × nombre de fois). */
   total: number;
@@ -147,8 +150,9 @@ export function evaluateCriteria(
   return { awarded, warnings };
 }
 
-/** Total des points de sélection, plafond compris. */
+/** Total des points de sélection, plafond compris. Le malus Reboot se retire après le plafond : il coûte toujours ses points. */
 export function selectionTotal(rules: RuleSet, awarded: AwardedCriterion[]) {
   const raw = awarded.reduce((acc, c) => acc + c.total, 0);
-  return { raw, total: rules.selectionCap === null ? raw : Math.min(raw, rules.selectionCap) };
+  const reboot = awarded.find((c) => c.code === REBOOT)?.total ?? 0;
+  return { raw, total: rules.selectionCap === null ? raw : Math.min(raw - reboot, rules.selectionCap) + reboot };
 }

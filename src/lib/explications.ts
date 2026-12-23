@@ -49,7 +49,7 @@ export const CRITERIA_GROUPS = [
   { title: "Femmes, hommes", codes: ["girl_power", "boys_band"] },
   { title: "Métier et entourage", codes: ["grosses_tetes", "nepo_baby"] },
   { title: "Comparé aux autres listes", codes: ["hipster", "midi_zouzous", "chiffres_lettres"] },
-  { title: "Malus", codes: ["zombie"] },
+  { title: "Malus", codes: ["zombie", "reboot"] },
 ];
 
 /** Multiplicateurs et événements qui se jouent dès le choix des candidats, pas au moment du décès. */

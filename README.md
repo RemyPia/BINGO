@@ -187,6 +187,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort. Sauf Précoce (décès enregistré après la validation de la liste) : aucun malus |
+| Reboot (−5 points) | Joueur qui avait une liste validée et a recréé un compte pour corriger ses erreurs. Case « Reboot » sur « Valider une liste », aussi disponible une fois la liste validée (classement recalculé aussitôt). Se retire après le plafond des points de sélection. Demandé par Rémy le 23 déc., migration `20261223000001_reboot.sql` |
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |

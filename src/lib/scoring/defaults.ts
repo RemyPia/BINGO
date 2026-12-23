@@ -75,6 +75,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
     { code: "entresoi", label: "Entresoi", points: 1, evaluation: "auto", params: { max: 3 } },
     { code: "monomaniaque", label: "Monomaniaque", points: 2, evaluation: "auto", params: { max: 1 } },
     { code: "homophile", label: "Homophile", points: 3, evaluation: "auto", params: { min: 10 } },
+    { code: "reboot", label: "Reboot", points: -5, evaluation: "admin", params: {} },
   ],
   specialEvents: [
     { code: "first_blood", label: "First Blood", points: 5 },
