@@ -148,13 +148,3 @@ export async function ecarterDoublon(id1: string, id2: string, ecarter: boolean)
   const { error } = ecarter ? await table.upsert({ a_id, b_id }) : await table.delete().eq("a_id", a_id).eq("b_id", b_id);
   return error ? { error: "Enregistrement impossible. Réessaie." } : {};
 }
-
-export async function saveCategory(id: string | null, name: string, active: boolean) {
-  const { supabase } = await admin();
-  const n = name.trim();
-  if (n.length < 2) return { error: "Nom trop court." };
-  const { error } = id ? await supabase.from("categories").update({ name: n, is_active: active }).eq("id", id) : await supabase.from("categories").insert({ name: n, is_active: true, sort_order: 99 });
-  if (error) return { error: error.code === "23505" ? "Cette catégorie existe déjà." : "Enregistrement impossible." };
-  revalidatePath("/admin/personnalites");
-  return {};
-}
