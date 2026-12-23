@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { CartonView } from "@/components/carton";
 import { PlayerJokersButton, type JokersLock } from "@/components/player-jokers";
 import { RANK_COLORS } from "@/components/ranking";
-import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { Body, Page } from "@/components/screen-header";
 import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
 import { seasonDeathsCount, type JokerType } from "@/lib/carton-types";
@@ -13,6 +14,15 @@ import { parisDay, parisMoment } from "@/lib/dates";
 import { getAchievements } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
+
+/** Croix rose en haut à droite : retour au classement (remplace l'en-tête « ← Profil joueur »). */
+function CloseLink() {
+  return (
+    <Link href="/classement" aria-label="Fermer le profil" className="absolute right-3 top-2 z-10 flex h-11 w-11 items-center justify-center text-2xl leading-none text-rose hover:text-os d:right-0 d:top-0">
+      ✕
+    </Link>
+  );
+}
 
 export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const { userId } = await props.params;
@@ -31,8 +41,9 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   if (!season) {
     return (
       <Page>
-        <ScreenHeader title="Profil joueur" back="/classement" backLabel="Classement" />
-        <Body>
+        <h1 className="sr-only">Profil joueur</h1>
+        <Body className="relative pt-16 d:pt-14">
+          <CloseLink />
           <p className="glass p-4 text-sm">Aucune saison n&apos;est ouverte pour le moment.</p>
         </Body>
       </Page>
@@ -86,31 +97,27 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
 
   return (
     <Page>
-      <ScreenHeader
-        title="Profil joueur"
-        back="/classement"
-        backLabel="Classement"
-        right={season.id !== current?.id && <span className="tag border border-jaune text-jaune">Saison {season.year}</span>}
-      />
-      <Body className="gap-2.5">
-        <div className="contents d:grid d:grid-cols-[340px_minmax(0,620px)] d:items-start d:gap-7">
+      <Body className="relative gap-2.5 pt-4 d:pt-0">
+        <CloseLink />
+        <div className="contents d:grid d:grid-cols-[340px_minmax(0,620px)] d:items-start d:gap-7 d:pr-14">
           {/* Colonne gauche : fiche, stats */}
           <div className="contents d:sticky d:top-6 d:flex d:flex-col d:gap-4">
-            <section className="flex items-center gap-3.5 d:glass d:flex-col d:gap-2.5 d:px-6 d:py-[26px] d:text-center">
+            <section className="flex items-center gap-3.5 pr-9 d:glass d:flex-col d:gap-2.5 d:px-6 d:py-[26px] d:text-center">
               <span className="d:hidden">
                 <Avatar pseudo={player.pseudo} url={player.avatar_path} size={96} />
               </span>
               <span className="hidden d:block">
                 <Avatar pseudo={player.pseudo} url={player.avatar_path} size={160} />
               </span>
-              <span className="min-w-0 flex-1 d:flex d:flex-col d:items-center d:gap-2.5">
-                <span className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] [overflow-wrap:anywhere] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</span>
+              <div className="min-w-0 flex-1 d:flex d:flex-col d:items-center d:gap-2.5">
+                <h1 className="block font-titre text-[22px] uppercase leading-tight tracking-[.02em] [overflow-wrap:anywhere] d:mt-1.5 d:text-[30px] d:leading-none">{player.pseudo}</h1>
                 {(fullName || me) && (
                   <span className="text-[13px] text-gris d:text-sm">
                     {[fullName, me ? "C'est toi" : ""].filter(Boolean).join(" · ")}
                   </span>
                 )}
-              </span>
+                {season.id !== current?.id && <span className="tag mt-1.5 w-fit border border-jaune text-jaune d:mt-0">Saison {season.year}</span>}
+              </div>
             </section>
 
             <section className="grid grid-cols-3 gap-2" aria-label="Résumé">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Podium, RankRow, RankStone } from "@/components/ranking";
-import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { Body, Page } from "@/components/screen-header";
 import { getCurrentProfile, getCurrentSeason, getRanking, requireGameAccess } from "@/lib/data";
 
 export default async function ClassementPage() {
@@ -12,8 +12,8 @@ export default async function ClassementPage() {
 
   return (
     <Page>
-      <ScreenHeader title="Classement" />
-      <Body className="gap-3.5 pt-2">
+      <h1 className="sr-only">Classement</h1>
+      <Body className="gap-3.5 pt-4 d:pt-0">
         {ranking.length === 0 ? (
           <p className="glass p-4 text-sm">Pas encore de joueurs.</p>
         ) : (
