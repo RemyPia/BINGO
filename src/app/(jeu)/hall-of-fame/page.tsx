@@ -2,11 +2,14 @@ import { HallOfFame, HofSummary, type HofDeath } from "@/components/hall-of-fame
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { latestRunId } from "@/lib/carton";
 import { ageAt } from "@/lib/carton-types";
-import { getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { potential } from "@/lib/lists";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
+
+/** Première saison : le Hall of Fame commence dès décembre 2026 (demandé par Rémy le 23 déc.). */
+const FIRST_SEASON = 2027;
 
 export default async function HallOfFamePage() {
   await requireGameAccess();
@@ -22,17 +25,21 @@ export default async function HallOfFamePage() {
     );
   }
   const supabase = await createClient();
-  const [{ data: events }, ruleSet, runId] = await Promise.all([
+  const start = parisDay(season.starts_at);
+  const withDecember = season.year === FIRST_SEASON;
+  const [{ data: events }, ruleSet, runId, profile] = await Promise.all([
     supabase
       .from("events")
       .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path)")
       .eq("season_id", season.id)
       .eq("status", "confirmed")
-      // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois
-      .gte("death_date", parisDay(season.starts_at))
+      // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois ni dans le bilan :
+      // seuls ceux de décembre 2026 ont leur case, à part
+      .gte("death_date", withDecember ? `${season.year - 1}-12-01` : start)
       .order("death_date", { ascending: false }),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     latestRunId(season.id),
+    getCurrentProfile(),
   ]);
   const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
@@ -45,7 +52,7 @@ export default async function HallOfFamePage() {
   const earned = new Map<string, number>();
   for (const s of (scores ?? []) as { event_id: string; points: number }[]) earned.set(s.event_id, (earned.get(s.event_id) ?? 0) + Number(s.points));
 
-  const deaths: HofDeath[] = evs.map((e) => {
+  const all: HofDeath[] = evs.map((e) => {
     const pickers = pickCount.get(e.personality_id) ?? 0;
     return {
       id: e.id,
@@ -57,19 +64,23 @@ export default async function HallOfFamePage() {
       points: pickers > 0 ? (earned.get(e.id) ?? 0) : potential(ruleSet?.rules ?? null, e.personalities.birth_date, e.death_date).points,
     };
   });
+  const deaths = all.filter((d) => d.date >= start);
+  const before = withDecember ? all.filter((d) => d.date < start) : undefined;
+  // Avant la révélation, un joueur ne lit que sa propre liste
+  const showPickers = profile.role === "admin" || (!!season.reveal_at && new Date(season.reveal_at) <= new Date());
   // Mois ouverts : jusqu'au mois en cours pour la saison de cette année, tous pour une saison passée
   const today = parisDay();
   const thisYear = Number(today.slice(0, 4));
   const lastMonth = season.year < thisYear ? 11 : season.year > thisYear ? -1 : Number(today.slice(5, 7)) - 1;
   const latest = deaths.reduce<string | null>((m, d) => (!m || d.date > m ? d.date : m), null);
-  const initial = latest ? Number(latest.slice(5, 7)) - 1 : Math.max(0, lastMonth);
+  const initial = latest ? Number(latest.slice(5, 7)) - 1 : Math.max(withDecember ? -1 : 0, lastMonth);
 
   return (
     <Page>
       <ScreenHeader title="Hall of Fame" right={<HofSummary deaths={deaths} className="hidden w-[420px] d:grid" />} />
       <Body className="gap-4 pt-1.5 d:gap-6 d:pt-0">
         <HofSummary deaths={deaths} className="grid d:hidden" />
-        <HallOfFame year={season.year} deaths={deaths} lastMonth={Math.max(lastMonth, initial)} initial={initial} />
+        <HallOfFame year={season.year} deaths={deaths} before={before} showPickers={showPickers} lastMonth={Math.max(lastMonth, initial)} initial={initial} />
       </Body>
     </Page>
   );
