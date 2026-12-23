@@ -26,8 +26,6 @@ beforeEach(() => {
           ? Response.json({ query: { pages: [{ title: "Inconnue", pageprops: { wikibase_item: "Q2" } }, { title: "Sans fiche" }] } })
           : Response.json({ continue: { gcmcontinue: "x", continue: "gcmcontinue||" }, query: { pages: [{ title: "Connu (acteur)", pageprops: { wikibase_item: "Q1" } }] } });
       }
-      if (p.get("prop") === "pageviews") return Response.json({ query: { pages: [{ title: "Connu (acteur)", pageviews: { "2026-12-20": 700, "2026-12-22": 9999 } }, { title: "Inconnue", pageviews: { "2026-12-20": 3 } }] } });
-      if (p.get("props") === "claims") return Response.json({ entities: { Q142: { claims: { P297: [val("FR")] } } } });
       return Response.json({ entities: { Q1: humain("Connu", "2026-12-21"), Q2: humain("Inconnue", "2026-12-21") } });
     }),
   );
@@ -39,15 +37,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it("lit la catégorie du mois, puis signale les absents de la base avec leur notoriété d'avant la mort", async () => {
-  rpc.mockImplementation(async (name: string) => ({ data: name === "record_unknown_deaths" ? 1 : ["Q1", "Q2"], error: null }));
+it("lit la catégorie du mois en entier et donne les morts à la base", async () => {
+  rpc.mockImplementation(async (name: string) => ({ data: name === "record_deaths" ? 1 : ["Q1", "Q2"], error: null }));
   const res = await call("s3cret");
-  expect(await res.json()).toEqual({ examined: 2, reported: 1 });
-  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths", "record_unknown_deaths"]);
-  const rows = rpc.mock.calls[2][1].p_rows;
-  expect(rows.map((r: { name: string; views: number; countries: string[] }) => [r.name, r.views, r.countries])).toEqual([
-    ["Connu", 700, ["FR"]],
-    ["Inconnue", 3, ["FR"]],
+  expect(await res.json()).toEqual({ examined: 2, to_confirm: 1 });
+  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths"]);
+  expect(rpc.mock.calls[1][1].p_rows.map((r: { title: string; name: string; death_date: string }) => [r.title, r.name, r.death_date])).toEqual([
+    ["Connu (acteur)", "Connu", "2026-12-21"],
+    ["Inconnue", "Inconnue", "2026-12-21"],
   ]);
 });
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { categories, lireInconnu, lireMort, vuesAvant } from "@/lib/disparitions";
+import { categories, lireMort } from "@/lib/disparitions";
 import type { Entite } from "@/lib/photos-wikidata";
 
 const val = (value: unknown, rank = "normal") => ({ rank, mainsnak: { datavalue: { value } } });
@@ -24,18 +24,14 @@ it("lit le mois en cours et le précédent, même en janvier", () => {
   expect(categories("2027-01-02")).toEqual(["Catégorie:Décès en janvier 2027", "Catégorie:Décès en décembre 2026"]);
 });
 
-it("prend la date préférée et prépare une fiche complète, sans trahir la mort dans la description", () => {
-  const m = lireMort(page, bosquier)!;
-  expect(m).toMatchObject({ name_normalized: "bernard bosquier", birth_date: "1942-06-19", death_date: "2026-12-21" });
-  expect(lireInconnu(m, bosquier, 1200, new Map([["Q142", "FR"]]))).toMatchObject({ sex: "M", category: "Sport", description: "footballeur français", countries: ["FR"], views: 1200 });
+it("prend la date préférée", () => {
+  expect(lireMort(page, bosquier)).toMatchObject({ name_normalized: "bernard bosquier", birth_date: "1942-06-19", death_date: "2026-12-21" });
 });
 
 it("écarte ce qui n'est pas une personne et les dates imprécises", () => {
   expect(lireMort(page, { ...bosquier, claims: { P31: [val({ id: "Q10648343" })] } } as unknown as Entite)).toBeNull();
   const flou = { ...bosquier, claims: { ...bosquier.claims, P570: [day("2026-12-01", "normal", 10)] } } as unknown as Entite;
   expect(lireMort(page, flou)!.death_date).toBeNull();
-});
-
-it("ne compte que les consultations d'avant la mort", () => {
-  expect(vuesAvant({ "2026-12-19": 15, "2026-12-20": 35, "2026-12-21": 22, "2026-12-22": 10460, "2026-12-23": null }, "2026-12-21")).toBe(50);
+  const annee = { ...bosquier, claims: { ...bosquier.claims, P569: [day("1942-00-00", "normal", 9)] } } as unknown as Entite;
+  expect(lireMort(page, annee)!.birth_date).toBe("1942-01-01");
 });

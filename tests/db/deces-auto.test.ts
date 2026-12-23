@@ -19,7 +19,7 @@ async function setup() {
   let slot = 0;
   const pick = (pid: string) => db.query(`insert into selections (season_id, user_id, personality_id, slot) values ($1, $2, $3, $4)`, [season, JOUEUR, pid, ++slot]);
   const mort = (wikidata_id: string, name: string, birth_date: string | null, death_date: string | null) => ({ wikidata_id, title: name, name, name_normalized: name.toLowerCase(), birth_date, death_date });
-  const record = async (rows: unknown[]) => (await db.query<{ u: string[] }>(`select record_deaths('s3cret', $1) u`, [JSON.stringify(rows)])).rows[0].u;
+  const record = async (rows: unknown[]) => (await db.query<{ u: number }>(`select record_deaths('s3cret', $1) u`, [JSON.stringify(rows)])).rows[0].u;
   const events = async () => (await db.query<{ personality_id: string; status: string }>(`select personality_id, status::text from events order by declared_at, status`)).rows;
   const notifs = async () => (await db.query<{ user_id: string; type: string; payload: Record<string, unknown> }>(`select user_id, type, payload from notifications order by created_at`)).rows;
   return { db, day, person, pick, mort, record, events, notifs };
@@ -32,7 +32,7 @@ it("candidat d'un joueur : brouillon et notif aux admins seulement, une seule fo
   await pick(a);
   await pick(b);
   const rows = [mort("Q1", "Timothee Chalamet", "1950-03-04", await day(1)), mort("Q2", "Jean Dupont", "1940-05-06", null)];
-  expect(await record(rows)).toEqual([]);
+  expect(await record(rows)).toBe(2);
   expect(await events()).toEqual([
     { personality_id: a, status: "to_verify" },
     { personality_id: b, status: "to_verify" },
@@ -48,55 +48,53 @@ it("candidat d'un joueur : brouillon et notif aux admins seulement, une seule fo
   expect(await notifs()).toHaveLength(2);
 }, 60_000);
 
-it("dans la base mais chez personne : confirmé tout seul, ou daté sur la fiche avant la saison", async () => {
+const outside = `select wikidata_id from death_watch where state = 'outside' order by 1`;
+
+it("dans la base mais chez personne : confirmé tout seul, dès le mois d'avant la saison, sans prévenir les admins", async () => {
   const { db, day, person, mort, record, events, notifs } = await setup();
-  const a = await person("Personne Seul", "1950-03-04", "Q1");
-  const b = await person("Avant Saison", "1950-03-04", "Q2");
-  const c = await person("Sans Date", "1950-03-04", "Q3");
-  const avant = await day(40);
-  await record([mort("Q1", "Personne Seul", "1950-03-04", await day(1)), mort("Q2", "Avant Saison", "1950-03-04", avant), mort("Q3", "Sans Date", "1950-03-04", null)]);
-  expect(await events()).toEqual([{ personality_id: a, status: "confirmed" }]);
-  expect((await db.query(`select death_date::text d from personalities where id = $1`, [b])).rows).toEqual([{ d: avant }]);
-  expect(await notifs()).toEqual([]);
+  await db.query(`update notification_settings set all_deaths = true where user_id = $1`, [JOUEUR]);
+  const recent = await person("Mort Hier", "1950-03-04", "Q1");
+  const decembre = await person("Mois Avant", "1950-03-04", "Q2"); // déjà daté par l'import
+  await db.query(`update personalities set death_date = $2 where id = $1`, [decembre, await day(40)]);
+  const ancien = await person("Trop Ancien", "1950-03-04", "Q3");
+  const sansDate = await person("Sans Date", "1950-03-04", "Q4");
+  expect(await record([mort("Q1", "Mort Hier", "1950-03-04", await day(1)), mort("Q2", "Mois Avant", "1950-03-04", await day(40)), mort("Q3", "Trop Ancien", "1950-03-04", await day(80)), mort("Q4", "Sans Date", "1950-03-04", null)])).toBe(0);
+  const got = await events();
+  expect(got.every((e) => e.status === "confirmed")).toBe(true);
+  expect(got.map((e) => e.personality_id).sort()).toEqual([recent, decembre].sort());
+  expect((await db.query(`select death_date::text d from personalities where id = $1`, [ancien])).rows).toEqual([{ d: await day(80) }]);
+  // « Toutes les morts » : la mort récente seulement, pas le rattrapage
+  expect((await notifs()).map((n) => [n.user_id, n.type, n.payload.name])).toEqual([[JOUEUR, "death", "Mort Hier"]]);
   // La date arrive plus tard sur Wikidata : il n'avait pas été oublié
-  await record([mort("Q3", "Sans Date", "1950-03-04", await day(0))]);
-  expect((await events()).map((e) => e.personality_id)).toContain(c);
+  await record([mort("Q4", "Sans Date", "1950-03-04", await day(0))]);
+  expect((await events()).map((e) => e.personality_id)).toContain(sansDate);
 }, 60_000);
 
-it("décès déjà saisi : rien de plus ; personne privée homonyme : jamais rapprochée", async () => {
-  const { db, day, person, pick, mort, record, events } = await setup();
+it("Zombie connu d'une liste : laissé tel quel (sinon il deviendrait Précoce)", async () => {
+  const { db, day, person, pick, mort, record, events, notifs } = await setup();
+  const z = await person("Deja Mort", "1950-03-04", "Q1");
+  await db.query(`update personalities set death_date = $2 where id = $1`, [z, await day(40)]);
+  await pick(z);
+  expect(await record([mort("Q1", "Deja Mort", "1950-03-04", await day(40))])).toBe(0);
+  expect(await events()).toEqual([]);
+  expect(await notifs()).toEqual([]);
+}, 60_000);
+
+it("absent de la base : pour le Hall of Fame seulement, sans notif, ni fiche, ni décès", async () => {
+  const { db, day, person, pick, mort, record, events, notifs } = await setup();
+  await db.query(`update notification_settings set all_deaths = true`);
   const a = await person("Deja Saisi", "1950-03-04", "Q1");
-  await db.query(`insert into events (personality_id, season_id, death_date, status) select $1, id, now()::date, 'confirmed' from seasons where year = 2027`, [a]);
-  await pick(await person("Mon Voisin", "1960-01-02", null, true));
-  expect(await record([mort("Q1", "Deja Saisi", "1950-03-04", await day(0)), mort("Q9", "Mon Voisin", "1960-01-02", await day(0))])).toEqual(["Q9"]);
-  expect(await events()).toHaveLength(1);
-}, 60_000);
-
-it("hors base : seuls les connus sont signalés, AJOUTER crée la fiche et le brouillon", async () => {
-  const { db, day, mort, record, notifs } = await setup();
-  const hier = await day(1);
-  const x = mort("Q7", "Bernard Bosquier", "1942-06-19", hier);
-  const y = mort("Q8", "Obscur Inconnu", "1942-06-19", hier);
-  expect(await record([x, y, mort("Q6", "Mort Ancien", "1942-06-19", await day(20))])).toEqual(["Q7", "Q8"]);
-  const rows = JSON.stringify([
-    { ...x, views: 1200, sex: "M", category: "Sport", description: "footballeur français", countries: ["FR"] },
-    { ...y, views: 12, countries: [] },
-  ]);
-  expect((await db.query(`select record_unknown_deaths('s3cret', $1, 600) n`, [rows])).rows).toEqual([{ n: 1 }]);
-  expect((await notifs()).map((n) => [n.user_id, n.type, n.payload.names])).toEqual([[ADMIN, "admin_unknown", "Bernard Bosquier"]]);
-  expect(await record([x, y])).toEqual([]);
-
+  await db.query(`insert into events (personality_id, season_id, death_date, status) select $1, id, now()::date, 'to_verify' from seasons where year = 2027`, [a]);
+  await pick(await person("Mon Voisin", "1960-01-02", null, true)); // personne privée : jamais rapprochée par le nom
+  const before = (await db.query(`select 1 from personalities`)).rows.length;
+  await record([mort("Q1", "Deja Saisi", "1950-03-04", await day(0)), mort("Q9", "Mon Voisin", "1960-01-02", await day(0)), mort("Q8", "Obscur Inconnu", null, await day(2)), mort("Q7", "Trop Vieux", "1950-01-01", await day(90))]);
   await asUser(db, JOUEUR);
-  expect((await db.query(`select * from death_watch`)).rows).toEqual([]);
-  await expect(db.query(`select add_watched_death('Q7')`)).rejects.toThrow(/admin_only/);
-  await asUser(db, ADMIN);
-  await db.query(`select add_watched_death('Q7')`);
-  await expect(db.query(`select add_watched_death('Q7')`)).rejects.toThrow(/not_pending/);
+  expect((await db.query(outside)).rows).toEqual([{ wikidata_id: "Q8" }, { wikidata_id: "Q9" }]);
+  await expect(db.query(`insert into death_watch (wikidata_id, state, title, name) values ('Q0', 'outside', 'x', 'x')`)).rejects.toThrow();
   await asSuperuser(db);
-  expect(
-    (await db.query(`select e.status::text, p.display_name, c.name cat, n.country_code pays from events e join personalities p on p.id = e.personality_id
-      left join categories c on c.id = p.category_id left join personality_nationalities n on n.personality_id = p.id`)).rows,
-  ).toEqual([{ status: "to_verify", display_name: "Bernard Bosquier", cat: "Sport", pays: "FR" }]);
+  expect(await events()).toHaveLength(1);
+  expect(await notifs()).toEqual([]);
+  expect((await db.query(`select 1 from personalities`)).rows).toHaveLength(before);
 }, 60_000);
 
 it("refuse sans le secret, et la tâche appelle la bonne route", async () => {

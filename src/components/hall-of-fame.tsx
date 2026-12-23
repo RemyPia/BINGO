@@ -9,7 +9,10 @@ export interface HofDeath {
   id: string;
   name: string;
   photo: string | null;
-  age: number;
+  /** Absent de la base : pas de page du décès, le lien mène à Wikipédia. */
+  wiki?: string;
+  /** null : naissance inconnue. */
+  age: number | null;
   /** AAAA-MM-JJ */
   date: string;
   pickers: number;
@@ -22,6 +25,7 @@ const SHORT = ["Janv", "Fév", "Mars", "Avr", "Mai", "Juin", "Juil", "Août", "S
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 const dayLabel = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+const ageDay = (d: HofDeath) => `${d.age === null ? "Âge inconnu" : `${d.age} ans`} · ${dayLabel(d.date)}`;
 
 function GroupHead({ left, right, color }: { left: string; right: string; color: string }) {
   return (
@@ -39,7 +43,7 @@ function CitedRow({ d }: { d: HofDeath }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{d.name}</span>
         <span className="block text-[13px] text-gris">
-          {d.age} ans · {dayLabel(d.date)}
+          {ageDay(d)}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
@@ -50,19 +54,30 @@ function CitedRow({ d }: { d: HofDeath }) {
   );
 }
 
-function LostRow({ d }: { d: HofDeath }) {
-  return (
-    <Link href={`/deces/${d.id}`} className="ligne-lien flex min-h-[50px] items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-[#C9C3B6] last:border-b-0">
+/** `lost` : faux avant la saison, aucun point en jeu. */
+function LostRow({ d, lost = true }: { d: HofDeath; lost?: boolean }) {
+  const cls = "ligne-lien flex min-h-[50px] items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-[#C9C3B6] last:border-b-0";
+  const content = (
+    <>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{d.name}</span>
-        <span className="block text-[13px] text-[#8F8A9E]">
-          {d.age} ans · {dayLabel(d.date)}
+        <span className="block text-[13px] text-[#8F8A9E]">{ageDay(d)}</span>
+      </span>
+      {lost && (
+        <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+          <b className="font-titre text-xl font-normal leading-none text-rose">{fmtPts(d.points)}</b>
+          <span className="font-label text-[11px] uppercase tracking-[.06em] text-gris">pts</span>
         </span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-        <b className="font-titre text-xl font-normal leading-none text-rose">{fmtPts(d.points)}</b>
-        <span className="font-label text-[11px] uppercase tracking-[.06em] text-gris">pts</span>
-      </span>
+      )}
+    </>
+  );
+  return d.wiki ? (
+    <a href={d.wiki} target="_blank" rel="noreferrer" className={cls}>
+      {content}
+    </a>
+  ) : (
+    <Link href={`/deces/${d.id}`} className={cls}>
+      {content}
     </Link>
   );
 }
@@ -75,7 +90,7 @@ function BeforeRow({ d, showPickers }: { d: HofDeath; showPickers: boolean }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{d.name}</span>
         <span className="block text-[13px] text-gris">
-          {d.age} ans · {dayLabel(d.date)}
+          {ageDay(d)}
         </span>
       </span>
       {showPickers && d.pickers > 0 && <span className="label shrink-0 text-[13px]">{plural(d.pickers, "joueur")}</span>}
@@ -126,7 +141,10 @@ export function HallOfFame({
   const [month, setMonth] = useState(initial);
   const isBefore = month === -1;
   const name = MONTHS[isBefore ? 11 : month];
-  const list = (isBefore ? (before ?? []) : deaths.filter((d) => Number(d.date.slice(5, 7)) - 1 === month)).toSorted((a, b) => b.date.localeCompare(a.date));
+  const list = (isBefore ? (before ?? []) : deaths.filter((d) => Number(d.date.slice(5, 7)) - 1 === month)).toSorted(
+    // Décembre : ceux de la base d'abord
+    (a, b) => (isBefore ? Number(!!a.wiki) - Number(!!b.wiki) : 0) || b.date.localeCompare(a.date),
+  );
   const won = list.filter((d) => d.pickers > 0);
   const missed = list.filter((d) => d.pickers === 0);
 
@@ -178,9 +196,7 @@ export function HallOfFame({
           <section>
             <GroupHead left="Avant la saison" right="Aucun point" color="#A39E92" />
             <div className="glass d:grid d:grid-cols-2">
-              {list.map((d) => (
-                <BeforeRow key={d.id} d={d} showPickers={showPickers} />
-              ))}
+              {list.map((d) => (d.wiki ? <LostRow key={d.id} d={d} lost={false} /> : <BeforeRow key={d.id} d={d} showPickers={showPickers} />))}
             </div>
           </section>
         ) : (

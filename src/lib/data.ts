@@ -350,7 +350,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
   }
 
   // Votes Cheh de tous les décès en parallèle (avant : un aller-retour par décès, l'un après l'autre)
-  const tallies = await Promise.all((events.data ?? []).map((e) => supabase.rpc("cheh_tally", { p_event_id: e.id })));
+  const tallies = await Promise.all((events.data ?? []).map((e) => (e.cheh_closes_at ? supabase.rpc("cheh_tally", { p_event_id: e.id }) : { data: null })));
   const deathEvents: DeathEvent[] = [];
   for (const [i, e] of (events.data ?? []).entries()) {
     const t = (tallies[i].data as { yes: number; no: number }[] | null)?.[0];

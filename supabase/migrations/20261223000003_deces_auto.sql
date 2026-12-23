@@ -1,35 +1,29 @@
 -- Décès repérés automatiquement (demandé le 23 déc. 2026).
--- Toutes les heures, pg_cron appelle la route /api/deces du site, qui lit la catégorie « Décès en [mois] [année] »
+-- Toutes les 4 heures, pg_cron appelle la route /api/deces du site, qui lit la catégorie « Décès en [mois] [année] »
 -- de Wikipédia en français et les dates de Wikidata (src/lib/disparitions.ts), puis donne les morts à record_deaths() :
 --   candidat d'au moins un joueur   -> décès en brouillon + notif aux admins (circonstances, Cheh, puis CONFIRMER) ;
---   dans la base, chez personne     -> confirmé tout seul (avant la saison : date de décès sur la fiche) ;
---   absent de la base, mais connu   -> notif aux admins, « Hors base » dans Admin › Décès, AJOUTER ou IGNORER.
--- Ajouts seulement : une table, des fonctions, deux types de notification, une tâche planifiée.
+--   dans la base, chez personne     -> confirmé tout seul, compté dans le Hall of Fame, sans notif aux admins ;
+--   absent de la base               -> gardé dans death_watch, que lit le Hall of Fame. Ni fiche, ni décès, ni notif :
+--                                      une dizaine par jour, qui n'ont rien à faire dans le calcul des points.
+-- Le Hall of Fame commence un mois avant la saison ; plus tôt, un mort de la base a seulement sa fiche datée.
+-- Ajouts seulement : une table, des fonctions, un type de notification, une tâche planifiée.
 -- Réglages : ceux des notifs (Vault push_secret et push_url), rien de nouveau.
 
 -- Morts déjà traités, pour ne jamais y revenir (un brouillon supprimé par un admin ne réapparaît pas).
 create table public.death_watch (
   wikidata_id text primary key,
-  state text not null check (state in ('recorded', 'ignored', 'pending', 'added', 'dismissed')),
+  state text not null check (state in ('recorded', 'outside', 'ignored')),
   title text not null,
   name text not null,
-  name_normalized text not null,
   birth_date date,
   death_date date,
-  sex text,
-  category text,
-  description text,
-  photo text,
-  photo_page text,
-  countries text[] not null default '{}',
-  views int,
   created_at timestamptz not null default now()
 );
-create index death_watch_pending on public.death_watch (death_date) where state = 'pending';
+create index death_watch_outside on public.death_watch (death_date) where state = 'outside';
 alter table public.death_watch enable row level security;
 revoke all on public.death_watch from anon;
-create policy death_watch_admin on public.death_watch for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+-- Rien ne s'y écrit en direct : seulement par record_deaths()
+create policy death_watch_read on public.death_watch for select to authenticated using (state = 'outside' or public.is_admin());
 
 create function public.check_push_secret(p_secret text) returns void
 language plpgsql stable security definer set search_path = public as $$
@@ -73,20 +67,20 @@ begin
     where not exists (select 1 from public.death_watch w where w.wikidata_id = i.id) order by i.n);
 end $$;
 
--- Enregistre les morts connus de la base. Renvoie les identifiants des morts récents qui n'y sont pas :
--- la route cherche alors leur notoriété et rappelle record_unknown_deaths().
-create function public.record_deaths(p_secret text, p_rows jsonb) returns text[]
+-- Range chaque mort (voir en haut du fichier). Renvoie le nombre de décès à confirmer par les admins.
+create function public.record_deaths(p_secret text, p_rows jsonb) returns int
 language plpgsql security definer set search_path = public as $$
 declare
   r record;
   p record;
   today date := public.paris_date(now());
   season public.seasons;
+  since date;
   players int;
   ev uuid;
   found_one boolean;
   waiting boolean;
-  unknown text[] := '{}';
+  todo int := 0;
 begin
   perform public.check_push_secret(p_secret);
   perform pg_advisory_xact_lock(hashtext('death_watch'));
@@ -95,16 +89,19 @@ begin
     continue when r.death_date > today or exists (select 1 from public.death_watch w where w.wikidata_id = r.wikidata_id);
     select * into season from public.seasons where id = public.death_season(coalesce(r.death_date, today));
     continue when season.id is null;
+    since := public.paris_date(season.starts_at) - interval '1 month';
     found_one := false;
     waiting := false;
     for p in select * from public.death_matches(r.wikidata_id, r.name_normalized, r.birth_date)
     loop
       found_one := true;
-      -- Déjà saisi par un admin, ou déjà connu comme mort
-      continue when p.death_date is not null
-        or exists (select 1 from public.events e where e.personality_id = p.id and e.status in ('to_verify', 'confirmed', 'corrected'));
+      -- Déjà saisi par un admin
+      continue when exists (select 1 from public.events e where e.personality_id = p.id and e.status in ('to_verify', 'confirmed', 'corrected'));
       select count(*) into players from public.selections s where s.season_id = season.id and s.personality_id = p.id;
+      -- Déjà daté sur sa fiche et dans une liste : Zombie connu, un décès enregistré maintenant en ferait un Précoce
+      continue when players > 0 and p.death_date is not null;
       if players > 0 then
+        todo := todo + 1;
         -- Date pas encore sur Wikidata : celle du jour en attendant, à corriger avant de confirmer
         insert into public.events (personality_id, season_id, death_date, status, notes)
           values (p.id, season.id, coalesce(r.death_date, today), 'to_verify', 'auto') returning id into ev;
@@ -114,101 +111,33 @@ begin
       elsif r.death_date is null then
         waiting := true;
         continue;
-      elsif r.death_date < public.paris_date(season.starts_at) then
-        update public.personalities set death_date = r.death_date where id = p.id;
+      elsif r.death_date < since then
+        update public.personalities set death_date = r.death_date where id = p.id and death_date is null;
         continue;
       else
+        -- « Toutes les morts » : pas de notif pour une mort de plus d'une semaine (rattrapage du premier passage)
+        perform set_config('bingo.silent', case when r.death_date < today - 7 then 'on' else '' end, true);
         insert into public.events (personality_id, season_id, death_date, status, validated_at, notes)
           values (p.id, season.id, r.death_date, 'confirmed', now(), 'auto') returning id into ev;
+        perform set_config('bingo.silent', '', true);
       end if;
       insert into public.event_sources (event_id, url, label)
         values (ev, 'https://fr.wikipedia.org/wiki/' || replace(r.title, ' ', '_'), 'Wikipédia');
     end loop;
 
-    if not found_one and (r.death_date is null or r.death_date >= today - 7) then
-      if r.death_date is not null then
-        unknown := unknown || r.wikidata_id;
-      end if;
-    elsif not waiting then
-      insert into public.death_watch (wikidata_id, state, title, name, name_normalized, birth_date, death_date)
-        values (r.wikidata_id, case when found_one then 'recorded' else 'ignored' end, r.title, r.name, r.name_normalized, r.birth_date, r.death_date);
+    -- Sans date, un mort que personne n'a attend que Wikidata la donne
+    if not waiting and (found_one or r.death_date is not null) then
+      insert into public.death_watch (wikidata_id, state, title, name, birth_date, death_date)
+        values (r.wikidata_id, case when found_one then 'recorded' when r.death_date >= since then 'outside' else 'ignored' end, r.title, r.name, r.birth_date, r.death_date);
     end if;
   end loop;
-  return unknown;
+  return todo;
 end $$;
 
--- Morts absents de la base : ceux qui sont assez consultés attendent un admin (une seule notif par passage), les autres sont oubliés.
-create function public.record_unknown_deaths(p_secret text, p_rows jsonb, p_min_views int) returns int
-language plpgsql security definer set search_path = public as $$
-declare
-  names text[];
-begin
-  perform public.check_push_secret(p_secret);
-  perform pg_advisory_xact_lock(hashtext('death_watch'));
-  with added as (
-    insert into public.death_watch (wikidata_id, state, title, name, name_normalized, birth_date, death_date, sex, category, description, photo, photo_page, countries, views)
-    select x.wikidata_id, case when x.views >= p_min_views then 'pending' else 'ignored' end, x.title, x.name, x.name_normalized, x.birth_date, x.death_date,
-      x.sex, x.category, x.description, x.photo, x.photo_page, coalesce(x.countries, '{}'), x.views
-    from jsonb_to_recordset(p_rows) as x (wikidata_id text, title text, name text, name_normalized text, birth_date date, death_date date,
-      sex text, category text, description text, photo text, photo_page text, countries text[], views int)
-    on conflict (wikidata_id) do nothing
-    returning state, name, views)
-  select array_agg(name order by views desc) into names from added where state = 'pending';
-  if names is null then
-    return 0;
-  end if;
-  insert into public.notifications (user_id, type, payload)
-    select a.id, 'admin_unknown', jsonb_build_object('count', cardinality(names),
-      'names', array_to_string(names[1:3], ', ') || case when cardinality(names) > 3 then ' et ' || (cardinality(names) - 3) || ' de plus' else '' end)
-    from public.profiles a where a.role = 'admin' and a.deleted_at is null;
-  return cardinality(names);
-end $$;
-revoke execute on function public.deaths_unseen(text, text[]), public.record_deaths(text, jsonb), public.record_unknown_deaths(text, jsonb, int) from public;
-grant execute on function public.deaths_unseen(text, text[]), public.record_deaths(text, jsonb), public.record_unknown_deaths(text, jsonb, int) to anon, authenticated;
+revoke execute on function public.deaths_unseen(text, text[]), public.record_deaths(text, jsonb) from public;
+grant execute on function public.deaths_unseen(text, text[]), public.record_deaths(text, jsonb) to anon, authenticated;
 
--- AJOUTER : crée la fiche et le décès en brouillon ; l'admin complète les circonstances puis confirme.
-create function public.add_watched_death(p_id text) returns uuid
-language plpgsql security definer set search_path = public as $$
-declare
-  w public.death_watch;
-  person uuid;
-  ev uuid;
-begin
-  if not public.is_admin() then
-    raise exception 'admin_only';
-  end if;
-  select * into w from public.death_watch where wikidata_id = p_id and state = 'pending' for update;
-  if w.wikidata_id is null then
-    raise exception 'not_pending';
-  end if;
-  -- Fiche créée entre-temps par quelqu'un
-  select id into person from public.death_matches(w.wikidata_id, w.name_normalized, w.birth_date)
-    order by (wikidata_id is not distinct from w.wikidata_id) desc limit 1;
-  if person is null then
-    if w.birth_date is null then
-      raise exception 'no_birth_date';
-    end if;
-    insert into public.personalities (wikidata_id, display_name, name_normalized, birth_date, sex, category_id, description, photo_path, photo_source_url, photo_credit, notoriety, created_by)
-      values (w.wikidata_id, w.name, w.name_normalized, w.birth_date, w.sex, (select id from public.categories where name = w.category limit 1),
-        w.description, w.photo, w.photo_page, case when w.photo is not null then 'Wikimedia Commons' end, w.views, auth.uid())
-      returning id into person;
-    insert into public.personality_nationalities (personality_id, country_code)
-      select person, c from unnest(w.countries[1:2]) c;
-  end if;
-  select id into ev from public.events where personality_id = person and status in ('to_verify', 'confirmed');
-  if ev is null then
-    insert into public.events (personality_id, season_id, death_date, status, created_by, notes)
-      values (person, public.death_season(w.death_date), w.death_date, 'to_verify', auth.uid(), 'auto') returning id into ev;
-    insert into public.event_sources (event_id, url, label)
-      values (ev, 'https://fr.wikipedia.org/wiki/' || replace(w.title, ' ', '_'), 'Wikipédia');
-  end if;
-  update public.death_watch set state = 'added' where wikidata_id = p_id;
-  return ev;
-end $$;
-revoke execute on function public.add_watched_death(text) from public, anon;
-grant execute on function public.add_watched_death(text) to authenticated;
-
--- Texte sur l'écran verrouillé : les deux notifs d'admin en plus, le reste sans changement.
+-- Texte sur l'écran verrouillé : les décès à confirmer en plus, le reste sans changement.
 create or replace function public.push_message(p_type text, p jsonb) returns jsonb
 language sql stable set search_path = public as $$
   select case p_type
@@ -219,9 +148,6 @@ language sql stable set search_path = public as $$
     when 'admin_death' then jsonb_build_object(
       'body', 'Décès à confirmer : ' || (p->>'name') || ', dans ' || (p->>'players') || ' liste' || case when (p->>'players')::int > 1 then 's.' else '.' end,
       'url', '/admin/deces/' || (p->>'event_id'))
-    when 'admin_unknown' then jsonb_build_object(
-      'body', case when (p->>'count')::int > 1 then 'Morts' else 'Mort' end || ' hors de la base : ' || (p->>'names') || '.',
-      'url', '/admin/deces')
     when 'message' then jsonb_build_object(
       'body', p->>'text',
       'url', case when p->>'href' = '/ma-liste' then '/ma-liste' else '/accueil' end)
@@ -236,6 +162,48 @@ language sql stable set search_path = public as $$
       'url', coalesce('/joueur/' || (p->>'by'), '/accueil'))
   end
 $$;
+
+-- Comme avant, avec un mode silencieux pour record_deaths()
+create or replace function public.notify_death() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  person text;
+  p record;
+begin
+  if new.status <> 'confirmed' or (tg_op = 'UPDATE' and old.status = 'confirmed') then
+    return new;
+  end if;
+  if coalesce(current_setting('bingo.silent', true), '') = 'on' then
+    return new;
+  end if;
+  select display_name into person from public.personalities where id = new.personality_id;
+  -- Un seul ajout pour tous les joueurs concernés, donc un seul appel d'envoi vers les téléphones
+  insert into public.notifications (user_id, type, payload)
+  select sp.user_id, 'death', jsonb_build_object('event_id', new.id, 'name', person, 'closes_at', case when coalesce(ns.cheh, true) then new.cheh_closes_at end)
+  from public.season_participants sp
+  left join public.notification_settings ns on ns.user_id = sp.user_id
+  where sp.season_id = new.season_id
+    and (
+      coalesce(ns.all_deaths, false)
+      or (coalesce(ns.cheh, true) and new.cheh_closes_at > now())
+      or (coalesce(ns.deaths, true) and exists (
+        select 1 from public.selections s
+        where s.season_id = new.season_id and s.user_id = sp.user_id and s.personality_id = new.personality_id
+      ))
+    );
+  -- Les Jeand'O posés sur ce candidat sont révélés à leurs victimes
+  for p in
+    select s.user_id as victim, j.user_id as by_id, pr.pseudo
+    from public.jokers j
+    join public.selections s on s.id = j.target_selection_id
+    join public.profiles pr on pr.id = j.user_id
+    where j.season_id = new.season_id and j.type = 'jeando' and s.personality_id = new.personality_id
+  loop
+    perform public.notify(p.victim, 'joker', 'jokers',
+      jsonb_build_object('joker', 'jeando', 'by', p.by_id, 'by_pseudo', p.pseudo, 'name', person));
+  end loop;
+  return new;
+end $$;
 
 -- Appel de la route, sur le même site que l'envoi des notifs
 create function public.check_deaths() returns void
@@ -257,10 +225,10 @@ begin
 end $$;
 revoke execute on function public.check_deaths() from public, anon, authenticated;
 
--- Toutes les heures, à la minute 17. (Les tests locaux n'ont pas pg_cron.)
+-- Toutes les 4 heures, à la minute 17. (Les tests locaux n'ont pas pg_cron.)
 do $$ begin
   create extension if not exists pg_cron;
-  perform cron.schedule('deces-auto', '17 * * * *', 'select public.check_deaths()');
+  perform cron.schedule('deces-auto', '17 */4 * * *', 'select public.check_deaths()');
 exception when others then
   raise notice 'pg_cron indisponible : %', sqlerrm;
 end $$;

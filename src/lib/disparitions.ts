@@ -1,17 +1,14 @@
 // Morts du mois, d'après la catégorie « Décès en [mois] [année] » de Wikipédia en français (page Wikipédia obligatoire, donc)
-// et les dates de Wikidata. Lu par la route /api/deces, appelée toutes les heures par la base.
+// et les dates de Wikidata. Lu par la route /api/deces, appelée toutes les 4 heures par la base.
 import { normalizeName } from "./names";
 import type { Entite } from "./photos-wikidata";
-import { categoryFor, neutralDescription } from "./wikidata";
 
 const WIKIPEDIA = "https://fr.wikipedia.org/w/api.php";
 const WIKIDATA = "https://www.wikidata.org/w/api.php";
 const HEADERS = { "User-Agent": "BingoDeLaMort/2.0 (https://bingodelamort.netlify.app)" };
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
-/** « Connu » : autant de consultations en 60 jours, avant sa mort, que les noms les moins consultés de la base. */
-export const VUES_MIN = 600;
-/** Morts examinés à chaque passage, les derniers ajoutés d'abord : le reste attend l'heure suivante. */
+/** Morts examinés à chaque passage, les derniers ajoutés d'abord : le reste attend le passage suivant. */
 export const PAR_PASSAGE = 150;
 
 export interface Page {
@@ -26,16 +23,6 @@ export interface Mort {
   birth_date: string | null;
   death_date: string | null;
 }
-export interface MortInconnu extends Mort {
-  sex: "F" | "M" | "X" | null;
-  category: string | null;
-  description: string | null;
-  photo: string | null;
-  photo_page: string | null;
-  countries: string[];
-  views: number;
-}
-
 /** Mois en cours et mois précédent (une mort peut s'apprendre plus tard). `day` : AAAA-MM-JJ. */
 export function categories(day: string): string[] {
   const [y, m] = day.split("-").map(Number);
@@ -52,10 +39,15 @@ function valeurs(e: Entite, p: string): Valeur[] {
   return (best.length ? best : all).map((c) => c.mainsnak!.datavalue!.value as Valeur);
 }
 const ids = (e: Entite, p: string) => valeurs(e, p).flatMap((v) => (typeof v === "object" && v.id ? [v.id] : []));
-/** Date au jour près seulement (précision 11) : « décembre 2026 » ne suffit pas. */
+/** Décès : au jour près seulement (précision 11), « décembre 2026 » ne suffit pas. */
 function jour(e: Entite, p: string): string | null {
   const v = valeurs(e, p).find((x) => typeof x === "object" && x.precision === 11);
   return typeof v === "object" && v.time ? v.time.slice(1, 11) : null;
+}
+/** Naissance : à défaut du jour, le 1er janvier de l'année (comme dans la base), pour avoir un âge. */
+function naissance(e: Entite): string | null {
+  const annee = valeurs(e, "P569").find((x) => typeof x === "object" && (x.precision ?? 0) >= 9);
+  return jour(e, "P569") ?? (typeof annee === "object" && annee.time ? `${annee.time.slice(1, 5)}-01-01` : null);
 }
 const texte = (t?: Record<string, { value: string }>) => (t?.fr ?? t?.mul ?? t?.en)?.value;
 
@@ -63,29 +55,7 @@ const texte = (t?: Record<string, { value: string }>) => (t?.fr ?? t?.mul ?? t?.
 export function lireMort(page: Page, e: Entite): Mort | null {
   if (!ids(e, "P31").includes("Q5")) return null;
   const name = texte(e.labels) ?? page.title.replace(/\s*\([^)]*\)$/, "");
-  return { wikidata_id: page.id, title: page.title, name, name_normalized: normalizeName(name), birth_date: jour(e, "P569"), death_date: jour(e, "P570") };
-}
-
-/** De quoi créer la fiche en un tap. `iso` : pays Wikidata → code à deux lettres. */
-export function lireInconnu(mort: Mort, e: Entite, views: number, iso: Map<string, string>): MortInconnu {
-  const genre = ids(e, "P21")[0];
-  const file = valeurs(e, "P18")[0];
-  const desc = e.descriptions?.fr?.value ?? null;
-  return {
-    ...mort,
-    views,
-    sex: genre === "Q6581072" || genre === "Q1052281" ? "F" : genre === "Q6581097" || genre === "Q2449503" ? "M" : genre ? "X" : null,
-    category: categoryFor([], desc),
-    description: neutralDescription(desc),
-    photo: typeof file === "string" ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=300` : null,
-    photo_page: typeof file === "string" ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}` : null,
-    countries: [...new Set(ids(e, "P27").flatMap((c) => iso.get(c) ?? []))].slice(0, 2),
-  };
-}
-
-/** Consultations avant la mort : la ruée qui suit ne rend pas célèbre. */
-export function vuesAvant(pageviews: Record<string, number | null>, death: string): number {
-  return Object.entries(pageviews).reduce((s, [d, n]) => (d < death ? s + (n ?? 0) : s), 0);
+  return { wikidata_id: page.id, title: page.title, name, name_normalized: normalizeName(name), birth_date: naissance(e), death_date: jour(e, "P570") };
 }
 
 async function api<T>(url: string, params: Record<string, string>): Promise<T> {
@@ -112,39 +82,12 @@ export async function pagesDuMois(category: string): Promise<Page[]> {
   return out;
 }
 
-export async function entites(list: string[], props = "labels|descriptions|claims"): Promise<Map<string, Entite>> {
+export async function entites(list: string[]): Promise<Map<string, Entite>> {
   const out = new Map<string, Entite>();
   for (const lot of lots(list, 50)) {
-    const { entities } = await api<{ entities?: Record<string, Entite> }>(WIKIDATA, { action: "wbgetentities", ids: lot.join("|"), props, languages: "fr|en|mul" });
+    const { entities } = await api<{ entities?: Record<string, Entite> }>(WIKIDATA, { action: "wbgetentities", ids: lot.join("|"), props: "labels|claims", languages: "fr|en|mul" });
     // Une page fusionnée répond sous son nouvel identifiant : on garde celui demandé
     for (const [id, e] of Object.entries(entities ?? {})) out.set(id, e);
-  }
-  return out;
-}
-
-export async function codesPays(qids: string[]): Promise<Map<string, string>> {
-  const found = await entites([...new Set(qids)], "claims");
-  return new Map([...found].flatMap(([id, e]): [string, string][] => {
-    const code = valeurs(e, "P297")[0];
-    return typeof code === "string" ? [[id, code]] : [];
-  }));
-}
-export const paysDe = (e: Entite) => ids(e, "P27");
-
-/** Consultations avant la mort, par page. Une page sans réponse de l'API est absente : elle repassera à l'heure suivante. */
-export async function notoriete(morts: Mort[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  for (const lot of lots(morts.filter((m) => m.death_date), 14)) {
-    const json = await api<{ query?: { pages?: { title: string; pageviews?: Record<string, number | null> }[] } }>(WIKIPEDIA, {
-      action: "query",
-      prop: "pageviews",
-      pvipdays: "60",
-      titles: lot.map((m) => m.title).join("|"),
-    });
-    for (const p of json.query?.pages ?? []) {
-      const m = lot.find((x) => x.title === p.title);
-      if (m && p.pageviews && Object.keys(p.pageviews).length) out.set(m.wikidata_id, vuesAvant(p.pageviews, m.death_date!));
-    }
   }
   return out;
 }

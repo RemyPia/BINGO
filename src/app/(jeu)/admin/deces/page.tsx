@@ -3,7 +3,6 @@ import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { Stele } from "@/components/stele";
 import { ageAt } from "@/lib/carton-types";
 import { createClient } from "@/lib/supabase/server";
-import { HorsBase } from "./hors-base";
 import { loadDeathContext } from "./load";
 
 const fmt = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -11,7 +10,6 @@ const fmt = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numer
 export default async function DecesEnregistresPage() {
   const { ids } = await loadDeathContext();
   const supabase = await createClient();
-  const watched = supabase.from("death_watch").select("wikidata_id, name, title, description, birth_date, death_date").eq("state", "pending").order("death_date", { ascending: false }).order("views", { ascending: false });
   const { data } = await supabase
     .from("events")
     .select("id, status, death_date, personalities (display_name, birth_date, photo_path)")
@@ -19,15 +17,6 @@ export default async function DecesEnregistresPage() {
     .in("status", ["confirmed", "to_verify"])
     .order("death_date", { ascending: false });
   const rows = (data ?? []) as unknown as { id: string; status: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
-  const { data: pending } = await watched;
-  const outside = ((pending ?? []) as { wikidata_id: string; name: string; title: string; description: string | null; birth_date: string | null; death_date: string }[]).map((w) => ({
-    id: w.wikidata_id,
-    name: w.name,
-    description: w.description,
-    meta: `${w.birth_date ? `${ageAt(w.birth_date, w.death_date)} ans · ` : ""}${fmt(w.death_date)}`,
-    source: `https://fr.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g, "_"))}`,
-    complete: !!w.birth_date,
-  }));
   const tag = (s: string) =>
     s === "confirmed" ? <span className="tag border border-acide text-acide">Confirmé</span> : <span className="tag bg-jaune text-[#1a1405]">Brouillon</span>;
   const add = (
@@ -40,7 +29,6 @@ export default async function DecesEnregistresPage() {
     <Page>
       <ScreenHeader title="Cimetière" right={add} />
       <Body>
-        <HorsBase items={outside} />
         <section className="flex flex-col gap-2 d:gap-3">
           <h2 className="titre">Décès enregistrés</h2>
           {rows.length === 0 && <p className="glass p-4 text-sm text-gris">Aucun décès enregistré.</p>}

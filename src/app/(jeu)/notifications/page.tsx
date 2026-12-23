@@ -97,17 +97,6 @@ function render(n: Notif) {
           </>
         ),
       };
-    case "admin_unknown":
-      return {
-        icon: <Icon name="deces" size={16} />,
-        tone: "bg-jaune text-[#1a1405]",
-        href: "/admin/deces",
-        text: (
-          <>
-            {Number(p.count) > 1 ? "Morts" : "Mort"} hors de la base : {b(p.names)}.
-          </>
-        ),
-      };
     // Écrite par un admin (Admin › Envoyer une notif)
     case "message":
       return {
