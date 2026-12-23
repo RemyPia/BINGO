@@ -2,7 +2,9 @@
 
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
+import { CadrageSliders } from "@/components/cadrage-sliders";
 import { PaysInput, PaysListe, type PaysOption } from "@/components/pays-field";
+import { styleCadrage, type Cadrage } from "@/lib/cadrage";
 import { searchPersons, type PersonHit } from "../deces/actions";
 import { mergeInto, saveFiche } from "./actions";
 
@@ -18,16 +20,17 @@ export interface FicheData {
   photo: string;
   focusX: number;
   focusY: number;
+  zoom?: number;
 }
 
 const fld = "flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]";
 
-function Preview({ photo, x, y, w, h, label }: { photo: string; x: number; y: number; w: number; h: number; label: string }) {
+function Preview({ photo, cadrage, w, h, label }: { photo: string; cadrage: Cadrage; w: number; h: number; label: string }) {
   return (
     <span className="flex flex-col items-center gap-1.5">
       <span className="block overflow-hidden bg-[#8E7CC3]" style={{ width: w, height: h, borderRadius: `${w / 2}px ${w / 2}px 3px 3px` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo && <img src={photo} alt="" className="h-full w-full object-cover" style={{ objectPosition: `${x * 100}% ${y * 100}%` }} />}
+        {photo && <img src={photo} alt="" className="h-full w-full object-cover" style={styleCadrage(cadrage)} />}
       </span>
       <span className="text-xs text-gris">{label}</span>
     </span>
@@ -47,8 +50,7 @@ export function FicheForm({
 }) {
   const [state, action, pending] = useActionState(saveFiche, undefined);
   const [photo, setPhoto] = useState(data.photo);
-  const [x, setX] = useState(data.focusX);
-  const [y, setY] = useState(data.focusY);
+  const [cadrage, setCadrage] = useState<Cadrage>({ x: data.focusX, y: data.focusY, zoom: data.zoom ?? 1 });
   const [merge, setMerge] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<PersonHit[]>([]);
@@ -59,30 +61,24 @@ export function FicheForm({
     <form action={action} className="flex flex-col gap-[18px] d:gap-6">
       {banner}
       <input type="hidden" name="id" value={data.id ?? ""} />
-      <input type="hidden" name="focus_x" value={x} />
-      <input type="hidden" name="focus_y" value={y} />
+      <input type="hidden" name="focus_x" value={cadrage.x} />
+      <input type="hidden" name="focus_y" value={cadrage.y} />
+      <input type="hidden" name="zoom" value={cadrage.zoom} />
       <div className="flex flex-col gap-[18px] d:grid d:grid-cols-[440px_minmax(0,1fr)] d:items-start d:gap-7">
         <section className="glass flex flex-col gap-4 px-4 pb-5 pt-4 d:px-6 d:pt-[22px]">
           <h2 className="titre d:text-[22px]">Photo</h2>
           <div className="flex h-[260px] items-center justify-center bg-[#3C3460] d:h-[340px]">
             <span className="block h-[200px] w-[170px] overflow-hidden border-2 border-rose bg-[#8E7CC3] d:h-[260px] d:w-[222px]" style={{ borderRadius: "111px 111px 4px 4px" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {photo && <img src={photo} alt="" className="h-full w-full object-cover" style={{ objectPosition: `${x * 100}% ${y * 100}%` }} />}
+              {photo && <img src={photo} alt="" className="h-full w-full object-cover" style={styleCadrage(cadrage)} />}
             </span>
           </div>
           <div className="flex items-end justify-around">
-            <Preview photo={photo} x={x} y={y} w={96} h={112} label="Panneau" />
-            <Preview photo={photo} x={x} y={y} w={78} h={92} label="Carton" />
-            <Preview photo={photo} x={x} y={y} w={34} h={40} label="Liste" />
+            <Preview photo={photo} cadrage={cadrage} w={96} h={112} label="Panneau" />
+            <Preview photo={photo} cadrage={cadrage} w={78} h={92} label="Carton" />
+            <Preview photo={photo} cadrage={cadrage} w={34} h={40} label="Liste" />
           </div>
-          <label className={fld}>
-            Cadrage horizontal
-            <input type="range" min={0} max={1} step={0.01} value={x} onChange={(e) => setX(Number(e.target.value))} className="accent-rose" />
-          </label>
-          <label className={fld}>
-            Cadrage vertical
-            <input type="range" min={0} max={1} step={0.01} value={y} onChange={(e) => setY(Number(e.target.value))} className="accent-rose" />
-          </label>
+          <CadrageSliders value={cadrage} onChange={setCadrage} />
           <label className={fld}>
             Adresse de la photo
             <input name="photo_path" value={photo} onChange={(e) => setPhoto(e.target.value)} placeholder="https://…" className="champ normal-case tracking-normal" />

@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fmtMult, fmtPts, type CandidateView, type PlayerChip } from "@/lib/carton-types";
@@ -45,8 +46,7 @@ export function PierreTombale({ name, photo, birthDate, deathDate, age, size = "
           style={{ boxShadow: "0 0 0 4px #6A6A72, 0 0 0 6px rgba(255,255,255,.18), inset 0 2px 6px rgba(0,0,0,.6)" }}
         >
           {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="h-full w-full object-cover object-top" style={{ filter: "grayscale(1) brightness(.6) contrast(1.1)" }} />
+            <Photo photo={photo} className="h-full w-full" style={{ filter: "grayscale(1) brightness(.6) contrast(1.1)" }} />
           ) : (
             <span className="block h-full w-full bg-[#4A4A52]" />
           )}

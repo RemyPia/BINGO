@@ -94,6 +94,11 @@ La page admin « Journal et export » est masquée elle aussi (menu, `/admin/jou
 
 Migration `20261217000002_saison_suivante.sql`, tests `tests/db/saison-suivante.test.ts` et `tests/saison-suivante.test.ts`.
 
+## Photos des personnalités
+
+- **Cadrage** (`src/lib/cadrage.ts`) : position et zoom sont rangés à la fin de `photo_path` (`…jpg#cadre=x,y,zoom`), que le navigateur ignore au chargement. Toute photo s'affiche avec le composant `Photo` (ou `Stele`), qui l'applique. Sans cadrage : centrée, calée en haut.
+- **Onglet Sans photo** (Admin › Personnalités) : copier le nom, coller le lien, zoomer, cadrer, enregistrer. CHERCHER LES PHOTOS interroge Wikidata depuis le navigateur de l'admin (`src/lib/photos-wikidata.ts`) ; « sûre » = date de naissance identique au jour près. Rien n'est enregistré sans validation. Personnes privées et mineurs exclus de la recherche.
+
 ## Base de personnalités (20 000 noms)
 
 Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minutes, page ouverte ; un import interrompu reprend où il en était (7 jours).

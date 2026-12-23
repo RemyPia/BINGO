@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
+import { lireCadrage } from "@/lib/cadrage";
 import { countryOptions } from "@/lib/countries";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { shortName } from "@/lib/names";
@@ -26,6 +27,7 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
     season ? supabase.from("selections").select("id", { count: "exact", head: true }).eq("season_id", season.id).eq("personality_id", id) : Promise.resolve({ count: 0 }),
   ]);
   const toCheck = (p.created_by && !p.last_verified_at) || p.photo_needs_review;
+  const { src: photo, cadrage } = lireCadrage(p.photo_path ?? "");
   const banner = (
     <p className={`flex flex-wrap items-center gap-3 border px-[18px] py-3 text-sm ${toCheck ? "border-jaune" : "border-[rgba(120,140,220,.25)]"}`}>
       {toCheck && <span className="tag bg-jaune text-[#1a1405]">À vérifier</span>}
@@ -56,9 +58,10 @@ export default async function ModifierPersonnalitePage(props: PageProps<"/admin/
             countries: ((p.personality_nationalities ?? []) as { country_code: string }[]).map((n) => n.country_code),
             categoryId: p.category_id ?? "",
             description: p.description ?? "",
-            photo: p.photo_path ?? "",
-            focusX: p.photo_focus_x ?? 0.5,
-            focusY: p.photo_focus_y ?? 0.2,
+            photo,
+            focusX: cadrage?.x ?? p.photo_focus_x ?? 0.5,
+            focusY: cadrage?.y ?? p.photo_focus_y ?? 0.2,
+            zoom: cadrage?.zoom ?? 1,
           }}
         />
       </Body>

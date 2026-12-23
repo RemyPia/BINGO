@@ -9,6 +9,7 @@ import { countries } from "@/lib/identity";
 import { normalizeName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { Categories } from "./categories";
+import { SansPhoto } from "./sans-photo";
 
 const FILTERS = [
   ["", "Toutes"],
@@ -42,7 +43,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
 
   let query = supabase
     .from("personalities")
-    .select("id, display_name, birth_date, death_date, photo_path, category_id, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
+    .select("id, display_name, birth_date, death_date, photo_path, category_id, is_private, created_by, last_verified_at, photo_needs_review, personality_nationalities (country_code)", { count: "exact" })
     .eq("is_active", true);
   if (q) query = query.ilike("name_normalized", `%${normalizeName(q).replace(/\s+/g, "%")}%`);
   if (filter === "verifier") query = query.or("photo_needs_review.eq.true,and(created_by.not.is.null,last_verified_at.is.null)");
@@ -56,6 +57,7 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
     death_date: string | null;
     photo_path: string | null;
     category_id: string | null;
+    is_private: boolean;
     created_by: string | null;
     last_verified_at: string | null;
     photo_needs_review: boolean;
@@ -139,52 +141,66 @@ export default async function AdminPersonnalitesPage(props: PageProps<"/admin/pe
                 </span>
                 <span>Tri : A → Z</span>
               </div>
-              {/* Mobile */}
-              <div className="d:hidden">
-                {rows.map((r) => (
-                  <Link key={r.id} href={`/admin/personnalites/${r.id}`} className="ligne ligne-lien flex min-h-14 items-center gap-3 px-3.5 py-2">
-                    <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={30} h={35} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{r.display_name}</span>
-                      <span className="block truncate text-xs text-gris">{[r.category_id ? catName.get(r.category_id) : null, age(r), countries(r.personality_nationalities.map((n) => n.country_code))].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    {etat(r)}
-                  </Link>
-                ))}
-              </div>
-              {/* Desktop */}
-              <table className="hidden w-full border-collapse text-sm d:table">
-                <thead>
-                  <tr className="border-b border-[rgba(120,140,220,.3)] text-left font-label text-xs uppercase tracking-[.08em] text-gris">
-                    <th className="w-20 px-4 py-3" />
-                    <th className="px-4 py-3 font-normal">Nom</th>
-                    <th className="px-4 py-3 font-normal">Catégorie</th>
-                    <th className="px-4 py-3 font-normal">Âge</th>
-                    <th className="px-4 py-3 font-normal">Pays</th>
-                    <th className="px-4 py-3 font-normal">État</th>
-                    <th className="w-16 px-4 py-3" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className="border-b border-[rgba(120,140,220,.14)] last:border-b-0 hover:bg-[rgba(120,140,220,.08)]">
-                      <td className="h-[53px] px-4">
-                        <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={34} h={40} />
-                      </td>
-                      <td className="px-4 font-bold">{r.display_name}</td>
-                      <td className="px-4 text-[#C9C3B6]">{r.category_id ? catName.get(r.category_id) : "—"}</td>
-                      <td className="px-4 text-[#C9C3B6]">{age(r)}</td>
-                      <td className="px-4 text-[#C9C3B6]">{countries(r.personality_nationalities.map((n) => n.country_code)) || "—"}</td>
-                      <td className="px-4">{etat(r)}</td>
-                      <td className="px-4">
-                        <Link href={`/admin/personnalites/${r.id}`} aria-label={`Modifier ${r.display_name}`} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
-                          ✎
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {filter === "photo" ? (
+                <SansPhoto
+                  fiches={rows.map((r) => ({
+                    id: r.id,
+                    name: r.display_name,
+                    birthDate: r.birth_date,
+                    infos: [r.category_id ? catName.get(r.category_id) : null, age(r), countries(r.personality_nationalities.map((n) => n.country_code))].filter(Boolean).join(" · "),
+                    recherche: !r.is_private && ageAt(r.birth_date, today) >= 18,
+                  }))}
+                />
+              ) : (
+                <>
+                  {/* Mobile */}
+                  <div className="d:hidden">
+                    {rows.map((r) => (
+                      <Link key={r.id} href={`/admin/personnalites/${r.id}`} className="ligne ligne-lien flex min-h-14 items-center gap-3 px-3.5 py-2">
+                        <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={30} h={35} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold">{r.display_name}</span>
+                          <span className="block truncate text-xs text-gris">{[r.category_id ? catName.get(r.category_id) : null, age(r), countries(r.personality_nationalities.map((n) => n.country_code))].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        {etat(r)}
+                      </Link>
+                    ))}
+                  </div>
+                  {/* Desktop */}
+                  <table className="hidden w-full border-collapse text-sm d:table">
+                    <thead>
+                      <tr className="border-b border-[rgba(120,140,220,.3)] text-left font-label text-xs uppercase tracking-[.08em] text-gris">
+                        <th className="w-20 px-4 py-3" />
+                        <th className="px-4 py-3 font-normal">Nom</th>
+                        <th className="px-4 py-3 font-normal">Catégorie</th>
+                        <th className="px-4 py-3 font-normal">Âge</th>
+                        <th className="px-4 py-3 font-normal">Pays</th>
+                        <th className="px-4 py-3 font-normal">État</th>
+                        <th className="w-16 px-4 py-3" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id} className="border-b border-[rgba(120,140,220,.14)] last:border-b-0 hover:bg-[rgba(120,140,220,.08)]">
+                          <td className="h-[53px] px-4">
+                            <Stele photo={r.photo_path} name={r.display_name} dead={deaths.has(r.id)} w={34} h={40} />
+                          </td>
+                          <td className="px-4 font-bold">{r.display_name}</td>
+                          <td className="px-4 text-[#C9C3B6]">{r.category_id ? catName.get(r.category_id) : "—"}</td>
+                          <td className="px-4 text-[#C9C3B6]">{age(r)}</td>
+                          <td className="px-4 text-[#C9C3B6]">{countries(r.personality_nationalities.map((n) => n.country_code)) || "—"}</td>
+                          <td className="px-4">{etat(r)}</td>
+                          <td className="px-4">
+                            <Link href={`/admin/personnalites/${r.id}`} aria-label={`Modifier ${r.display_name}`} className="flex h-10 w-10 items-center justify-center border border-[rgba(120,140,220,.25)] hover:bg-[rgba(120,140,220,.14)]">
+                              ✎
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
               {rows.length === 0 && <p className="px-4 py-4 text-sm text-gris">Aucune personnalité.</p>}
             </section>
             {total > PAR_PAGE && (

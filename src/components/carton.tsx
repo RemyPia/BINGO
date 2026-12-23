@@ -1,5 +1,6 @@
 "use client";
 
+import { Photo } from "@/components/photo";
 import { useState, type ReactNode } from "react";
 import { fmtPts, JOKER_EMOJI, JOKER_LABEL, type CandidateView, type JokerType } from "@/lib/carton-types";
 import { CandidatePanelContent } from "./candidate-panel";
@@ -38,12 +39,9 @@ function CellPhoto({ c }: { c: CandidateView }) {
   return (
     <>
       {c.photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={c.photo}
-          alt=""
-          loading="lazy"
-          className={`block h-[67px] w-[58px] shrink-0 object-cover object-top d:h-[92px] d:w-[78px] ${c.dead ? "grayscale contrast-[1.05]" : ""}`}
+        <Photo
+          photo={c.photo}
+          className={`block h-[67px] w-[58px] shrink-0 d:h-[92px] d:w-[78px] ${c.dead ? "grayscale contrast-[1.05]" : ""}`}
           style={{ borderRadius: "32px 32px 3px 3px" }}
         />
       ) : (

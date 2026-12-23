@@ -1,5 +1,6 @@
 "use client";
 
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
@@ -25,8 +26,7 @@ function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () =
       className={`relative flex h-[116px] flex-col items-center justify-start gap-[3px] px-1 pt-[7px] transition d:h-[160px] d:gap-1 d:pt-3 ${dim ? "opacity-25" : ""} ${c.dead ? "bg-parti" : "bg-creme hover:bg-[#F7F1E2]"}`}
     >
       {c.photo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={c.photo} alt="" className={`block h-[58px] w-[50px] shrink-0 object-cover object-top d:h-[86px] d:w-[74px] ${c.dead ? "grayscale" : ""}`} style={{ borderRadius: "28px 28px 3px 3px" }} />
+        <Photo photo={c.photo} className={`block h-[58px] w-[50px] shrink-0 d:h-[86px] d:w-[74px] ${c.dead ? "grayscale" : ""}`} style={{ borderRadius: "28px 28px 3px 3px" }} />
       ) : (
         <span className="block h-[58px] w-[50px] shrink-0 bg-[#D9CFB6] d:h-[86px] d:w-[74px]" style={{ borderRadius: "28px 28px 3px 3px" }} />
       )}
@@ -82,8 +82,7 @@ function Row({
       <button type="button" onClick={onOpen} className="flex min-h-11 w-full items-center gap-3 text-left">
         <span className="w-6 shrink-0 text-center font-titre text-lg leading-none text-gris">{index}</span>
         {c.photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={c.photo} alt="" className="block h-12 w-10 shrink-0 object-cover object-top" style={{ borderRadius: "20px 20px 3px 3px" }} />
+          <Photo photo={c.photo} className="block h-12 w-10 shrink-0" style={{ borderRadius: "20px 20px 3px 3px" }} />
         ) : (
           <span className="block h-12 w-10 shrink-0 bg-[#3A3550]" style={{ borderRadius: "20px 20px 3px 3px" }} />
         )}

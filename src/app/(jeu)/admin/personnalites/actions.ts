@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adressePhoto, avecCadrage, bornerCadrage, lireCadrage } from "@/lib/cadrage";
 import { countryCode } from "@/lib/countries";
 import { getCurrentProfile, getOpenSeasons } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
@@ -43,6 +44,8 @@ export async function saveFiche(_: FicheState, form: FormData): Promise<FicheSta
     if (!code) return { error: `Pays inconnu : « ${typed} ». Choisis-le dans la liste.` };
     if (!codes.includes(code)) codes.push(code);
   }
+  const cadrage = bornerCadrage({ x: Number(form.get("focus_x") ?? 0.5), y: Number(form.get("focus_y") ?? 0.2), zoom: Number(form.get("zoom") ?? 1) });
+  const photoSaisie = String(form.get("photo_path") ?? "").trim();
   const row = {
     display_name: name,
     name_normalized: normalizeName(name),
@@ -51,9 +54,9 @@ export async function saveFiche(_: FicheState, form: FormData): Promise<FicheSta
     sex,
     category_id: String(form.get("category_id") ?? "") || null,
     description: String(form.get("description") ?? "").trim() || null,
-    photo_path: String(form.get("photo_path") ?? "").trim() || null,
-    photo_focus_x: Number(form.get("focus_x") ?? 0.5),
-    photo_focus_y: Number(form.get("focus_y") ?? 0.2),
+    photo_path: photoSaisie ? avecCadrage(photoSaisie, cadrage) : null,
+    photo_focus_x: cadrage.x,
+    photo_focus_y: cadrage.y,
     photo_needs_review: false,
     last_verified_at: new Date().toISOString(),
   };
@@ -76,6 +79,39 @@ export async function saveFiche(_: FicheState, form: FormData): Promise<FicheSta
   }
   revalidatePath("/admin/personnalites");
   redirect("/admin/personnalites");
+}
+
+/** Photos ajoutées depuis l'onglet « Sans photo ». La fiche garde son état « à vérifier » : seule la photo est validée ici. */
+export async function savePhotos(items: { id: string; photo: string }[]): Promise<{ saved: string[]; error?: string }> {
+  const { supabase } = await admin();
+  const saved: string[] = [];
+  let erreur = false;
+  for (const { id, photo } of items.slice(0, 100)) {
+    const src = adressePhoto(photo);
+    if (!src) {
+      erreur = true;
+      continue;
+    }
+    const cadrage = lireCadrage(photo).cadrage ?? { x: 0.5, y: 0.2, zoom: 1 };
+    const commons = src.match(/^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\/([^?#]+)/);
+    // Une photo ajoutée entre-temps par un autre admin n'est pas écrasée
+    const { data, error } = await supabase
+      .from("personalities")
+      .update({
+        photo_path: avecCadrage(src, cadrage),
+        photo_focus_x: cadrage.x,
+        photo_focus_y: cadrage.y,
+        photo_needs_review: false,
+        ...(commons ? { photo_credit: "Wikimedia Commons", photo_source_url: `https://commons.wikimedia.org/wiki/File:${commons[1]}` } : {}),
+      })
+      .eq("id", id)
+      .is("photo_path", null)
+      .select("id");
+    if (error || !data?.length) erreur = true;
+    else saved.push(id);
+  }
+  if (saved.length) revalidatePath("/", "layout");
+  return { saved, ...(erreur ? { error: "Certaines photos n'ont pas été enregistrées. Recharge la page et réessaie." } : {}) };
 }
 
 /** Fusion : les listes et décès de cette fiche passent sur le doublon gardé, puis la fiche est désactivée. */

@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
@@ -62,8 +63,7 @@ export default async function SaisonArchiveePage(props: PageProps<"/saisons/[ann
           return (
             <Link key={e.id} href={`/deces/${e.id}`} className="flex flex-col items-center gap-1 d:h-[130px] d:justify-center d:gap-2 d:bg-parti d:hover:bg-[#BEB7AB]">
               {e.personalities.photo_path ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={e.personalities.photo_path} alt={e.personalities.display_name} className="h-[52px] w-11 object-cover object-top grayscale d:h-[76px] d:w-16" style={{ borderRadius: "24px 24px 3px 3px" }} />
+                <Photo photo={e.personalities.photo_path} alt={e.personalities.display_name} className="h-[52px] w-11 grayscale d:h-[76px] d:w-16" style={{ borderRadius: "24px 24px 3px 3px" }} />
               ) : (
                 <span className="h-[52px] w-11 bg-[#8A8A8A] d:h-[76px] d:w-16" style={{ borderRadius: "24px 24px 3px 3px" }} title={e.personalities.display_name} />
               )}

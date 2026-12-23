@@ -1,3 +1,5 @@
+import { Photo } from "./photo";
+
 /** Photo en forme de pierre tombale. Sans photo : le nom sur fond pierre. Décédé : noir et blanc. */
 export function Stele({
   photo,
@@ -13,16 +15,7 @@ export function Stele({
   h?: number;
 }) {
   if (photo) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={photo}
-        alt=""
-        loading="lazy"
-        className={`shrink-0 rounded-stele object-cover object-top ${dead ? "grayscale" : ""}`}
-        style={{ width: w, height: h }}
-      />
-    );
+    return <Photo photo={photo} className={`rounded-stele ${dead ? "grayscale" : ""}`} style={{ width: w, height: h }} />;
   }
   return (
     <span
