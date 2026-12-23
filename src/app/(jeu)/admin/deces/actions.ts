@@ -136,3 +136,19 @@ export async function deleteDeath(id: string) {
   revalidatePath("/", "layout");
   redirect("/admin/deces");
 }
+
+/** Mort hors base : crée la fiche et le décès en brouillon, puis ouvre le décès pour les circonstances. */
+export async function addWatched(id: string) {
+  const { supabase } = await admin();
+  const { data, error } = await supabase.rpc("add_watched_death", { p_id: id });
+  if (error) return { error: error.message.includes("not_pending") ? "Déjà traité par un autre admin." : "Ajout impossible." };
+  revalidatePath("/admin/deces");
+  redirect(`/admin/deces/${data}`);
+}
+
+export async function dismissWatched(id: string) {
+  const { supabase } = await admin();
+  const { error } = await supabase.from("death_watch").update({ state: "dismissed" }).eq("wikidata_id", id).eq("state", "pending");
+  revalidatePath("/admin/deces");
+  if (error) return { error: "Enregistrement impossible." };
+}

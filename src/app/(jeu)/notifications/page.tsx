@@ -85,6 +85,29 @@ function render(n: Notif) {
         href: "/ma-liste",
         text: p.status === "validated" ? <>Ta liste est validée.</> : <>Ta liste est refusée{p.reason ? ` : ${p.reason}` : "."}</>,
       };
+    // Admins : décès repérés tout seuls (Wikipédia)
+    case "admin_death":
+      return {
+        icon: <Icon name="deces" size={16} />,
+        tone: "bg-jaune text-[#1a1405]",
+        href: `/admin/deces/${p.event_id}`,
+        text: (
+          <>
+            Décès à confirmer : {b(p.name)}, dans {p.players} liste{Number(p.players) > 1 ? "s" : ""}.{p.no_date ? " Date à vérifier." : ""}
+          </>
+        ),
+      };
+    case "admin_unknown":
+      return {
+        icon: <Icon name="deces" size={16} />,
+        tone: "bg-jaune text-[#1a1405]",
+        href: "/admin/deces",
+        text: (
+          <>
+            {Number(p.count) > 1 ? "Morts" : "Mort"} hors de la base : {b(p.names)}.
+          </>
+        ),
+      };
     // Écrite par un admin (Admin › Envoyer une notif)
     case "message":
       return {

@@ -1,7 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { VAPID_PUBLIC_KEY } from "@/lib/options";
+import { authorized } from "@/lib/route-secret";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 /**
@@ -17,12 +17,6 @@ interface Item {
   body: string;
   url: string;
   tag: string;
-}
-
-function authorized(header: string | null, secret: string) {
-  const a = Buffer.from(header ?? "");
-  const b = Buffer.from(`Bearer ${secret}`);
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export async function POST(request: Request) {

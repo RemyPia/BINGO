@@ -13,11 +13,12 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, status, death_date, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, season_id, personality_id, personalities (display_name, birth_date, photo_path, sex), event_modifiers (modifier_code)")
+    .select("id, status, death_date, announced_on, relative_event_id, cheh_admin_checked, cheh_closes_at, season_id, personality_id, personalities (display_name, birth_date, photo_path, sex), event_modifiers (modifier_code), event_sources (url, label)")
     .eq("id", id)
     .maybeSingle();
   if (!ev) notFound();
   const p = ev.personalities as unknown as { display_name: string; birth_date: string; photo_path: string | null; sex: "F" | "M" | "X" | null };
+  const source = (ev.event_sources as { url: string; label: string | null }[] | null)?.[0];
   const pickers = await getPickers(ctx.ids, [ev.personality_id]);
   // Vote Cheh terminé : son résultat entre dans le calcul affiché
   const closed = !!ev.cheh_closes_at && hasPassed(ev.cheh_closes_at);
@@ -30,6 +31,15 @@ export default async function ModifierDecesPage(props: PageProps<"/admin/deces/[
     <Page>
       <ScreenHeader title="Modifier un décès" back="/admin/deces" backLabel="Décès" />
       <Body>
+        {source && (
+          <p className="text-[13px] text-gris">
+            Trouvé sur{" "}
+            <a href={source.url} target="_blank" rel="noreferrer" className="text-os underline">
+              {source.label ?? "la source"}
+            </a>
+            . Vérifie la date avant de confirmer.
+          </p>
+        )}
         <DeathForm
           eventId={ev.id}
           confirmed={ev.status === "confirmed"}
