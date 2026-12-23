@@ -2,7 +2,9 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { getRuleSet, type Season } from "./data";
 import { ageAt, findAgeBracket } from "./scoring/engine";
-import { asListed, evaluateCriteria, isFalseStart, selectionTotal, type ListEntry } from "./scoring/criteria";
+import { asListed, CROSS_LIST_CRITERIA, evaluateCriteria, isFalseStart, selectionTotal, type ListEntry } from "./scoring/criteria";
+import { bonusDetail } from "./bonus-detail";
+import { explain } from "./explications";
 import { criteriaProgress, type CriterionProgress } from "./scoring/progress";
 import { parisDay, parisLabel } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
@@ -262,6 +264,68 @@ export function selectionPoints(rules: RuleSet | null, candidates: Candidate[], 
   const entries = toEntries(candidates);
   const { awarded } = evaluateCriteria(rules, entries, { categoriesCount, zombies: zombiesOf(candidates, seasonStart) }, awards);
   return { total: selectionTotal(rules, awarded).total, awarded: awarded.map((c) => ({ code: c.code, label: c.label, points: c.total })) };
+}
+
+export interface ObtainedBonus {
+  code: string;
+  label: string;
+  description: string | null;
+  /** Ce qui réunit les candidats : « Année 1945 », « Lettre K »… */
+  detail: string | null;
+  points: number;
+}
+
+/**
+ * Bonus et malus de sélection acquis par une liste validée (Profil joueur), dans l'ordre du barème. Lus sur la liste et les
+ * décisions des admins ; ceux qui comparent toutes les listes viennent du dernier calcul des points.
+ */
+export function obtainedBonuses(
+  rules: RuleSet,
+  candidates: Candidate[],
+  categories: Category[],
+  seasonStart: string,
+  { awards, scored }: { awards: AdminAward[]; scored: string[] },
+): { items: ObtainedBonus[]; total: number; capped: boolean } {
+  const { awarded } = evaluateCriteria(rules, toEntries(candidates), { categoriesCount: categories.length, zombies: zombiesOf(candidates, seasonStart) }, awards);
+  const progress = new Map(selectionProgress(rules, candidates, categories, seasonStart).map((b) => [b.code, b]));
+  const byCode = new Map(awarded.map((c) => [c.code, c]));
+  for (const c of rules.criteria) if (CROSS_LIST_CRITERIA.includes(c.code) && scored.includes(c.code)) byCode.set(c.code, { ...c, total: c.points });
+  const all = rules.criteria.flatMap((c) => byCode.get(c.code) ?? []);
+  const { raw, total } = selectionTotal(rules, all);
+  const items = all.map((c) => {
+    const b = progress.get(c.code);
+    return {
+      code: c.code,
+      label: c.label,
+      description: explain(c.code, c.params, (c as typeof c & { description?: string | null }).description ?? null),
+      detail: b?.state === "obtenu" ? bonusDetail(b, categories) : null,
+      points: c.total,
+    };
+  });
+  return { items, total, capped: total < raw };
+}
+
+/** Ce que la liste seule ne dit pas : bonus accordés par un admin, et critères retenus au dernier calcul des points. */
+export async function getBonusDecisions(seasonId: string, userId: string) {
+  const supabase = await createClient();
+  const scoredPromise = supabase
+    .from("score_runs")
+    .select("id")
+    .eq("season_id", seasonId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+    .then(async ({ data: run }) => {
+      if (!run) return [];
+      const { data } = await supabase.from("scores").select("detail").eq("score_run_id", run.id).eq("user_id", userId).eq("kind", "selection").maybeSingle();
+      return ((data?.detail as { criteria?: string[] } | undefined)?.criteria ?? []) as string[];
+    });
+  const [{ data: rows }, scored] = await Promise.all([
+    supabase.from("selection_bonus_awards").select("criterion_code, awarded").eq("season_id", seasonId).eq("user_id", userId),
+    scoredPromise,
+  ]);
+  const awards: AdminAward[] = (rows ?? []).map((a) => ({ userId, criterionCode: a.criterion_code, awarded: a.awarded }));
+  return { awards, scored };
 }
 
 /**

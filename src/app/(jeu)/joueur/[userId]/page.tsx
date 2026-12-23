@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
+import { BonusJoueur } from "@/components/bonus-joueur";
 import { CartonView } from "@/components/carton";
 import { PlayerJokersButton, type JokersLock } from "@/components/player-jokers";
 import { RANK_COLORS } from "@/components/ranking";
@@ -12,6 +13,7 @@ import { jokerDeadlines } from "@/lib/calendar";
 import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess, seasonFromParam } from "@/lib/data";
 import { parisDay, parisMoment } from "@/lib/dates";
 import { getAchievements } from "@/lib/game";
+import { getBonusDecisions, obtainedBonuses, seasonRefDate } from "@/lib/lists";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 
@@ -58,13 +60,14 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const deadline = jokerDeadlines(season).complicite;
   const checkLock = canSeeList && !me && !isAdmin && !(deadline && new Date(deadline) <= new Date());
 
-  const [{ data: rankRow }, carton, allJokers, unlocked, myJokers, ruleSet] = await Promise.all([
+  const [{ data: rankRow }, carton, allJokers, unlocked, myJokers, ruleSet, decisions] = await Promise.all([
     supabase.from("current_ranking").select("rank, total_points, deaths_count").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     canSeeList ? getCarton(season, userId) : Promise.resolve(null),
     canSeeList ? getPlayerJokers(season.id, userId) : Promise.resolve([] as PlayerJoker[]),
     getAchievements(season.id, userId),
     checkLock ? supabase.from("jokers").select("type").eq("season_id", season.id).eq("user_id", profile.id) : Promise.resolve({ data: [] as { type: JokerType }[] }),
     checkLock && season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+    canSeeList ? getBonusDecisions(season.id, userId) : Promise.resolve(null),
   ]);
   // Un Jeand'O ne s'affiche qu'au décès, même sur le profil de son auteur (il le retrouve dans « Mes jokers »)
   const jokers = allJokers.filter((j) => !j.secret);
@@ -79,6 +82,12 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
     if (!todo.every((t) => t.done >= t.total)) lock = { deadline: deadline ? parisMoment(deadline) : null, todo };
   }
   const items = carton?.items ?? [];
+  // Bonus acquis : une fois la liste validée seulement (avant, elle peut encore changer)
+  const listValidated = carton?.participant.status === "validated" || carton?.participant.status === "locked";
+  const bonuses =
+    carton?.rules && decisions && listValidated && items.length > 0
+      ? { ...obtainedBonuses(carton.rules, carton.candidates, carton.categories, seasonRefDate(season), decisions), cap: carton.rules.selectionCap }
+      : null;
   // Pas encore dans le classement : même règle que le calcul des points, seuls les morts de la saison comptent
   const deaths = rankRow?.deaths_count ?? seasonDeathsCount(items, parisDay(season.starts_at));
   const rank = rankRow?.rank ?? null;
@@ -141,6 +150,8 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
                 aside={<PlayerJokersButton pseudo={player.pseudo} me={me} viewerId={profile.id} jokers={jokers} lock={lock} />}
               />
             )}
+
+            {bonuses && <BonusJoueur items={bonuses.items} total={bonuses.total} cap={bonuses.capped ? bonuses.cap : null} />}
 
             {canSeeList && <SuccesJoueur unlocked={unlocked} me={me} />}
           </div>
