@@ -272,6 +272,11 @@ export function MaListe({
           <div className="d:hidden">{counter}</div>
           {banner}
           {!validated && countdown}
+          {!validated && editable && n < 20 && (
+            <Link href="/ma-liste/ajouter" className="btn btn-rose w-full">
+              + Ajouter un candidat
+            </Link>
+          )}
           <section
             ref={carton}
             aria-label={validated ? "Mon carton" : "Ma liste"}
@@ -322,11 +327,6 @@ export function MaListe({
                       />
                     ))}
                   </ol>
-                )}
-                {editable && n < 20 && (
-                  <Link href="/ma-liste/ajouter" className="flex min-h-14 items-center justify-center gap-2 border-t border-dashed border-[rgba(120,140,220,.4)] font-label text-sm uppercase tracking-[.08em] text-os hover:bg-[rgba(120,140,220,.08)]">
-                    <span className="font-titre text-2xl leading-none">+</span> Ajouter un candidat
-                  </Link>
                 )}
               </>
             )}
