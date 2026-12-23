@@ -131,7 +131,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Spare, Strike | Parmi les morts cités (sur au moins une liste), deux (Spare) ou trois (Strike) décès confirmés de la saison qui se suivent, tous sur la liste du joueur. Un mort que personne n'avait ne compte pas ; un mort cité par d'autres, entre deux, casse la série. Deux morts le même jour comptent comme qui se suivent |
 | EHPAD, Kamikaze | Âge moyen de toute la liste (Zombies compris) au début de la saison, comme la tuile « Âge moyen des listes » des Stats : plus de 80 ans / moins de 50 ans. Attribué une fois la liste validée |
 | Nécromancien | 3 candidats déjà morts avant la saison (Zombies) dans la liste. Attribué une fois la liste validée |
-| Éjaculateur précoce (code `faux_depart`) | Candidat mort avant la saison, dont le décès a été enregistré (Saisir un décès) après la validation de la liste. Pas de malus Zombie dans ce cas, et il ne compte pas pour Nécromancien. Une liste refusée puis revalidée après le décès redevient un cas de Zombie. Décidé par Rémy le 21 déc. |
+| Précoce (code `faux_depart`) | Candidat mort avant la saison, dont le décès a été enregistré (Saisir un décès) après la validation de la liste. Pas de malus Zombie dans ce cas, et il ne compte pas pour Nécromancien. Une liste refusée puis revalidée après le décès redevient un cas de Zombie. Décidé par Rémy le 21 déc. |
 | Bon anniversaire | Le candidat meurt le jour de son propre anniversaire (à ne pas confondre avec l'événement Envoie KDO, l'anniversaire du joueur) |
 | Tir groupé | Catégorie choisie par le joueur dans Ma liste, sinon celle de la fiche |
 | Cocorico | Binational : la nationalité retenue par le joueur ; sans choix, il compte s'il est aussi français |
@@ -186,7 +186,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'au 10 janvier avec la Complicité (premiers jokers, décidé par Rémy le 19 déc.) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |
-| Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort. Sauf Éjaculateur précoce (décès enregistré après la validation de la liste) : aucun malus |
+| Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort. Sauf Précoce (décès enregistré après la validation de la liste) : aucun malus |
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |

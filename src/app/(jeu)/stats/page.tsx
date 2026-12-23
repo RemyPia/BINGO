@@ -63,7 +63,7 @@ export default async function StatsPage() {
   const confirmed = (events ?? []) as unknown as { personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string } }[];
   const today = parisDay();
   const start = parisDay(season.starts_at);
-  // Seuls les morts de la saison comptent dans les chiffres ; un mort d'avant (Zombie, Éjaculateur précoce) n'est pas pour autant en vie
+  // Seuls les morts de la saison comptent dans les chiffres ; un mort d'avant (Zombie, Précoce) n'est pas pour autant en vie
   const deaths = confirmed.filter((e) => e.death_date >= start);
   const dead = new Set(deaths.map((e) => e.personality_id));
   const gone = new Set(confirmed.map((e) => e.personality_id));

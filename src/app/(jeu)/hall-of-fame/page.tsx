@@ -28,7 +28,7 @@ export default async function HallOfFamePage() {
       .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path)")
       .eq("season_id", season.id)
       .eq("status", "confirmed")
-      // Un mort d'avant la saison (Zombie, Éjaculateur précoce) n'a pas sa place dans les 12 mois
+      // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois
       .gte("death_date", parisDay(season.starts_at))
       .order("death_date", { ascending: false }),
     season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),

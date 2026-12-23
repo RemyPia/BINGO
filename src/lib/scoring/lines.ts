@@ -6,7 +6,7 @@ export const lineOf = (slot: number) => Math.floor((slot - 1) / COLUMNS);
 
 /**
  * Lignes complétées, dans l'ordre où elles le sont. `deaths` : décès de la saison, triés par date. `covered` : cases des
- * candidats morts avant la saison (Zombie, Éjaculateur précoce) ; elles comptent, mais une ligne se complète toujours
+ * candidats morts avant la saison (Zombie, Précoce) ; elles comptent, mais une ligne se complète toujours
  * par un décès de la saison : une ligne de morts d'avant la saison ne donne rien.
  */
 export function completedLines<T>(deaths: { slot?: number; date: string; item: T }[], covered: (number | undefined)[]) {

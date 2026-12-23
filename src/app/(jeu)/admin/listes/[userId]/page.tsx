@@ -101,7 +101,7 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
                   {created.length === 0 ? "Fiches complètes" : `${created.length} personnalité${created.length > 1 ? "s" : ""} créée${created.length > 1 ? "s" : ""} par le joueur à vérifier`}
                 </Check>
                 <Check ok={dead.length === 0} warn>
-                  {dead.length === 0 ? "Aucun candidat décédé" : `${dead.length} candidat${dead.length > 1 ? "s" : ""} déjà décédé${dead.length > 1 ? "s" : ""} (${zombies.length ? "malus Zombie" : "Éjaculateur précoce, sans malus"}, la liste reste valable)`}
+                  {dead.length === 0 ? "Aucun candidat décédé" : `${dead.length} candidat${dead.length > 1 ? "s" : ""} déjà décédé${dead.length > 1 ? "s" : ""} (${zombies.length ? "malus Zombie" : "Précoce, sans malus"}, la liste reste valable)`}
                 </Check>
                 <Check ok={insider.length <= 1}>{insider.length === 0 ? "Pas de délit d'initié" : `Délit d'initié : ${insider[0].name}`}</Check>
               </ul>
