@@ -1,9 +1,10 @@
-import { AgeHistogram, Big, CandidateRow, DaysStrip, Legend, ProjectionRow, Segments, Tile, Waffle, dec, pad } from "@/components/stats-dashboard";
+import { AgeHistogram, Big, DaysStrip, Legend, ProjectionRow, Segments, Tile, Waffle, dec, pad } from "@/components/stats-dashboard";
 import { FoldTile, TopTiles } from "@/components/stats-fold";
+import { TopCandidats } from "@/components/top-candidats";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { genderShares, nationalityCounts, type StatPerson } from "@/lib/candidate-stats";
-import { getProfiles } from "@/lib/carton";
-import { ageAt } from "@/lib/carton-types";
+import { getPickers, getProfiles } from "@/lib/carton";
+import { ageAt, type CandidateView } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { potential, seasonRefDate } from "@/lib/lists";
@@ -17,6 +18,7 @@ interface Alive {
   photo: string | null;
   age: number;
   count: number;
+  person: Person;
 }
 
 type Person = {
@@ -92,7 +94,7 @@ export default async function StatsPage() {
   const byPerson = new Map<string, Alive>();
   for (const r of rows) {
     if (gone.has(r.personality_id) || r.personalities.death_date) continue;
-    const c = byPerson.get(r.personality_id) ?? { id: r.personality_id, name: r.personalities.display_name, photo: r.personalities.photo_path, age: ageAt(r.personalities.birth_date, today), count: 0 };
+    const c = byPerson.get(r.personality_id) ?? { id: r.personality_id, name: r.personalities.display_name, photo: r.personalities.photo_path, age: ageAt(r.personalities.birth_date, today), count: 0, person: r.personalities };
     c.count++;
     byPerson.set(r.personality_id, c);
   }
@@ -101,8 +103,41 @@ export default async function StatsPage() {
   const youngest = [...alive].sort((a, b) => a.age - b.age).slice(0, 10);
   const cited = [...alive].sort((a, b) => b.count - a.count || b.age - a.age).slice(0, 10);
   const joueurs = (n: number) => `${n} joueur${n > 1 ? "s" : ""}`;
+
+  // Fiches des tops : mêmes infos que le panneau candidat d'un carton (page visible seulement une fois les listes révélées, ou par un admin)
+  const topIds = [...new Set([...oldest, ...youngest, ...cited].map((c) => c.id))];
+  const [{ data: details }, pickers] = await Promise.all([
+    topIds.length ? supabase.from("personalities").select("id, description, categories (name)").in("id", topIds) : Promise.resolve({ data: [] }),
+    getPickers([season.id], topIds),
+  ]);
+  const detail = new Map(((details ?? []) as unknown as { id: string; description: string | null; categories: { name: string } | null }[]).map((d) => [d.id, d]));
+  const fiche = (c: Alive): CandidateView => {
+    const pot = potential(rules, c.person.birth_date, refDate);
+    const chips = pickers.get(c.id)?.[season.id] ?? [];
+    return {
+      selectionId: c.id,
+      slot: 0,
+      personalityId: c.id,
+      name: c.name,
+      photo: c.photo,
+      categoryName: detail.get(c.id)?.categories?.name ?? null,
+      countries: (c.person.personality_nationalities ?? []).map((n) => n.country_code),
+      birthDate: c.person.birth_date,
+      sex: c.person.sex,
+      age: pot.age,
+      multiplier: pot.multiplier,
+      potential: pot.points,
+      description: detail.get(c.id)?.description ?? null,
+      isInsider: false,
+      jokers: [],
+      pickers: chips,
+      pickCount: chips.length,
+      dead: null,
+      deathIndex: -1,
+    };
+  };
   const list = (items: Alive[], sub: (c: Alive) => string, value: (c: Alive) => string) =>
-    items.length ? items.map((c, i) => <CandidateRow key={c.id} rank={i + 1} name={c.name} photo={c.photo} sub={sub(c)} value={value(c)} />) : <Empty>Aucun candidat.</Empty>;
+    items.length ? <TopCandidats items={items.map((c) => ({ c: fiche(c), sub: sub(c), value: value(c) }))} /> : <Empty>Aucun candidat.</Empty>;
 
   // Composition des listes : tous les candidats de la saison, morts compris
   const people = rows.map((r) => ({ id: r.personality_id, sex: r.personalities.sex, nationalities: (r.personalities.personality_nationalities ?? []).map((n) => n.country_code) }));

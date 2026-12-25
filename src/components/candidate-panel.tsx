@@ -39,7 +39,7 @@ export function PickerChips({ pickers, count, links = true }: { pickers: PlayerC
 }
 
 /** Pierre tombale grise avec médaillon photo N&B, nom gravé, années et âge. */
-export function PierreTombale({ name, photo, birthDate, deathDate, age, size = "md" }: { name: string; photo: string | null; birthDate: string; deathDate: string; age: number; size?: "md" | "lg" }) {
+export function PierreTombale({ name, photo, birthDate, deathDate, age, size = "md" }: { name: string; photo: string | null; birthDate: string | null; deathDate: string; age: number | null; size?: "md" | "lg" }) {
   const lg = size === "lg";
   const engrave = { color: "#3A3A42", textShadow: "0 1px 0 rgba(255,255,255,.28), 0 -1px 0 rgba(0,0,0,.35)" };
   return (
@@ -66,13 +66,56 @@ export function PierreTombale({ name, photo, birthDate, deathDate, age, size = "
           {name}
         </span>
         <span className={`whitespace-nowrap font-label tracking-[.04em] ${lg ? "text-sm" : "text-[13px]"}`} style={engrave}>
-          {birthDate.slice(0, 4)} – {deathDate.slice(0, 4)}
+          {birthDate?.slice(0, 4) ?? "?"} – {deathDate.slice(0, 4)}
         </span>
         <span className={`font-script ${lg ? "text-[17px]" : "text-[15px]"}`} style={engrave}>
-          {age} ans
+          {age === null ? "Âge inconnu" : `${age} ans`}
         </span>
       </div>
       <div className={lg ? "h-4 w-[266px]" : "h-3.5 w-[232px]"} style={{ background: "linear-gradient(#5E5E66, #3E3E46)", boxShadow: "0 6px 12px rgba(0,0,0,.6)" }} />
+    </div>
+  );
+}
+
+export interface DeadView {
+  name: string;
+  photo: string | null;
+  /** null : naissance inconnue (mort absent de la base). */
+  birthDate: string | null;
+  deathDate: string;
+  age: number | null;
+  description: string | null;
+  pickers: PlayerChip[];
+  pickCount?: number;
+  eventId: string | null;
+  /** Absent de la base : pas de page du décès, mais une page Wikipédia. */
+  wiki?: string;
+}
+
+/** Contenu du panneau d'un mort : même fiche depuis un carton et depuis le Hall of Fame. */
+export function DeadPanelContent({ d, actions }: { d: DeadView; actions?: ReactNode }) {
+  const tomb = { name: d.name, photo: d.photo, birthDate: d.birthDate, deathDate: d.deathDate, age: d.age };
+  return (
+    <div className="flex flex-col gap-3.5 pt-1 d:gap-[18px] d:pt-[18px]">
+      <div className="d:hidden">
+        <PierreTombale {...tomb} />
+      </div>
+      <div className="hidden d:block">
+        <PierreTombale {...tomb} size="lg" />
+      </div>
+      {d.description && <p className="text-sm leading-[1.45] text-[#C9C3B6] d:text-[15px] d:leading-[1.55]">{d.description}</p>}
+      <PickerChips pickers={d.pickers} count={d.pickCount} />
+      {actions}
+      {d.eventId && (
+        <Link href={`/deces/${d.eventId}`} className="btn btn-contour w-full">
+          Détail du décès
+        </Link>
+      )}
+      {d.wiki && (
+        <a href={d.wiki} target="_blank" rel="noreferrer" className="btn btn-contour w-full">
+          Voir sur Wikipédia
+        </a>
+      )}
     </div>
   );
 }
@@ -81,22 +124,10 @@ export function PierreTombale({ name, photo, birthDate, deathDate, age, size = "
 export function CandidatePanelContent({ c, actions, hidePickers = false }: { c: CandidateView; actions?: ReactNode; hidePickers?: boolean }) {
   if (c.dead) {
     return (
-      <div className="flex flex-col gap-3.5 pt-1 d:gap-[18px] d:pt-[18px]">
-        <div className="d:hidden">
-          <PierreTombale name={c.name} photo={c.photo} birthDate={c.birthDate} deathDate={c.dead.date} age={c.age} />
-        </div>
-        <div className="hidden d:block">
-          <PierreTombale name={c.name} photo={c.photo} birthDate={c.birthDate} deathDate={c.dead.date} age={c.age} size="lg" />
-        </div>
-        {c.description && <p className="text-sm leading-[1.45] text-[#C9C3B6] d:text-[15px] d:leading-[1.55]">{c.description}</p>}
-        {!hidePickers && <PickerChips pickers={c.pickers} count={c.pickCount} />}
-        {actions}
-        {c.dead.eventId && (
-          <Link href={`/deces/${c.dead.eventId}`} className="btn btn-contour w-full">
-            Détail du décès
-          </Link>
-        )}
-      </div>
+      <DeadPanelContent
+        d={{ name: c.name, photo: c.photo, birthDate: c.birthDate, deathDate: c.dead.date, age: c.age, description: c.description, pickers: hidePickers ? [] : c.pickers, pickCount: hidePickers ? 0 : c.pickCount, eventId: c.dead.eventId }}
+        actions={actions}
+      />
     );
   }
   const identity = [birthLong(c.birthDate, c.sex), countries(c.countries)].filter(Boolean).join(" · ");

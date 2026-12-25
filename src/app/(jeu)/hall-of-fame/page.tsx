@@ -1,7 +1,7 @@
 import { HallOfFame, HofSummary, type HofDeath } from "@/components/hall-of-fame";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
-import { latestRunId } from "@/lib/carton";
-import { ageAt } from "@/lib/carton-types";
+import { getPickers, latestRunId } from "@/lib/carton";
+import { ageAt, type PlayerChip } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
 import { VUES_CONNU } from "@/lib/options";
@@ -34,7 +34,7 @@ export default async function HallOfFamePage() {
   const [{ data: events }, ruleSet, runId, profile, { data: outside }, notorietes] = await Promise.all([
     supabase
       .from("events")
-      .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path)")
+      .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path, description)")
       .eq("season_id", season.id)
       .eq("status", "confirmed")
       // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois ni dans le bilan :
@@ -59,7 +59,7 @@ export default async function HallOfFamePage() {
       return {};
     }),
   ]);
-  const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
+  const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; description: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
   const [{ data: picks }, { data: scores }] = await Promise.all([
     ids.length ? readAll(() => supabase.from("selections").select("personality_id", { count: "exact" }).eq("season_id", season.id).order("id")) : Promise.resolve({ data: [] }),
@@ -67,6 +67,10 @@ export default async function HallOfFamePage() {
   ]);
   const pickCount = new Map<string, number>();
   for (const p of (picks ?? []) as { personality_id: string }[]) pickCount.set(p.personality_id, (pickCount.get(p.personality_id) ?? 0) + 1);
+  // Avant la révélation, un joueur ne lit que sa propre liste
+  const showPickers = profile.role === "admin" || (!!season.reveal_at && new Date(season.reveal_at) <= new Date());
+  // Fiche d'un mort : les joueurs qui l'avaient
+  const chips = showPickers ? await getPickers([season.id], ids.filter((id) => pickCount.has(id))) : new Map<string, Record<string, PlayerChip[]>>();
   const earned = new Map<string, number>();
   for (const s of (scores ?? []) as { event_id: string; points: number }[]) earned.set(s.event_id, (earned.get(s.event_id) ?? 0) + Number(s.points));
 
@@ -76,6 +80,9 @@ export default async function HallOfFamePage() {
       id: e.id,
       name: e.personalities.display_name,
       photo: e.personalities.photo_path,
+      birthDate: e.personalities.birth_date,
+      description: e.personalities.description,
+      chips: chips.get(e.personality_id)?.[season.id] ?? [],
       age: ageAt(e.personalities.birth_date, e.death_date),
       date: e.death_date,
       pickers,
@@ -94,6 +101,9 @@ export default async function HallOfFamePage() {
       wiki: `https://fr.wikipedia.org/wiki/${encodeURIComponent(w.title.replace(/ /g, "_"))}`,
       name: w.name,
       photo: null,
+      birthDate: w.birth_date,
+      description: null,
+      chips: [],
       age: w.birth_date ? ageAt(w.birth_date, w.death_date) : null,
       date: w.death_date,
       pickers: 0,
@@ -102,8 +112,6 @@ export default async function HallOfFamePage() {
   }
   const deaths = all.filter((d) => d.date >= start);
   const before = withDecember ? all.filter((d) => d.date < start) : undefined;
-  // Avant la révélation, un joueur ne lit que sa propre liste
-  const showPickers = profile.role === "admin" || (!!season.reveal_at && new Date(season.reveal_at) <= new Date());
   // Mois ouverts : jusqu'au mois en cours pour la saison de cette année, tous pour une saison passée
   const today = parisDay();
   const thisYear = Number(today.slice(0, 4));

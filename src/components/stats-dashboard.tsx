@@ -129,9 +129,9 @@ export const Legend = ({ items }: { items: { color: string; label: string }[] })
 );
 
 /** Ligne de top 10 : rang, stèle, nom, sous-titre, valeur. */
-export function CandidateRow({ rank, name, photo, sub, value }: { rank: number; name: string; photo: string | null; sub: string; value: string }) {
+export function CandidateRow({ rank, name, photo, sub, value, onOpen }: { rank: number; name: string; photo: string | null; sub: string; value: string; onOpen: () => void }) {
   return (
-    <div className="flex min-h-[46px] items-center gap-3 border-b border-[rgba(120,140,220,.14)] px-3.5 last:border-b-0">
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className="ligne-lien flex min-h-[46px] w-full cursor-pointer items-center gap-3 border-b border-[rgba(120,140,220,.14)] px-3.5 text-left last:border-b-0">
       <span className="w-5 shrink-0 font-mono text-[13px] text-[#8B90B8]">{pad(rank)}</span>
       <Stele photo={photo} name={name} w={30} h={35} />
       <span className="min-w-0 flex-1">
@@ -139,7 +139,7 @@ export function CandidateRow({ rank, name, photo, sub, value }: { rank: number; 
         <span className="block text-xs text-gris">{sub}</span>
       </span>
       <span className="whitespace-nowrap font-mono text-[13px] font-bold uppercase">{value}</span>
-    </div>
+    </button>
   );
 }
 

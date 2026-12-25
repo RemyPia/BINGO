@@ -1,16 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { DeadPanelContent } from "@/components/candidate-panel";
+import { Sheet } from "@/components/sheet";
 import { Stele } from "@/components/stele";
-import { fmtPts } from "@/lib/carton-types";
+import { fmtPts, type PlayerChip } from "@/lib/carton-types";
 
 export interface HofDeath {
   id: string;
   name: string;
   photo: string | null;
-  /** Absent de la base : pas de page du décès, le lien mène à Wikipédia. */
+  /** Absent de la base : pas de page du décès, la fiche mène à Wikipédia. */
   wiki?: string;
+  /** null : inconnue. */
+  birthDate: string | null;
+  description: string | null;
+  /** Joueurs qui l'avaient ; vide tant que les listes sont secrètes. */
+  chips: PlayerChip[];
   /** null : naissance inconnue. */
   age: number | null;
   /** AAAA-MM-JJ */
@@ -36,9 +42,9 @@ function GroupHead({ left, right, color }: { left: string; right: string; color:
   );
 }
 
-function CitedRow({ d }: { d: HofDeath }) {
+function CitedRow({ d, onOpen }: { d: HofDeath; onOpen: () => void }) {
   return (
-    <Link href={`/deces/${d.id}`} className="ligne-lien flex min-h-16 items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 last:border-b-0">
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className="ligne-lien flex min-h-16 w-full cursor-pointer items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-left last:border-b-0">
       <Stele photo={d.photo} name={d.name} dead w={40} h={47} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{d.name}</span>
@@ -50,13 +56,13 @@ function CitedRow({ d }: { d: HofDeath }) {
         <b className="font-titre text-2xl font-normal leading-none text-acide">+{fmtPts(d.points)}</b>
         <span className="font-label text-[11px] uppercase tracking-[.06em] text-gris">{plural(d.pickers, "joueur")}</span>
       </span>
-    </Link>
+    </button>
   );
 }
 
 /** `lost` : faux avant la saison, aucun point en jeu. */
-function LostRow({ d, lost = true }: { d: HofDeath; lost?: boolean }) {
-  const cls = "ligne-lien flex min-h-[50px] items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-[#C9C3B6] last:border-b-0";
+function LostRow({ d, lost = true, onOpen }: { d: HofDeath; lost?: boolean; onOpen: () => void }) {
+  const cls = "ligne-lien flex min-h-[50px] w-full cursor-pointer items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-left text-[#C9C3B6] last:border-b-0";
   const content = (
     <>
       <span className="min-w-0 flex-1">
@@ -71,21 +77,17 @@ function LostRow({ d, lost = true }: { d: HofDeath; lost?: boolean }) {
       )}
     </>
   );
-  return d.wiki ? (
-    <a href={d.wiki} target="_blank" rel="noreferrer" className={cls}>
+  return (
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className={cls}>
       {content}
-    </a>
-  ) : (
-    <Link href={`/deces/${d.id}`} className={cls}>
-      {content}
-    </Link>
+    </button>
   );
 }
 
 /** Mort en décembre, juste avant la saison : aucun point en jeu. */
-function BeforeRow({ d, showPickers }: { d: HofDeath; showPickers: boolean }) {
+function BeforeRow({ d, showPickers, onOpen }: { d: HofDeath; showPickers: boolean; onOpen: () => void }) {
   return (
-    <Link href={`/deces/${d.id}`} className="ligne-lien flex min-h-16 items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 last:border-b-0">
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className="ligne-lien flex min-h-16 w-full cursor-pointer items-center gap-3 border-b border-[rgba(120,140,220,.16)] px-3.5 text-left last:border-b-0">
       <Stele photo={d.photo} name={d.name} dead w={40} h={47} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{d.name}</span>
@@ -94,7 +96,7 @@ function BeforeRow({ d, showPickers }: { d: HofDeath; showPickers: boolean }) {
         </span>
       </span>
       {showPickers && d.pickers > 0 && <span className="label shrink-0 text-[13px]">{plural(d.pickers, "joueur")}</span>}
-    </Link>
+    </button>
   );
 }
 
@@ -139,6 +141,7 @@ export function HallOfFame({
   initial: number;
 }) {
   const [month, setMonth] = useState(initial);
+  const [open, setOpen] = useState<HofDeath | null>(null);
   const isBefore = month === -1;
   const name = MONTHS[isBefore ? 11 : month];
   const list = (isBefore ? (before ?? []) : deaths.filter((d) => Number(d.date.slice(5, 7)) - 1 === month)).toSorted(
@@ -196,7 +199,7 @@ export function HallOfFame({
           <section>
             <GroupHead left="Avant la saison" right="Aucun point" color="#A39E92" />
             <div className="glass d:grid d:grid-cols-2">
-              {list.map((d) => (d.wiki ? <LostRow key={d.id} d={d} lost={false} /> : <BeforeRow key={d.id} d={d} showPickers={showPickers} />))}
+              {list.map((d) => (d.wiki ? <LostRow key={d.id} d={d} lost={false} onOpen={() => setOpen(d)} /> : <BeforeRow key={d.id} d={d} showPickers={showPickers} onOpen={() => setOpen(d)} />))}
             </div>
           </section>
         ) : (
@@ -206,7 +209,7 @@ export function HallOfFame({
                 <GroupHead left={`Cités · ${won.length}`} right={`+${fmtPts(won.reduce((s, d) => s + d.points, 0))} pts`} color="#6CFF4F" />
                 <div className="glass">
                   {won.map((d) => (
-                    <CitedRow key={d.id} d={d} />
+                    <CitedRow key={d.id} d={d} onOpen={() => setOpen(d)} />
                   ))}
                 </div>
               </section>
@@ -216,7 +219,7 @@ export function HallOfFame({
                 <GroupHead left={`Personne ne l'avait · ${missed.length}`} right={`${fmtPts(missed.reduce((s, d) => s + d.points, 0))} pts perdus`} color="#FF8FC8" />
                 <div className="border border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.42)]">
                   {missed.map((d) => (
-                    <LostRow key={d.id} d={d} />
+                    <LostRow key={d.id} d={d} onOpen={() => setOpen(d)} />
                   ))}
                 </div>
               </section>
@@ -224,6 +227,14 @@ export function HallOfFame({
           </div>
         )}
       </section>
+
+      <Sheet open={!!open} onClose={() => setOpen(null)} label={open?.name ?? "Candidat"}>
+        {open && (
+          <DeadPanelContent
+            d={{ name: open.name, photo: open.photo, birthDate: open.birthDate, deathDate: open.date, age: open.age, description: open.description, pickers: open.chips, eventId: open.wiki ? null : open.id, wiki: open.wiki }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }
