@@ -6,12 +6,21 @@ import { getStore } from "@netlify/blobs";
 export type Notorietes = Record<string, number>;
 
 const CLE = "morts";
-const store = () => getStore({ name: "notoriete-morts", consistency: "strong" });
+const store = () => getStore("notoriete-morts");
 
-export async function lireNotorietes(): Promise<Notorietes> {
-  return ((await store().get(CLE, { type: "json" })) as Notorietes | null) ?? {};
+/** Le module de Netlify réessaie 5 fois, 5 s à chaque fois, avant d'abandonner : sans limite, la page tournait dans le vide. */
+function limite<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const trop = new Promise<never>((_, non) => {
+    t = setTimeout(() => non(new Error(`stockage Netlify muet après ${ms} ms`)), ms);
+  });
+  return Promise.race([p, trop]).finally(() => clearTimeout(t));
+}
+
+export async function lireNotorietes(ms = 1500): Promise<Notorietes> {
+  return ((await limite(store().get(CLE, { type: "json" }), ms)) as Notorietes | null) ?? {};
 }
 
 export async function ecrireNotorietes(n: Notorietes): Promise<void> {
-  await store().setJSON(CLE, n);
+  await limite(store().setJSON(CLE, n), 10_000);
 }

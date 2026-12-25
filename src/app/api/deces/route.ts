@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     // la mesure est retentée au passage suivant
     let measured = 0;
     try {
-      const connues = await lireNotorietes();
+      const connues = await lireNotorietes(10_000);
       const reste = [...byId.keys()].filter((id) => !(id in connues)).slice(0, PAR_PASSAGE);
       const fiches = await entites(reste);
       const vues = await notoriete(
