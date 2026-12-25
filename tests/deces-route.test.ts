@@ -4,6 +4,9 @@ const rpc = vi.fn();
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/supabase/env", () => ({ SUPABASE_URL: "http://x", SUPABASE_KEY: "k" }));
 
+const blobs = { get: vi.fn(), setJSON: vi.fn() };
+vi.mock("@netlify/blobs", () => ({ getStore: () => blobs }));
+
 const { POST } = await import("@/app/api/deces/route");
 const { config } = await import("@/proxy");
 const call = (secret: string) => POST(new Request("https://bingo.test/api/deces", { method: "POST", headers: { authorization: `Bearer ${secret}` } }));
@@ -15,6 +18,8 @@ const humain = (label: string, death: string) => ({ labels: { fr: { value: label
 beforeEach(() => {
   vi.stubEnv("PUSH_SECRET", "s3cret");
   rpc.mockReset();
+  blobs.get.mockReset().mockResolvedValue({ Q1: 20 });
+  blobs.setJSON.mockReset();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {
@@ -42,13 +47,13 @@ afterEach(() => {
 });
 
 it("lit la catégorie du mois en entier et donne les morts à la base", async () => {
-  const data: Record<string, unknown> = { deaths_unseen: ["Q1", "Q2"], record_deaths: 1, deaths_unmeasured: [{ wikidata_id: "Q2", title: "Inconnue", death_date: "2026-12-21" }] };
+  const data: Record<string, unknown> = { deaths_unseen: ["Q1", "Q2"], record_deaths: 1 };
   rpc.mockImplementation(async (name: string) => ({ data: data[name] ?? null, error: null }));
   const res = await call("s3cret");
   expect(await res.json()).toEqual({ examined: 2, to_confirm: 1, measured: 1 });
-  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths", "deaths_unmeasured", "record_death_views"]);
+  expect(rpc.mock.calls.map((c) => c[0])).toEqual(["deaths_unseen", "record_deaths"]);
   // La ruée du jour de la mort ne compte pas : 50 par jour, ramenés à 60 jours
-  expect(rpc.mock.calls[3][1].p_rows).toEqual([{ wikidata_id: "Q2", views: 3000 }]);
+  expect(blobs.setJSON).toHaveBeenCalledWith("morts", { Q1: 20, Q2: 3000 });
   expect(rpc.mock.calls[1][1].p_rows.map((r: { title: string; name: string; death_date: string }) => [r.title, r.name, r.death_date])).toEqual([
     ["Connu (acteur)", "Connu", "2026-12-21"],
     ["Inconnue", "Inconnue", "2026-12-21"],
@@ -59,4 +64,12 @@ it("refuse sans le secret, et passe sans connexion", async () => {
   expect((await call("faux")).status).toBe(403);
   expect(rpc).not.toHaveBeenCalled();
   expect(new RegExp(`^${config.matcher[0]}$`).test("/api/deces")).toBe(false);
+});
+
+it("stockage en panne : les décès sont enregistrés quand même, et rien n'est écrasé", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  blobs.get.mockRejectedValue(new Error("panne"));
+  rpc.mockImplementation(async (name: string) => ({ data: name === "record_deaths" ? 1 : ["Q1", "Q2"], error: null }));
+  expect(await (await call("s3cret")).json()).toEqual({ examined: 2, to_confirm: 1, measured: 0 });
+  expect(blobs.setJSON).not.toHaveBeenCalled();
 });

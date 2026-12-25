@@ -107,16 +107,3 @@ it("refuse sans le secret, et la tâche appelle la bonne route", async () => {
   expect((await db.query(`select url from net.calls`)).rows).toEqual([{ url: "https://bingo.test/api/deces" }]);
   expect((await db.query(`select push_message('admin_death', '{"event_id":"e","name":"X","players":2}')->>'body' b`)).rows).toEqual([{ b: "Décès à confirmer : X, dans 2 listes." }]);
 }, 60_000);
-
-it("notoriété des absents de la base : à mesurer une seule fois, lisible par les joueurs", async () => {
-  const { db, day, mort, record } = await setup();
-  await record([mort("Q8", "Star Oubliee", "1940-01-01", await day(2)), mort("Q9", "Obscur Inconnu", null, await day(1))]);
-  const todo = async () => (await db.query<{ t: { wikidata_id: string }[] }>(`select deaths_unmeasured('s3cret') t`)).rows[0].t;
-  expect((await todo()).map((m) => m.wikidata_id)).toEqual(["Q8", "Q9"]);
-  await db.query(`select record_death_views('s3cret', $1)`, [JSON.stringify([{ wikidata_id: "Q8", views: 20000 }, { wikidata_id: "Q9", views: 12 }])]);
-  expect(await todo()).toEqual([]);
-  await expect(db.query(`select deaths_unmeasured('faux')`)).rejects.toThrow("forbidden");
-  await expect(db.query(`select record_death_views('faux', '[]')`)).rejects.toThrow("forbidden");
-  await asUser(db, JOUEUR);
-  expect((await db.query(`select wikidata_id from death_watch where state = 'outside' and views >= 1000`)).rows).toEqual([{ wikidata_id: "Q8" }]);
-}, 60_000);

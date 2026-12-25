@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { parisDay } from "@/lib/dates";
 import { categories, entites, lireMort, notoriete, pagesDuMois, PAR_PASSAGE, type AMesurer, type Mort } from "@/lib/disparitions";
+import { ecrireNotorietes, lireNotorietes } from "@/lib/notoriete-morts";
 import { authorized } from "@/lib/route-secret";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
@@ -38,12 +39,21 @@ export async function POST(request: Request) {
       to_confirm = await rpc<number>("record_deaths", { p_rows: morts });
     }
 
-    // Absents de la base : le Hall of Fame n'affiche que les plus connus. Une panne ici ne perd aucun décès, la mesure
-    // est retentée au passage suivant
+    // Le Hall of Fame n'affiche un mort absent de la base que s'il était assez connu. Une panne ici ne perd aucun décès :
+    // la mesure est retentée au passage suivant
     let measured = 0;
     try {
-      const vues = await notoriete(await rpc<AMesurer[]>("deaths_unmeasured", {}));
-      if (vues.length) await rpc("record_death_views", { p_rows: vues });
+      const connues = await lireNotorietes();
+      const reste = [...byId.keys()].filter((id) => !(id in connues)).slice(0, PAR_PASSAGE);
+      const fiches = await entites(reste);
+      const vues = await notoriete(
+        reste.flatMap((id): AMesurer[] => {
+          const e = fiches.get(id);
+          const m = e && lireMort(byId.get(id)!, e);
+          return m?.death_date ? [{ wikidata_id: id, title: m.title, death_date: m.death_date }] : [];
+        }),
+      );
+      if (vues.length) await ecrireNotorietes({ ...connues, ...Object.fromEntries(vues.map((v) => [v.wikidata_id, v.views])) });
       measured = vues.length;
     } catch (error) {
       console.error("notoriété des morts :", error);

@@ -7,6 +7,7 @@ import { parisDay } from "@/lib/dates";
 import { VUES_CONNU } from "@/lib/options";
 import { potential } from "@/lib/lists";
 import { normalizeName } from "@/lib/names";
+import { lireNotorietes, type Notorietes } from "@/lib/notoriete-morts";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,7 +31,7 @@ export default async function HallOfFamePage() {
   const start = parisDay(season.starts_at);
   const withDecember = season.year === FIRST_SEASON;
   const since = withDecember ? `${season.year - 1}-12-01` : start;
-  const [{ data: events }, ruleSet, runId, profile, { data: outside }] = await Promise.all([
+  const [{ data: events }, ruleSet, runId, profile, { data: outside }, notorietes] = await Promise.all([
     supabase
       .from("events")
       .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path)")
@@ -49,12 +50,14 @@ export default async function HallOfFamePage() {
         .from("death_watch")
         .select("wikidata_id, title, name, birth_date, death_date", { count: "exact" })
         .eq("state", "outside")
-        // Seulement ceux que l'on connaît un peu en France ; pas encore mesuré = pas affiché
-        .gte("views", VUES_CONNU)
         .gte("death_date", since)
         .lte("death_date", parisDay(season.ends_at))
         .order("wikidata_id"),
     ),
+    lireNotorietes().catch((error): Notorietes => {
+      console.error("notoriété des morts :", error);
+      return {};
+    }),
   ]);
   const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
@@ -83,6 +86,8 @@ export default async function HallOfFamePage() {
   const same = (name: string, date: string) => `${normalizeName(name)}|${date}`;
   const known = new Set(all.map((d) => same(d.name, d.date)));
   for (const w of outside as { wikidata_id: string; title: string; name: string; birth_date: string | null; death_date: string }[]) {
+    // Seulement les gens assez connus en France ; pas encore mesuré = pas affiché
+    if ((notorietes[w.wikidata_id] ?? 0) < VUES_CONNU) continue;
     if (known.has(same(w.name, w.death_date))) continue;
     all.push({
       id: w.wikidata_id,
