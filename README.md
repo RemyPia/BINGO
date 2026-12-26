@@ -183,6 +183,10 @@ Probabilités de décès : `src/lib/mortality.ts`, quotients de mortalité par �
 
 Pas de maximum dans l'appli. Supabase renvoie 1 000 lignes au plus par lecture, sans prévenir, et refuse les adresses trop longues. Toute lecture qui grandit avec le nombre de joueurs (listes, jokers, scores, votes) passe donc par `readAll` ou `readByIds` (`src/lib/supabase/read-all.ts`). Si une partie des listes est illisible, le calcul des points s'arrête et garde le classement précédent. Test : `tests/cent-joueurs.test.ts`.
 
+### Stats et Hall of Fame : lectures gardées une minute
+
+Une fois les listes révélées, les données communes de ces deux pages passent par `lecturePartagee` (`src/lib/lecture-partagee.ts`) : une minute en mémoire, et dans Netlify Blobs (`lectures-partagees`) pour les partager entre serveurs. C'est une visite qui déclenche la lecture ; sans visiteur, la base n'est pas lue. Un décès confirmé peut donc apparaître avec une minute de retard sur ces deux pages. Avant la révélation (et 30 s après), jamais de partage : les droits de chacun s'appliquent. Si le stockage ne répond pas en 0,6 s, la page lit la base directement. Ne jamais y mettre une donnée propre au joueur connecté. Forme des données changée : augmenter `VERSION`. Test : `tests/lecture-partagee.test.ts`.
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

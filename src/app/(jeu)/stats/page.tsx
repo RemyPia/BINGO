@@ -7,6 +7,7 @@ import { getPickers, getProfiles } from "@/lib/carton";
 import { ageAt, type CandidateView } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRanking, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
+import { lecturePartagee } from "@/lib/lecture-partagee";
 import { potential, seasonRefDate } from "@/lib/lists";
 import { ageHistogram, alpha3, daysBetween, deathStreak, listAverageAges, mean, projectRanking } from "@/lib/stats-dashboard";
 import { readAll } from "@/lib/supabase/read-all";
@@ -49,18 +50,25 @@ export default async function StatsPage() {
     );
   }
   const supabase = await createClient();
-  const [{ data: sels }, { data: events }, ranking, ruleSet] = await Promise.all([
-    readAll(() =>
-      supabase
-        .from("selections")
-        .select("id, user_id, personality_id, personalities (display_name, birth_date, death_date, photo_path, sex, personality_nationalities (country_code))", { count: "exact" })
-        .eq("season_id", season.id)
-        .order("id"),
-    ),
-    supabase.from("events").select("personality_id, death_date, personalities (display_name, birth_date)").eq("season_id", season.id).eq("status", "confirmed"),
-    getRanking(season.id),
-    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
-  ]);
+  // Les mêmes pour tous : gardées une minute une fois les listes révélées
+  const {
+    valeur: { sels, events, ranking, ruleSet },
+    lu,
+  } = await lecturePartagee("stats", season, async () => {
+    const [s, e, ranking, ruleSet] = await Promise.all([
+      readAll(() =>
+        supabase
+          .from("selections")
+          .select("id, user_id, personality_id, personalities (display_name, birth_date, death_date, photo_path, sex, personality_nationalities (country_code))", { count: "exact" })
+          .eq("season_id", season.id)
+          .order("id"),
+      ),
+      supabase.from("events").select("personality_id, death_date, personalities (display_name, birth_date)").eq("season_id", season.id).eq("status", "confirmed"),
+      getRanking(season.id),
+      season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+    ]);
+    return { valeur: { sels: s.data, events: e.data, ranking, ruleSet }, complet: !s.error && !e.error && ranking.length > 0 && (!!ruleSet || !season.rule_set_id) };
+  });
   const rows = sels as unknown as { id: string; user_id: string; personality_id: string; personalities: Person }[];
   const confirmed = (events ?? []) as unknown as { personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string } }[];
   const today = parisDay();
@@ -166,7 +174,7 @@ export default async function StatsPage() {
   const maxProj = Math.max(1, ...projection.map((p) => p.projected));
   const arrow = (d: number) => (d > 0 ? ` ▲${d}` : d < 0 ? ` ▼${-d}` : "");
 
-  const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(lu));
 
   return (
     <Page>

@@ -4,6 +4,7 @@ import { getPickers, latestRunId } from "@/lib/carton";
 import { ageAt, type PlayerChip } from "@/lib/carton-types";
 import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess } from "@/lib/data";
 import { parisDay } from "@/lib/dates";
+import { lecturePartagee } from "@/lib/lecture-partagee";
 import { VUES_CONNU } from "@/lib/options";
 import { potential } from "@/lib/lists";
 import { normalizeName } from "@/lib/names";
@@ -31,29 +32,47 @@ export default async function HallOfFamePage() {
   const start = parisDay(season.starts_at);
   const withDecember = season.year === FIRST_SEASON;
   const since = withDecember ? `${season.year - 1}-12-01` : start;
-  const [{ data: events }, ruleSet, runId, profile, { data: outside }, notorietes] = await Promise.all([
-    supabase
-      .from("events")
-      .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path, description)")
-      .eq("season_id", season.id)
-      .eq("status", "confirmed")
-      // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois ni dans le bilan :
-      // seuls ceux de décembre 2026 ont leur case, à part
-      .gte("death_date", since)
-      .order("death_date", { ascending: false }),
-    season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
-    latestRunId(season.id),
-    getCurrentProfile(),
-    // Morts absents de la base (Wikipédia) : ils ne comptent qu'ici, jamais dans les points ni les stats
-    readAll(() =>
+  // Les mêmes pour tous : gardées une minute une fois les listes révélées
+  const lireCommun = async () => {
+    const [events, ruleSet, runId, outside] = await Promise.all([
       supabase
-        .from("death_watch")
-        .select("wikidata_id, title, name, birth_date, death_date", { count: "exact" })
-        .eq("state", "outside")
+        .from("events")
+        .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path, description)")
+        .eq("season_id", season.id)
+        .eq("status", "confirmed")
+        // Un mort d'avant la saison (Zombie, Précoce) n'a pas sa place dans les 12 mois ni dans le bilan :
+        // seuls ceux de décembre 2026 ont leur case, à part
         .gte("death_date", since)
-        .lte("death_date", parisDay(season.ends_at))
-        .order("wikidata_id"),
-    ),
+        .order("death_date", { ascending: false }),
+      season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
+      latestRunId(season.id),
+      // Morts absents de la base (Wikipédia) : ils ne comptent qu'ici, jamais dans les points ni les stats
+      readAll(() =>
+        supabase
+          .from("death_watch")
+          .select("wikidata_id, title, name, birth_date, death_date", { count: "exact" })
+          .eq("state", "outside")
+          .gte("death_date", since)
+          .lte("death_date", parisDay(season.ends_at))
+          .order("wikidata_id"),
+      ),
+    ]);
+    const [picks, scores] = await Promise.all([
+      events.data?.length ? readAll(() => supabase.from("selections").select("personality_id", { count: "exact" }).eq("season_id", season.id).order("id")) : null,
+      runId && events.data?.length ? readAll(() => supabase.from("scores").select("event_id, points", { count: "exact" }).eq("score_run_id", runId).eq("kind", "death").order("id")) : null,
+    ]);
+    const complet = !events.error && !outside.error && !picks?.error && !scores?.error && (!!ruleSet || !season.rule_set_id);
+    return { valeur: { events: events.data, ruleSet, outside: outside.data, picks: picks?.data ?? [], scores: scores?.data ?? [] }, complet };
+  };
+  const [
+    {
+      valeur: { events, ruleSet, outside, picks, scores },
+    },
+    profile,
+    notorietes,
+  ] = await Promise.all([
+    lecturePartagee("hall-of-fame", season, lireCommun),
+    getCurrentProfile(),
     lireNotorietes().catch((error): Notorietes => {
       console.error("notoriété des morts :", error);
       return {};
@@ -61,18 +80,14 @@ export default async function HallOfFamePage() {
   ]);
   const evs = (events ?? []) as unknown as { id: string; personality_id: string; death_date: string; personalities: { display_name: string; birth_date: string; photo_path: string | null; description: string | null } }[];
   const ids = evs.map((e) => e.personality_id);
-  const [{ data: picks }, { data: scores }] = await Promise.all([
-    ids.length ? readAll(() => supabase.from("selections").select("personality_id", { count: "exact" }).eq("season_id", season.id).order("id")) : Promise.resolve({ data: [] }),
-    runId && evs.length ? readAll(() => supabase.from("scores").select("event_id, points", { count: "exact" }).eq("score_run_id", runId).eq("kind", "death").order("id")) : Promise.resolve({ data: [] }),
-  ]);
   const pickCount = new Map<string, number>();
-  for (const p of (picks ?? []) as { personality_id: string }[]) pickCount.set(p.personality_id, (pickCount.get(p.personality_id) ?? 0) + 1);
+  for (const p of picks as { personality_id: string }[]) pickCount.set(p.personality_id, (pickCount.get(p.personality_id) ?? 0) + 1);
   // Avant la révélation, un joueur ne lit que sa propre liste
   const showPickers = profile.role === "admin" || (!!season.reveal_at && new Date(season.reveal_at) <= new Date());
   // Fiche d'un mort : les joueurs qui l'avaient
   const chips = showPickers ? await getPickers([season.id], ids.filter((id) => pickCount.has(id))) : new Map<string, Record<string, PlayerChip[]>>();
   const earned = new Map<string, number>();
-  for (const s of (scores ?? []) as { event_id: string; points: number }[]) earned.set(s.event_id, (earned.get(s.event_id) ?? 0) + Number(s.points));
+  for (const s of scores as { event_id: string; points: number }[]) earned.set(s.event_id, (earned.get(s.event_id) ?? 0) + Number(s.points));
 
   const all: HofDeath[] = evs.map((e) => {
     const pickers = pickCount.get(e.personality_id) ?? 0;
