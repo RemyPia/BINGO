@@ -199,6 +199,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 |---|---|
 | Combinaison des multiplicateurs | Multiplier (réglable) |
 | Pas naturel + Déloyal | Seul le plus favorable compte |
+| L'évidence même | ×0,6 à partir de 2 listes (décidé par Rémy le 26 déc., avant : ×0,5), migration `20261226000001_evidence_06.sql` |
 | L'évidence même + Normie | Ne se cumulent pas : à partir de 10 listes, Normie (×0,3) remplace L'évidence même (décidé par Rémy le 20 déc., avant : cumul ×0,15) |
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |

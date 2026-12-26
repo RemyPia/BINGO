@@ -50,7 +50,7 @@ export const DEFAULT_RULE_SET: RuleSet = {
     circumstance("darwin_award", "David Carradine", 3),
     circumstance("hubris", "Hubris", 5),
     circumstance("trou_secu", "Trou de la sécu", 0.8, "aging"),
-    { ...circumstance("evidence", "L'évidence même", 0.5), source: "auto_shared", params: { min: 2 } },
+    { ...circumstance("evidence", "L'évidence même", 0.6), source: "auto_shared", params: { min: 2 } },
     { ...circumstance("normie", "Normie", 0.3), source: "auto_shared", params: { min: 10 } },
     circumstance("injection_letale", "Injection létale", 0),
   ],

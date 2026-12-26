@@ -169,8 +169,8 @@ describe("L'évidence même", () => {
         events: [death("p", "2027-05-01")],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(5);
-    expect(deathPoints(r, "tonton")).toBe(5);
+    expect(deathPoints(r, "zoe")).toBe(6);
+    expect(deathPoints(r, "tonton")).toBe(6);
   });
 
   it("une personnalité choisie par tous meurt : tout le monde marque, à égalité", () => {
@@ -183,7 +183,7 @@ describe("L'évidence même", () => {
         events: [death("p", "2027-05-01")],
       }),
     );
-    expect(r.rankings.every((row) => row.totalPoints === 15 && row.rank === 1)).toBe(true);
+    expect(r.rankings.every((row) => row.totalPoints === 18 && row.rank === 1)).toBe(true);
   });
 });
 
@@ -239,8 +239,8 @@ describe("jokers", () => {
       }),
     );
     expect(deathPoints(r, "zoe")).toBe(0);
-    expect(deathPoints(r, "tonton")).toBe(5);
-    expect(deathPoints(r, "corbillard")).toBe(5);
+    expect(deathPoints(r, "tonton")).toBe(6);
+    expect(deathPoints(r, "corbillard")).toBe(6);
   });
 });
 
@@ -267,8 +267,8 @@ describe("Cheh", () => {
   it("plusieurs joueurs ont le candidat : ×2 pour chacun, sans le +1", () => {
     const base = input(3, 1);
     const r = computeScores({ ...base, selections: [sel("s", "a", "p"), sel("t", "b", "p")] });
-    // 10 × 2 (Cheh) × 0,5 (L'évidence même)
-    expect(["a", "b", "c", "d"].map((u) => total(r, u))).toEqual([10, 10, 1, 1]);
+    // 10 × 2 (Cheh) × 0,6 (L'évidence même)
+    expect(["a", "b", "c", "d"].map((u) => total(r, u))).toEqual([12, 12, 1, 1]);
   });
 
   it("en mode « l'admin coche », seule la case compte", () => {
@@ -398,7 +398,7 @@ describe("points de mort 2027", () => {
       const r = computeScores(baseInput({ participants: players, personalities: [person("p", "1960-01-01")], selections: players.map((u) => sel(`s-${u}`, u, "p")), events: [death("p", "2027-05-01")] }));
       return deathPoints(r, "j0");
     };
-    expect(at(9)).toBe(5);
+    expect(at(9)).toBe(6);
     expect(at(10)).toBe(3); // 10 × 0,3 (Normie seul)
   });
 
@@ -410,8 +410,8 @@ describe("points de mort 2027", () => {
         events: [death("pere", "2027-02-01"), death("fils", "2027-03-01", { modifierCodes: ["en_famille"], relativeEventId: "e-pere" })],
       }),
     );
-    expect(deathPoints(r, "zoe")).toBe(10 + 25); // 10 × 5 × 0,5 (L'évidence même)
-    expect(deathPoints(r, "tonton")).toBe(5);
+    expect(deathPoints(r, "zoe")).toBe(10 + 30); // 10 × 5 × 0,6 (L'évidence même)
+    expect(deathPoints(r, "tonton")).toBe(6);
   });
 });
 
