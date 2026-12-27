@@ -7,7 +7,7 @@ import { Stele } from "@/components/stele";
 import type { PlayerJoker } from "@/lib/carton";
 import { fmtPts, JOKER_LABEL, type JokerType } from "@/lib/carton-types";
 import { parisDay, parisLabel } from "@/lib/dates";
-import { playJoker } from "./actions";
+import { changeJoker, playJoker } from "./actions";
 
 export interface Option {
   id: string;
@@ -88,16 +88,31 @@ export function JokerCards({
   const [error, setError] = useState<Partial<Record<JokerType, string>>>({});
   const [form, setForm] = useState<Record<string, string>>({});
   const [now] = useState(() => Date.now());
+  /** Joker posé en cours de modification : un seul à la fois. */
+  const [editing, setEditing] = useState<string | null>(null);
   const set = (patch: Record<string, string>) => setForm((f) => ({ ...f, ...patch }));
   const submit = (type: JokerType) =>
     start(async () => {
-      const res = await playJoker(type, form[`${type}-c`], form[`${type}-d`]);
+      const current = played.find((j) => j.id === editing && j.type === type);
+      const res = current
+        ? await changeJoker(current.id, type, form[`${type}-c`], form[`${type}-d`])
+        : await playJoker(type, form[`${type}-c`], form[`${type}-d`]);
       setError((e) => ({ ...e, [type]: res.error }));
       if (!res.error) {
-        set({ [`${type}-c`]: "", [`${type}-p`]: "", [`${type}-d`]: "" });
+        clear(type);
+        if (current) setEditing(null);
         router.refresh();
       }
     });
+  const clear = (type: JokerType) => {
+    set({ [`${type}-c`]: "", [`${type}-p`]: "", [`${type}-d`]: "" });
+    setError((e) => ({ ...e, [type]: undefined }));
+  };
+  const edit = (j: PlayerJoker) => {
+    setEditing(j.id);
+    clear(j.type);
+    set({ [`${j.type}-c`]: j.selectionId, [`${j.type}-p`]: j.targetPlayerId ?? "", [`${j.type}-d`]: j.predictedDate ?? "" });
+  };
   const today = parisDay();
   const pts = (n: number) => `${n > 0 ? "+" : ""}${fmtPts(n)}`;
 
@@ -113,9 +128,21 @@ export function JokerCards({
         <span className="block text-[15px] font-bold">{j.name}</span>
         <span className="text-[13px] text-gris">{detail(j)}</span>
       </span>
+      {canEdit(j) && (
+        <button type="button" className="min-h-11 shrink-0 border border-rose bg-[rgba(255,63,164,.12)] px-3 font-titre text-base uppercase tracking-[.04em] text-rose" disabled={pending} onClick={() => edit(j)}>
+          Modifier
+        </button>
+      )}
     </div>
   );
   const isClosed = (t: JokerType) => !!deadlines[t] && new Date(deadlines[t]!).getTime() < now;
+  // Modifiable jusqu'à l'échéance, sauf si le pari est déjà joué (la base le revérifie)
+  const canEdit = (j: PlayerJoker) =>
+    !isClosed(j.type) &&
+    !(j.type === "jeando" && jeandoOpensAt) &&
+    !j.deathDate &&
+    !(j.type === "countdown" && !!j.predictedDate && j.predictedDate <= today) &&
+    (j.type === "countdown" || j.type === "creve" || targets.length > 0);
   const select = (label: string, key: string, options: { id: string; label: string }[], disabled: boolean, also: Record<string, string> = {}) => (
     <label className="flex min-w-0 flex-1 flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]">
       {label}
@@ -136,6 +163,7 @@ export function JokerCards({
     const notOpen = type === "jeando" && !!jeandoOpensAt;
     const disabled = isClosed(type) || notOpen;
     const full = mine.length >= max;
+    const current = mine.find((j) => j.id === editing);
     const d = deadlines[type];
     const badge = full ? (
       <Tag tone="acide">{onOwn ? "Posé ✓" : "Joué ✓"}</Tag>
@@ -153,15 +181,15 @@ export function JokerCards({
     ) : null;
     // Jeand'O : 3 au maximum par liste, jamais sur une Complicité ni un Crève, salaud.e !
     const players =
-      type === "jeando" ? targets.filter((t) => !fullLists.includes(t.id) && t.candidates.some((c) => !shielded.includes(c.id))) : targets;
+      type === "jeando" ? targets.filter((t) => (!fullLists.includes(t.id) || t.id === current?.targetPlayerId) && t.candidates.some((c) => !shielded.includes(c.id))) : targets;
     const player = players.find((t) => t.id === form[`${type}-p`]);
     const choices = (player?.candidates ?? []).filter((c) => type !== "jeando" || !shielded.includes(c.id));
     const ready = !!form[`${type}-c`] && (type !== "countdown" || !!form[`${type}-d`]);
     return (
       <Card type={type} badge={badge}>
         <p className={`text-sm leading-[1.4] d:block d:text-[15px] d:leading-normal d:text-[#C9C3B6] ${full ? "hidden" : ""}`}>{TEXTS[type]}</p>
-        {mine.map(playedCard)}
-        {!full &&
+        {mine.filter((j) => j !== current).map(playedCard)}
+        {(!full || current) &&
           (!onOwn && targets.length === 0 ? (
             <p className="text-[13px] text-gris">Les listes des autres joueurs seront visibles à la révélation.</p>
           ) : (
@@ -187,9 +215,20 @@ export function JokerCards({
                   {error[type]}
                 </p>
               )}
-              <button type="button" className="btn btn-rose" disabled={pending || disabled || !ready} onClick={() => submit(type)}>
-                Confirmer
-              </button>
+              {current ? (
+                <div className="flex gap-2 d:gap-4">
+                  <button type="button" className="btn btn-contour flex-1" disabled={pending} onClick={() => (clear(type), setEditing(null))}>
+                    Annuler
+                  </button>
+                  <button type="button" className="btn btn-rose flex-1" disabled={pending || disabled || !ready} onClick={() => submit(type)}>
+                    Enregistrer
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="btn btn-rose" disabled={pending || disabled || !ready} onClick={() => submit(type)}>
+                  Confirmer
+                </button>
+              )}
             </>
           ))}
       </Card>

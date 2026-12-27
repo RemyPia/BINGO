@@ -15,10 +15,12 @@ const ERRORS: Record<string, string> = {
   jeando_target_already_jokered: "Ce candidat porte une Complicité ou un Crève, salaud.e ! : choisis-en un autre.",
   jeando_list_full: "Ce carton a déjà ses 3 Jeand'O : choisis un autre joueur.",
   complicite_same_candidate: "Tu as déjà une Complicité sur ce candidat.",
+  joker_locked: "Trop tard, ce joker ne peut plus être modifié.",
+  joker_bad_date: "Choisis une date à venir, pendant la saison.",
   complicite_limit: "Tu as déjà joué toutes tes Complicités.",
 };
 
-/** Joue un joker. Définitif : la base vérifie le nombre, la cible et les échéances. */
+/** Joue un joker, modifiable jusqu'à son échéance : la base vérifie le nombre, la cible et les dates. */
 export async function playJoker(type: JokerType, selectionId: string, predictedDate?: string) {
   const profile = await getCurrentProfile();
   if (!selectionId) return { error: "Choisis un candidat." };
@@ -41,6 +43,25 @@ export async function playJoker(type: JokerType, selectionId: string, predictedD
     if (error.code === "23505") return { error: "Tu as déjà joué ce joker." };
     const key = Object.keys(ERRORS).find((k) => error.message.includes(k));
     return { error: key ? ERRORS[key] : "Impossible de jouer ce joker." };
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Modifie un joker déjà posé : la base vérifie l'échéance, la cible et que le pari n'est pas déjà joué. */
+export async function changeJoker(jokerId: string, type: JokerType, selectionId: string, predictedDate?: string) {
+  await getCurrentProfile();
+  if (!selectionId) return { error: "Choisis un candidat." };
+  if (type === "countdown" && !predictedDate) return { error: "Choisis une date." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("change_joker", {
+    p_joker: jokerId,
+    p_selection: selectionId,
+    p_date: type === "countdown" ? predictedDate : null,
+  });
+  if (error) {
+    const key = Object.keys(ERRORS).find((k) => error.message.includes(k));
+    return { error: key ? ERRORS[key] : "Impossible de modifier ce joker." };
   }
   revalidatePath("/", "layout");
   return {};
