@@ -3,23 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { PlayerJoker } from "@/lib/carton";
-import { JOKER_LABEL, type JokerType } from "@/lib/carton-types";
+import { JOKER_LABEL } from "@/lib/carton-types";
 import { JokerBadge } from "./carton";
 import { Icon } from "./icons";
 import { Sheet } from "./sheet";
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-export interface JokersLock {
-  /** « le 10 janv. à 23h59 » : échéance des premiers jokers, si connue */
-  deadline: string | null;
-  todo: { type: JokerType; done: number; total: number }[];
-}
-
 /**
  * Bouton SES JOKERS (MES JOKERS sur son profil), au-dessus du carton à droite : ouvre par le bas les jokers posés par le joueur.
- * Remplace la page « Les jokers » (retirée le 19 déc.). Tant qu'on n'a pas posé ses premiers jokers (et avant leur échéance),
- * ceux des autres restent cachés : le panneau affiche ce qu'il reste à poser.
+ * Remplace la page « Les jokers » (retirée le 19 déc.). Jusqu'à l'échéance des premiers jokers, ceux des autres
+ * sont cachés à tout le monde, admins compris : on peut encore modifier les siens (décidé par Rémy le 27 déc.).
  * Le Jeand'O n'apparaît qu'au décès du candidat (filtré par la page).
  */
 export function PlayerJokersButton({
@@ -27,13 +21,14 @@ export function PlayerJokersButton({
   me,
   viewerId,
   jokers,
-  lock,
+  hiddenUntil,
 }: {
   pseudo: string;
   me: boolean;
   viewerId: string;
   jokers: PlayerJoker[];
-  lock: JokersLock | null;
+  /** « 10 janvier à 23h59 » tant que les jokers de ce joueur sont cachés. */
+  hiddenUntil: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const title = me ? "Mes jokers" : "Ses jokers";
@@ -51,30 +46,17 @@ export function PlayerJokersButton({
       <Sheet open={open} onClose={() => setOpen(false)} label={me ? "Mes jokers" : `Jokers de ${pseudo}`}>
         <h2 className="titre mb-4 pr-10 text-xl">{me ? "Mes jokers" : `Jokers de ${pseudo}`}</h2>
 
-        {lock ? (
+        {hiddenUntil ? (
           <section className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-rose text-rose">
                 <Icon name="cadenas" size={22} />
               </span>
-              <h3 className="titre">Pose tes jokers d&apos;abord</h3>
+              <h3 className="titre">Jokers cachés</h3>
             </div>
-            <p className="text-sm text-gris">Les jokers des autres s&apos;affichent une fois les tiens posés{lock.deadline ? `, ou le ${lock.deadline}` : ""}.</p>
-            <ul className="flex flex-col border-t border-[rgba(120,140,220,.2)]">
-              {lock.todo.map((t) => (
-                <li key={t.type} className="flex min-h-12 items-center gap-3 border-b border-[rgba(120,140,220,.2)]">
-                  <JokerBadge type={t.type} size={20} />
-                  <span className="flex-1 text-sm">{JOKER_LABEL[t.type]}</span>
-                  {t.done >= t.total ? (
-                    <span className="font-label text-xs uppercase tracking-[.08em] text-acide">Posé ✓</span>
-                  ) : (
-                    <span className="font-label text-xs uppercase tracking-[.08em] text-gris">{t.total > 1 ? `${t.done} / ${t.total}` : "À poser"}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <p className="text-sm text-gris">Chacun ne voit que les siens jusqu&apos;au {hiddenUntil}.</p>
             <Link href="/jokers" className="btn btn-rose">
-              Poser mes jokers
+              Mes jokers
             </Link>
           </section>
         ) : jokers.length === 0 ? (
@@ -105,7 +87,7 @@ export function PlayerJokersButton({
           </ul>
         )}
 
-        {me && !lock && (
+        {me && (
           <Link href="/jokers" className="btn btn-contour mt-5 w-full">
             Gérer mes jokers
           </Link>

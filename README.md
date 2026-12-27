@@ -82,7 +82,8 @@ Fiche de l'app : `src/app/manifest.ts`. Icônes (tête de mort du logo) : `publi
 | Jeand'O | 20 janvier à 23h59 | Ouvre après les premiers jokers |
 
 - Compte à rebours (jours, heures, minutes, secondes) sur l'accueil, Ma liste et Mes jokers : une seule échéance à la fois, dans l'ordre du tableau. À zéro, la page passe à la suivante. Une échéance de jokers disparaît une fois ses jokers joués.
-- Un joker posé se modifie dans Mes jokers (MODIFIER) jusqu'à son échéance : candidat, joueur visé, date du Bernadette. Bloqué si le candidat visé est mort (décès à confirmer compris) ou si la date du Bernadette est arrivée. Complicité déplacée : l'ancienne notif est retirée, le nouveau joueur visé est prévenu. Fonction `change_joker`, migration `20261227000001_modifier_joker.sql`.
+- Un joker posé se modifie dans Mes jokers (MODIFIER) jusqu'à son échéance : candidat, joueur visé, date du Bernadette. Bloqué si le candidat visé est mort (décès à confirmer compris) ou si la date du Bernadette est arrivée. Fonction `change_joker`, migration `20261227000001_modifier_joker.sql`.
+- Jokers des autres cachés à tous, admins compris, jusqu'à l'échéance des premiers jokers (règle de lecture `jokers_read`). Seule exception : un joker dont le candidat est mort, car il compte dans les points. Les joueurs visés par une Complicité sont prévenus le lendemain matin de l'échéance (`announce_complicites`, tâche pg_cron `annonce-complicites`). Migration `20261227000002_jokers_caches.sql`.
 - Dates modifiables dans Admin › Saison, joueurs et accès (révélation à 18h, échéances à 23h59). Une saison créée sans ces dates reçoit le 31 décembre à 23h59 et le 1er janvier à 18h.
 - En mode démo, rien n'est bloqué. Effacer la démo remet la révélation au 1er janvier à 18h.
 - Migration `20261219000002_calendrier_2027.sql`, logique dans `src/lib/calendar.ts`.

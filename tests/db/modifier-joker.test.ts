@@ -30,7 +30,7 @@ beforeAll(async () => {
   db = await createDb();
   await asSuperuser(db);
   season = (await db.query<{ id: string }>(`select id from seasons where year = 2027`)).rows[0].id;
-  for (const u of [ADMIN, ZOE, TONTON, C]) await signUp(db, u, { pseudo: `J${u.slice(-1)}` });
+  for (const u of [ADMIN, ZOE, TONTON, C]) await signUp(db, u, { pseudo: `J${u.slice(-1)}`, ...(u === ADMIN && { role: "admin" }) });
   // Dates relatives : le test doit passer avant, pendant et après janvier 2027
   await admin(`update seasons set starts_at = now() - interval '5 days', ends_at = now() + interval '300 days', submission_deadline = now() - interval '6 days', reveal_at = now() - interval '4 days', complicite_deadline = now() + interval '1 day', jeando_deadline = now() + interval '2 days' where id = $1`, [season]);
   for (let i = 0; i < 6; i++)
@@ -43,6 +43,8 @@ beforeAll(async () => {
 }, 60_000);
 
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+const notifs = async () => (await admin(`select count(*)::int n from notifications where payload ->> 'joker' = 'complicite'`)).rows[0].n;
 
 describe("modifier un joker", () => {
   let bernadette: string, complicite: string;
@@ -62,16 +64,26 @@ describe("modifier un joker", () => {
     expect((await db.query(`update jokers set predicted_date = $2 where id = $1`, [bernadette, day(50)])).affectedRows).toBe(0);
   });
 
-  it("Complicité : la notif suit le nouveau joueur visé", async () => {
-    const notifs = async (u: string) => (await admin(`select count(*)::int n from notifications where user_id = $1 and payload ->> 'joker' = 'complicite'`, [u])).rows[0].n;
+  it("Complicité : se déplace, jamais deux fois sur le même candidat, sans prévenir personne avant l'échéance", async () => {
     complicite = await play(ZOE, "complicite", sels[TONTON][2]);
-    expect([await notifs(TONTON), await notifs(C)]).toEqual([1, 0]);
     await change(ZOE, complicite, sels[C][3]);
-    expect([await notifs(TONTON), await notifs(C)]).toEqual([0, 1]);
-    await change(ZOE, complicite, sels[C][3]);
-    expect(await notifs(C)).toBe(1);
+    expect((await read(complicite)).t).toBe(sels[C][3]);
     await play(ZOE, "complicite", sels[TONTON][4]);
     await expect(change(ZOE, complicite, sels[C][4])).rejects.toThrow(/complicite_same_candidate/);
+    expect(await notifs()).toBe(0);
+  });
+
+  it("jokers cachés à tous avant l'échéance, admins compris, sauf si le candidat est mort", async () => {
+    const seen = async (u: string) => {
+      await asUser(db, u);
+      return (await db.query<{ n: number }>(`select count(*)::int n from jokers`)).rows[0].n;
+    };
+    expect([await seen(ZOE), await seen(ADMIN), await seen(C)]).toEqual([3, 0, 0]);
+    const e = (await admin(`insert into events (personality_id, season_id, death_date, status) values ($1, $2, current_date, 'confirmed') returning id n`, [people[4], season])).rows[0].n;
+    expect([await seen(ADMIN), await seen(C)]).toEqual([1, 1]);
+    await admin(`delete from events where id = $1`, [e]);
+    await admin(`select announce_complicites()`);
+    expect(await notifs()).toBe(0);
   });
 
   it("bloqué dès qu'un décès est signalé, même pas encore confirmé", async () => {
@@ -90,6 +102,12 @@ describe("modifier un joker", () => {
   it("plus rien après l'échéance ; le Jeand'O a la sienne", async () => {
     await admin(`update seasons set complicite_deadline = now() - interval '1 minute' where id = $1`, [season]);
     await expect(change(ZOE, complicite, sels[TONTON][5])).rejects.toThrow(/joker_deadline_passed/);
+    // L'échéance passée, tout le monde voit les jokers et les joueurs visés sont prévenus, une seule fois
+    await asUser(db, C);
+    expect((await db.query<{ n: number }>(`select count(*)::int n from jokers where user_id = $1`, [ZOE])).rows[0].n).toBe(4);
+    await admin(`select announce_complicites()`);
+    await admin(`select announce_complicites()`);
+    expect(await notifs()).toBe(2);
     const jeando = await play(C, "jeando", sels[TONTON][5]);
     await change(C, jeando, sels[TONTON][0]);
     expect((await read(jeando)).t).toBe(sels[TONTON][0]);

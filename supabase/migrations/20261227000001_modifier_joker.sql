@@ -45,17 +45,19 @@ begin
     created_at = case when target_selection_id <> p_selection then now() else created_at end
   where id = j.id;
 
-  -- Complicité déplacée : l'ancienne notif n'est plus vraie, le nouveau joueur visé est prévenu
+  -- Complicité déjà annoncée puis déplacée (saison sans échéance) : la notif suit le nouveau joueur visé
   if j.type = 'complicite' and old_target.id <> new_target.id then
     delete from public.notifications n
     where n.user_id = old_target.user_id and n.type = 'joker'
       and n.payload ->> 'joker' = 'complicite' and n.payload ->> 'by' = j.user_id::text
       and n.payload ->> 'name' = (select display_name from public.personalities where id = old_target.personality_id);
-    perform public.notify(new_target.user_id, 'joker', 'jokers', jsonb_build_object(
-      'joker', 'complicite',
-      'by', j.user_id,
-      'by_pseudo', (select pseudo from public.profiles where id = j.user_id),
-      'name', (select display_name from public.personalities where id = new_target.personality_id)));
+    if found then
+      perform public.notify(new_target.user_id, 'joker', 'jokers', jsonb_build_object(
+        'joker', 'complicite',
+        'by', j.user_id,
+        'by_pseudo', (select pseudo from public.profiles where id = j.user_id),
+        'name', (select display_name from public.personalities where id = new_target.personality_id)));
+    end if;
   end if;
 end $$;
 revoke execute on function public.change_joker(uuid, uuid, date) from public, anon;

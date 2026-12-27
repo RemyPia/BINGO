@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { BonusJoueur } from "@/components/bonus-joueur";
 import { CartonView } from "@/components/carton";
-import { PlayerJokersButton, type JokersLock } from "@/components/player-jokers";
+import { PlayerJokersButton } from "@/components/player-jokers";
 import { RANK_COLORS } from "@/components/ranking";
 import { Body, Page } from "@/components/screen-header";
 import { SuccesJoueur } from "@/components/succes";
 import { getCarton, getPlayerJokers, type PlayerJoker } from "@/lib/carton";
-import { seasonDeathsCount, type JokerType } from "@/lib/carton-types";
+import { seasonDeathsCount } from "@/lib/carton-types";
 import { jokerDeadlines } from "@/lib/calendar";
-import { getCurrentProfile, getCurrentSeason, getRuleSet, requireGameAccess, seasonFromParam } from "@/lib/data";
+import { getCurrentProfile, getCurrentSeason, requireGameAccess, seasonFromParam } from "@/lib/data";
 import { parisDay, parisMoment } from "@/lib/dates";
 import { getAchievements } from "@/lib/game";
 import { getBonusDecisions, obtainedBonuses, seasonRefDate } from "@/lib/lists";
@@ -56,31 +56,19 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
   const revealed = !!season.reveal_at && new Date(season.reveal_at) <= new Date();
   const isAdmin = profile.role === "admin";
   const canSeeList = me || isAdmin || revealed;
-  // Jokers des autres : cachés tant qu'on n'a pas posé ses premiers jokers, avant leur échéance (admin : toujours visibles)
+  // Jokers des autres : cachés à tous jusqu'à l'échéance des premiers jokers, admins compris (la base ne les envoie pas)
   const deadline = jokerDeadlines(season).complicite;
-  const checkLock = canSeeList && !me && !isAdmin && !(deadline && new Date(deadline) <= new Date());
+  const hiddenUntil = canSeeList && !me && deadline && new Date(deadline) > new Date() ? parisMoment(deadline) : null;
 
-  const [{ data: rankRow }, carton, allJokers, unlocked, myJokers, ruleSet, decisions] = await Promise.all([
+  const [{ data: rankRow }, carton, allJokers, unlocked, decisions] = await Promise.all([
     supabase.from("current_ranking").select("rank, total_points, deaths_count").eq("season_id", season.id).eq("user_id", userId).maybeSingle(),
     canSeeList ? getCarton(season, userId) : Promise.resolve(null),
     canSeeList ? getPlayerJokers(season.id, userId) : Promise.resolve([] as PlayerJoker[]),
     getAchievements(season.id, userId),
-    checkLock ? supabase.from("jokers").select("type").eq("season_id", season.id).eq("user_id", profile.id) : Promise.resolve({ data: [] as { type: JokerType }[] }),
-    checkLock && season.rule_set_id ? getRuleSet(season.rule_set_id) : Promise.resolve(null),
     canSeeList ? getBonusDecisions(season.id, userId) : Promise.resolve(null),
   ]);
   // Un Jeand'O ne s'affiche qu'au décès, même sur le profil de son auteur (il le retrouve dans « Mes jokers »)
   const jokers = allJokers.filter((j) => !j.secret);
-  let lock: JokersLock | null = null;
-  if (checkLock) {
-    const count = (t: JokerType) => (myJokers.data ?? []).filter((j) => j.type === t).length;
-    const todo: JokersLock["todo"] = [
-      { type: "countdown", done: count("countdown"), total: 1 },
-      { type: "creve", done: count("creve"), total: 1 },
-      { type: "complicite", done: count("complicite"), total: ruleSet?.rules.complicitePerPlayer ?? 2 },
-    ];
-    if (!todo.every((t) => t.done >= t.total)) lock = { deadline: deadline ? parisMoment(deadline) : null, todo };
-  }
   const items = carton?.items ?? [];
   // Bonus acquis : une fois la liste validée seulement (avant, elle peut encore changer)
   const listValidated = carton?.participant.status === "validated" || carton?.participant.status === "locked";
@@ -147,7 +135,7 @@ export default async function JoueurPage(props: PageProps<"/joueur/[userId]">) {
               <CartonView
                 items={items}
                 label={me ? "Mon carton" : `Carton de ${player.pseudo}`}
-                aside={<PlayerJokersButton pseudo={player.pseudo} me={me} viewerId={profile.id} jokers={jokers} lock={lock} />}
+                aside={<PlayerJokersButton pseudo={player.pseudo} me={me} viewerId={profile.id} jokers={jokers} hiddenUntil={hiddenUntil} />}
               />
             )}
 

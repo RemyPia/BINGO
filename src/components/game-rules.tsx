@@ -153,7 +153,7 @@ export function GameRules({ data, wide = false }: { data: BaremeData; wide?: boo
           <Group title="Ça rapporte moins">{circumstances.filter((m) => (m.multiplier ?? 2) < 1).map(modifierRow)}</Group>
           <Note>Les bonus se combinent. Trou de la sécu et malus d&apos;âge : seul le plus pénalisant compte.</Note>
         </Section>
-        <Section title="Les jokers" summary="À poser en début de partie, sans pouvoir en changer.">
+        <Section title="Les jokers" summary="À poser en début de partie, modifiables jusqu'à la date limite.">
           <Group title="Sur ta liste">
             <Rule label="⌚ Le Bernadette" hint="Tu paries sur la date du décès d'un.e candidat.e. Bon jour, celui du décès ou de l'annonce officielle : ces points s'ajoutent à ceux du décès">
               <Value n={data.countdownPoints} unit="pts" />
