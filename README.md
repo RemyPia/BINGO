@@ -142,6 +142,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Point | Choix |
 |---|---|
 | Candidats déjà morts (Zombies) | Ne comptent pas comme des décès. Pour Quine, Double quine et Carton plein, leur case compte (ils ont leur jeton), mais il faut au moins un décès de la saison dans la ligne : une ligne de Zombies seuls ne donne rien |
+| Zombies au tirage du carton | Jamais deux sur la même ligne, pour éviter une quine trop facile (décidé par Rémy le 29 déc. 2026). Au-delà de 5, répartis au plus juste : il n'y a que 5 lignes. Fonction `spread_early_deaths`, appelée par `shuffle_list_slots` à la validation. Migration `20261229000001_zombies_lignes.sql` |
 | Règle d'un succès modifiée | Mettre `SUCCES_MAJ` (`src/lib/succes.ts`) à une heure juste après le déploiement : les succès se recalculent à la première visite d'un admin |
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |
