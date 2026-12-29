@@ -140,6 +140,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Point | Choix |
 |---|---|
 | Candidats déjà morts (Zombies) | Ne comptent pas comme des décès. Pour Quine, Double quine et Carton plein, leur case compte (ils ont leur jeton), mais il faut au moins un décès de la saison dans la ligne : une ligne de Zombies seuls ne donne rien |
+| Jeton des Zombies | Tête de zombie rouge translucide à la mâchoire décrochée (`JetonZombie`, choisi par Rémy le 29 déc. 2026), un peu plus petite que les jetons des vrais décès. Un Précoce garde un jeton normal |
 | Règle d'un succès modifiée | Mettre `SUCCES_MAJ` (`src/lib/succes.ts`) à une heure juste après le déploiement : les succès se recalculent à la première visite d'un admin |
 | Pressé d'en finir | L'heure de la dernière soumission compte (une liste refusée puis renvoyée repart de zéro). Attribué une fois la liste validée |
 | Quine | Une rangée horizontale du carton (cases 1-4, 5-8…) |

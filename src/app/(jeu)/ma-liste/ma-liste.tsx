@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { CandidatePanelContent } from "@/components/candidate-panel";
 import { JokerBadge } from "@/components/carton";
-import { Jeton } from "@/components/jeton";
+import { Jeton, JetonZombie } from "@/components/jeton";
 import { Sheet } from "@/components/sheet";
 import { countryName, fmtPts, type CandidateView } from "@/lib/carton-types";
 import { birthShort } from "@/lib/identity";
@@ -30,7 +30,12 @@ function Cell({ c, dim, onOpen }: { c: CandidateView; dim: boolean; onOpen: () =
       ) : (
         <span className="block h-[58px] w-[50px] shrink-0 bg-[#D9CFB6] d:h-[86px] d:w-[74px]" style={{ borderRadius: "28px 28px 3px 3px" }} />
       )}
-      {c.dead && <Jeton index={c.deathIndex} className="!top-[38%] h-[68px] w-[64px] d:h-[100px] d:w-[92px]" />}
+      {c.dead &&
+        (c.dead.zombie ? (
+          <JetonZombie seed={c.slot} className="!top-[38%] h-[58px] w-[54px] d:h-[83px] d:w-[77px]" />
+        ) : (
+          <Jeton index={c.deathIndex} className="!top-[38%] h-[68px] w-[64px] d:h-[100px] d:w-[92px]" />
+        ))}
       {c.jokers.map((j, i) => (
         <span key={j} className="absolute right-[5px] z-[3] d:right-2" style={{ top: 3 + i * 22 }}>
           <JokerBadge type={j} size={18} />

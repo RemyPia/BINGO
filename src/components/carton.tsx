@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { fmtPts, JOKER_EMOJI, JOKER_LABEL, type CandidateView, type JokerType } from "@/lib/carton-types";
 import { CandidatePanelContent } from "./candidate-panel";
 import { Icon } from "./icons";
-import { Jeton } from "./jeton";
+import { Jeton, JetonZombie } from "./jeton";
 import { Sheet } from "./sheet";
 import { Stele } from "./stele";
 
@@ -52,7 +52,12 @@ function CellPhoto({ c }: { c: CandidateView }) {
           {c.name}
         </span>
       )}
-      {c.dead && <Jeton index={c.deathIndex} className="h-[79px] w-[74px] d:h-[100px] d:w-[92px]" />}
+      {c.dead &&
+        (c.dead.zombie ? (
+          <JetonZombie seed={c.slot} className="h-[67px] w-[62px] d:h-[83px] d:w-[77px]" />
+        ) : (
+          <Jeton index={c.deathIndex} className="h-[79px] w-[74px] d:h-[100px] d:w-[92px]" />
+        ))}
       {c.jokers.map((j, i) => (
         <span key={j} className="absolute right-[5px] z-[3] d:right-2" style={{ top: 3 + i * 22 }}>
           <JokerBadge type={j} size={18} />
@@ -88,7 +93,7 @@ export function CartonGrid({
               key={i}
               type="button"
               onClick={() => onOpen(c)}
-              aria-label={`${c.name}${c.dead ? ", parti" : ""}`}
+              aria-label={`${c.name}${c.dead ? (c.dead.zombie ? ", Zombie" : ", parti") : ""}`}
               className={`relative flex h-[84px] cursor-pointer items-center justify-center transition-colors d:h-[112px] ${c.dead ? "bg-parti hover:bg-[#BEB7AB]" : "bg-creme hover:bg-[#F7F1E2]"}`}
             >
               <CellPhoto c={c} />
