@@ -32,10 +32,12 @@ export interface CandidateView {
   dead: null | {
     eventId: string | null;
     date: string;
+    /** Zombie : mort avant la saison, avec le malus (pas un Précoce). Jeton rouge à part. */
+    zombie?: boolean;
     /** Points gagnés par le joueur sur ce décès (dernier calcul). */
     points: number | null;
   };
-  /** Rang du décès sur ce carton (couleur du jeton). */
+  /** Rang du décès sur ce carton, Zombies à part (couleur du jeton). */
   deathIndex: number;
 }
 

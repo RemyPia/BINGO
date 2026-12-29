@@ -101,9 +101,14 @@ export async function getCarton(season: Season, userId: string) {
     if (own === OWN_LIST_JOKERS.includes(j.type) && !list.includes(j.type)) jokersBySel.set(j.target_selection_id, [...list, j.type]);
   }
 
-  // Couleur des jetons : dans l'ordre des décès
+  const isZombie = (c: (typeof candidates)[number]) => {
+    const date = eventByPerson.get(c.personalityId)?.death_date ?? c.deathDate;
+    return !!date && date < start && !c.falseStart;
+  };
+
+  // Couleur des jetons : dans l'ordre des décès, sans les Zombies qui ont leur propre jeton
   const deathOrder = candidates
-    .filter((c) => eventByPerson.has(c.personalityId) || c.deathDate)
+    .filter((c) => (eventByPerson.has(c.personalityId) || c.deathDate) && !isZombie(c))
     .sort((a, b) => (a.deathDate ?? "").localeCompare(b.deathDate ?? "") || a.slot! - b.slot!)
     .map((c) => c.personalityId);
 
@@ -130,7 +135,7 @@ export async function getCarton(season: Season, userId: string) {
       jokers: jokersBySel.get(c.selectionId!) ?? [],
       pickers: pk,
       pickCount: pk.length,
-      dead: deathDate ? { eventId: ev?.id ?? null, date: deathDate, points: deathPts.get(c.selectionId!) ?? null } : null,
+      dead: deathDate ? { eventId: ev?.id ?? null, date: deathDate, zombie: isZombie(c), points: deathPts.get(c.selectionId!) ?? null } : null,
       deathIndex: deathOrder.indexOf(c.personalityId),
     };
   });
