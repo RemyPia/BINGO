@@ -36,11 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("41 succès, sans code ni emoji en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(41);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(41);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(41);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([7, 7, 15, 8, 4]);
+  it("42 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(42);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(42);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(42);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([8, 7, 15, 8, 4]);
   });
 });
 
@@ -78,6 +78,27 @@ describe("ma liste", () => {
       }).zoe;
     expect(go(4).cumulard).toBeUndefined();
     expect(go(5).cumulard).toBe("2027-01-01");
+  });
+});
+
+describe("Consensuel", () => {
+  const day = (userId: string, d: string): ListSubmission => ({ userId, submittedAt: `${d}T10:00:00Z`, validated: true });
+  const go = (others: Selection[]) =>
+    run(
+      { participants: ["zoe", "tonton", "lea"], personalities: twenty, selections: [sel("zoe", "p1", 1), sel("zoe", "p2", 2), ...others] },
+      { submissions: [day("zoe", "2026-12-20"), day("tonton", "2026-12-22"), day("lea", "2026-12-24")] },
+    );
+
+  it("chaque candidat est sur au moins une autre liste, daté du dernier cité ailleurs", () => {
+    const r = go([sel("tonton", "p1", 1), sel("tonton", "p3", 2), sel("lea", "p1", 1), sel("lea", "p2", 2)]);
+    expect(r.zoe.consensuel).toBe("2026-12-24");
+    expect(r.of("lea").consensuel).toBe("2026-12-24");
+    expect(r.tonton.consensuel).toBeUndefined();
+  });
+
+  it("un seul candidat que personne d'autre n'a, ou cité par quelqu'un qui ne joue pas : rien", () => {
+    expect(go([sel("tonton", "p1", 1)]).zoe.consensuel).toBeUndefined();
+    expect(go([sel("tonton", "p1", 1), sel("absent", "p2", 1)]).zoe.consensuel).toBeUndefined();
   });
 });
 

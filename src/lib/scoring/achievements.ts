@@ -91,6 +91,17 @@ export function computeAchievements(
     const falseStarts = new Map(input.events.filter((e) => isFalseStart(e, input.validatedAt?.[userId], season.start)).map((e) => [e.personalityId, e.recordedAt!]));
     if (mine.filter((s) => zombies.has(s.personalityId) && !falseStarts.has(s.personalityId)).length >= 3) unlock(userId, "necromancien", on);
     for (const s of mine) if (falseStarts.has(s.personalityId)) unlock(userId, "faux_depart", parisDay(falseStarts.get(s.personalityId)!));
+    // Consensuel : chaque candidat est sur au moins une autre liste. Daté du jour où le dernier a été cité ailleurs
+    if (mine.every((s) => (holders.get(s.personalityId) ?? 0) >= 2)) {
+      const citedOn = mine.map(
+        (m) =>
+          selections
+            .filter((s) => s.personalityId === m.personalityId && s.userId !== userId)
+            .map((s) => submittedOn.get(s.userId) ?? season.start)
+            .sort()[0],
+      );
+      unlock(userId, "consensuel", [on, ...citedOn].sort().at(-1)!);
+    }
   }
 
   // 2. Les décès et le tableau de chasse
