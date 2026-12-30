@@ -36,11 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("42 succès, sans code ni emoji en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(42);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(42);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(42);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([8, 7, 15, 8, 4]);
+  it("43 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(43);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(43);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(43);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([9, 7, 15, 8, 4]);
   });
 });
 
@@ -99,6 +99,26 @@ describe("Consensuel", () => {
   it("un seul candidat que personne d'autre n'a, ou cité par quelqu'un qui ne joue pas : rien", () => {
     expect(go([sel("tonton", "p1", 1)]).zoe.consensuel).toBeUndefined();
     expect(go([sel("tonton", "p1", 1), sel("absent", "p2", 1)]).zoe.consensuel).toBeUndefined();
+  });
+});
+
+describe("Normie fait des vidéos", () => {
+  // 10 joueurs, listes rendues du 11 au 20 décembre ; les `shared` premiers candidats sont sur les listes des `count` premiers
+  const users = Array.from({ length: 10 }, (_, i) => `j${i + 1}`);
+  const go = (shared: number, count = 10) =>
+    run(
+      { participants: users, personalities: twenty, selections: users.slice(0, count).flatMap((u) => twenty.slice(0, shared).map((p, i) => sel(u, p.id, i + 1))) },
+      { submissions: users.map((userId, i) => ({ userId, submittedAt: `2026-12-${11 + i}T10:00:00Z`, validated: true })) },
+    );
+
+  it("5 candidats présents sur 10 listes, daté du jour où le 5e devient Normie", () => {
+    expect(go(5).of("j1").super_normie).toBe("2026-12-20");
+    expect(go(6).of("j10").super_normie).toBe("2026-12-20");
+  });
+
+  it("4 Normies, ou 5 candidats sur 9 listes seulement : rien", () => {
+    expect(go(4).of("j1").super_normie).toBeUndefined();
+    expect(go(5, 9).of("j1").super_normie).toBeUndefined();
   });
 });
 

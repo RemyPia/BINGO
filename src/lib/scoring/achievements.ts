@@ -5,7 +5,7 @@ import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
 import { asListed, distinctNationalities, isFalseStart } from "./criteria";
 import { CELLS, completedLines } from "./lines";
-import { ageAt, chehPassed, rank } from "./engine";
+import { ageAt, chehPassed, NORMIE_MIN, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
 /** Une liste rendue. `validated` : acceptée par un admin (sinon, encore à valider). */
@@ -79,6 +79,7 @@ export function computeAchievements(
     const codes = (line.detail.criteria as string[] | undefined) ?? [];
     if (codes.filter((c) => bonuses.has(c)).length >= 5) unlock(line.userId, "cumulard", submittedOn.get(line.userId) ?? season.start);
   }
+  const normieMin = input.ruleSet.modifiers.find((m) => m.code === "normie")?.params?.min ?? NORMIE_MIN;
   // Âge des candidats au début de la saison, comme la tuile « Âge moyen des listes » des Stats (Zombies compris)
   for (const userId of players) {
     const mine = selections.filter((s) => s.userId === userId && people.has(s.personalityId));
@@ -102,6 +103,18 @@ export function computeAchievements(
       );
       unlock(userId, "consensuel", [on, ...citedOn].sort().at(-1)!);
     }
+    // Normie fait des vidéos : 5 Normies (même seuil que le barème). Daté du jour où le 5e est devenu Normie
+    const normieOn = mine
+      .filter((m) => (holders.get(m.personalityId) ?? 0) >= normieMin)
+      .map(
+        (m) =>
+          selections
+            .filter((s) => s.personalityId === m.personalityId)
+            .map((s) => submittedOn.get(s.userId) ?? season.start)
+            .sort()[normieMin - 1],
+      )
+      .sort();
+    if (normieOn.length >= 5) unlock(userId, "super_normie", [on, normieOn[4]].sort()[1]);
   }
 
   // 2. Les décès et le tableau de chasse

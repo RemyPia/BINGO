@@ -91,7 +91,7 @@ export function chehPassed(input: ScoringInput, event: DeathEvent): boolean {
   return yes / base > input.ruleSet.chehThreshold;
 }
 
-const NORMIE_MIN = 10;
+export const NORMIE_MIN = 10;
 
 /** Anniversaire fêté ce jour-là ? (29 février : le 28 les années non bissextiles.) */
 export function isBirthday(birthDate: string, day: string): boolean {
