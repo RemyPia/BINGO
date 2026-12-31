@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { fmtMult, fmtPts, type CandidateView, type PlayerChip } from "@/lib/carton-types";
 import { birthLong, countries } from "@/lib/identity";
 import { Avatar } from "./avatar";
+import { DeathDetailBlock } from "./death-detail";
 import { Stele } from "./stele";
 
 /** Puces des joueurs qui ont choisi le candidat (liens vers leur profil, sauf `links={false}` : au milieu d'un formulaire). */
@@ -92,7 +93,7 @@ export interface DeadView {
   wiki?: string;
 }
 
-/** Contenu du panneau d'un mort : même fiche depuis un carton et depuis le Hall of Fame. */
+/** Contenu du panneau d'un mort, détail du décès compris : même fiche depuis un carton et depuis le Hall of Fame. */
 export function DeadPanelContent({ d, actions }: { d: DeadView; actions?: ReactNode }) {
   const tomb = { name: d.name, photo: d.photo, birthDate: d.birthDate, deathDate: d.deathDate, age: d.age };
   return (
@@ -106,11 +107,7 @@ export function DeadPanelContent({ d, actions }: { d: DeadView; actions?: ReactN
       {d.description && <p className="text-sm leading-[1.45] text-[#C9C3B6] d:text-[15px] d:leading-[1.55]">{d.description}</p>}
       <PickerChips pickers={d.pickers} count={d.pickCount} />
       {actions}
-      {d.eventId && (
-        <Link href={`/deces/${d.eventId}`} className="btn btn-contour w-full">
-          Détail du décès
-        </Link>
-      )}
+      {d.eventId && <DeathDetailBlock key={d.eventId} eventId={d.eventId} name={d.name} />}
       {d.wiki && (
         <a href={d.wiki} target="_blank" rel="noreferrer" className="btn btn-contour w-full">
           Voir sur Wikipédia

@@ -41,6 +41,15 @@ export interface CandidateView {
   deathIndex: number;
 }
 
+/** Détail d'un décès : circonstances, vote Cheh, points par joueur. */
+export interface DeathDetail {
+  /** Tranche d'âge et circonstances retenues dans le calcul. */
+  tags: { code: string; label: string; x: number }[];
+  /** null : pas de vote. `closesAt` null : vote clos. */
+  cheh: null | { closesAt: string | null; myVote: boolean | null; yes: number; players: number; threshold: number };
+  lines: { userId: string; pseudo: string; avatar: string | null; points: number; formula: string; me: boolean }[];
+}
+
 export const JOKER_EMOJI: Record<JokerType, string> = { countdown: "⌚", complicite: "🤝", jeando: "¿", creve: "😡" };
 export const JOKER_LABEL: Record<JokerType, string> = { countdown: "Le Bernadette", complicite: "Complicité", jeando: "Syndrome Jeand'O", creve: "Crève, salaud.e !" };
 /** Jokers posés sur sa propre liste (les autres visent la liste d'un autre joueur). */
@@ -50,6 +59,7 @@ export const OWN_LIST_JOKERS: JokerType[] = ["countdown", "creve"];
 export const seasonDeathsCount = (items: Pick<CandidateView, "dead">[], seasonStart: string) => items.filter((i) => i.dead && i.dead.date >= seasonStart).length;
 
 export const fmtPts = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+export const fmtX = (n: number) => String(n).replace(".", ",");
 export const fmtMult = (m: number | null) => (m === null ? "×[m]" : `×${String(m).replace(".", ",")}`);
 
 export { countryName } from "./identity";
