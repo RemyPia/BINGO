@@ -15,7 +15,7 @@ export const SUCCES = [
       { code: "necromancien", emoji: "🧟", nom: "Nécromancien", condition: "3 Zombies dans ta liste" },
       { code: "faux_depart", emoji: "💦", nom: "Précoce", condition: "Un candidat mort avant le 1er janvier, liste déjà validée" },
       { code: "consensuel", emoji: "🐑", nom: "Consensuel", condition: "Tous tes candidats sont aussi cités par d'autres joueurs" },
-      { code: "super_normie", emoji: "🤳", nom: "Normie fait des vidéos", condition: "5 Normies ou plus dans ta liste" },
+      { code: "super_normie", emoji: "👍", nom: "Normie fait des vidéos", condition: "5 Normies ou plus dans ta liste" },
     ],
   },
   {
