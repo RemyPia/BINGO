@@ -5,6 +5,7 @@ import type { Season } from "./data";
 import { parisDay } from "./dates";
 import { pickNouveau, type Nouveau } from "./nouveau";
 import type { RuleSet } from "./scoring/types";
+import { readByIds } from "./supabase/read-all";
 import { createClient } from "./supabase/server";
 
 /** Message « Du nouveau sur ton carton » du joueur, ou null s'il n'y a rien à dire. */
@@ -70,19 +71,24 @@ export interface DernierParti {
   ago: string;
 }
 
-/** Dernier mort confirmé de la saison, cité ou non sur une liste. */
+/** Dernier mort confirmé de la saison présent sur la liste d'au moins un joueur (demandé par Rémy le 31 déc.). */
 export async function getDernierParti(season: Season): Promise<DernierParti | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data: events } = await supabase
     .from("events")
-    .select("id, death_date, personalities (display_name, birth_date, photo_path)")
+    .select("id, personality_id, death_date, personalities (display_name, birth_date, photo_path)")
     .eq("season_id", season.id)
     .eq("status", "confirmed")
     .gte("death_date", parisDay(season.starts_at))
     .order("death_date", { ascending: false })
-    .order("declared_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("declared_at", { ascending: false });
+  if (!events?.length) return null;
+  // Beaucoup de morts ne sont chez personne (décès automatiques) : on ne garde que ceux d'une liste
+  const { data: picks } = await readByIds([...new Set(events.map((e) => e.personality_id as string))], (batch) =>
+    supabase.from("selections").select("personality_id").eq("season_id", season.id).in("personality_id", batch),
+  );
+  const listed = new Set(picks.map((s) => s.personality_id as string));
+  const data = events.find((e) => listed.has(e.personality_id));
   if (!data) return null;
   const p = data.personalities as unknown as { display_name: string; birth_date: string; photo_path: string | null };
   const days = Math.max(0, Math.round((Date.parse(parisDay()) - Date.parse(data.death_date)) / 86_400_000));
