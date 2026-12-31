@@ -148,15 +148,15 @@ describe("Copier-coller, Club des cent, Toujours debout, Génération bingo", ()
     expect(go(["1920-01-01", "1925-01-01", "1926-05-05", "1924-01-01"], [death("x3", "2023-06-01")])).toBeUndefined();
   });
 
-  it("Soldat inconnu : plus de 15 candidats de sa liste créés par lui, pas par un autre", () => {
+  it("Soldat inconnu : au moins 15 candidats de sa liste créés par lui, pas par un autre", () => {
     const go = (byZoe: number, byTonton = 0) =>
       run({
         personalities: twenty.map((p, i) => ({ ...p, createdBy: i < byZoe ? "zoe" : i < byZoe + byTonton ? "tonton" : null })),
         selections: [...zoeList, ...twenty.map((p, i) => sel("tonton", p.id, i + 1))],
       });
-    expect(go(16).zoe.soldat_inconnu).toBe("2027-01-01");
-    expect(go(16).tonton.soldat_inconnu).toBeUndefined();
-    expect(go(15, 5).zoe.soldat_inconnu).toBeUndefined();
+    expect(go(15).zoe.soldat_inconnu).toBe("2027-01-01");
+    expect(go(15).tonton.soldat_inconnu).toBeUndefined();
+    expect(go(14, 6).zoe.soldat_inconnu).toBeUndefined();
   });
 
   it("Toujours debout : saison finie, liste rendue, aucun mort (un Zombie ne compte pas)", () => {

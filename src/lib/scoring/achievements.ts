@@ -128,8 +128,8 @@ export function computeAchievements(
       return ageAt(people.get(s.personalityId)!.birthDate, diedBefore ?? season.start) >= 100;
     });
     if (hundreds.length >= 4) unlock(userId, "club_des_cent", on);
-    // Soldat inconnu : plus de 15 candidats de sa liste, absents de la base, dont il a créé la fiche
-    if (mine.filter((s) => people.get(s.personalityId)!.createdBy === userId).length > 15) unlock(userId, "soldat_inconnu", on);
+    // Soldat inconnu : au moins 15 candidats de sa liste, absents de la base, dont il a créé la fiche
+    if (mine.filter((s) => people.get(s.personalityId)!.createdBy === userId).length >= 15) unlock(userId, "soldat_inconnu", on);
     // Toujours debout : une fois la saison finie. Les Zombies ne sont pas des morts de la saison
     if (input.today > season.end && !mine.some((s) => eventByPerson.has(s.personalityId))) unlock(userId, "toujours_debout", season.end);
   }
