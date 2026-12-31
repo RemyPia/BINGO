@@ -1,3 +1,22 @@
+/** Tête de mort du logo, à la place d'un O (78 × 66). */
+const TETE =
+  "M39 0C17 0 1 13 1 31c0 10 5 17 12 21v8c0 3.5 2.5 6 6 6h40c3.5 0 6-2.5 6-6v-8c7-4 12-11 12-21C77 13 61 0 39 0z M14 32a10 11 0 1 0 20 0a10 11 0 1 0-20 0z M44 32a10 11 0 1 0 20 0a10 11 0 1 0-20 0z M39 42l-5 8h10z M30.5 55h3v11h-3z M37.5 55h3v11h-3z M44.5 55h3v11h-3z";
+
+/** Titre géant du Hall of Fame, la tête de mort du logo à la place du O de « of ». */
+export function TitreHallOfFame() {
+  return (
+    <h1 className="titre-hof" aria-label="Hall of Fame">
+      <span aria-hidden="true">
+        Hall{" "}
+        <svg viewBox="0 0 78 66" className="tete">
+          <path fillRule="evenodd" fill="currentColor" d={TETE} />
+        </svg>
+        f Fame
+      </span>
+    </h1>
+  );
+}
+
 /** Logo : BINGO sur toute la largeur en Tusker 9800, le O remplacé par une tête de mort, « de la mort » en script rose. */
 export function Logo({ className = "" }: { className?: string }) {
   return (
@@ -10,7 +29,7 @@ export function Logo({ className = "" }: { className?: string }) {
           transform="translate(271.3 0)"
           fillRule="evenodd"
           fill="#ECE6D6"
-          d="M39 0C17 0 1 13 1 31c0 10 5 17 12 21v8c0 3.5 2.5 6 6 6h40c3.5 0 6-2.5 6-6v-8c7-4 12-11 12-21C77 13 61 0 39 0z M14 32a10 11 0 1 0 20 0a10 11 0 1 0-20 0z M44 32a10 11 0 1 0 20 0a10 11 0 1 0-20 0z M39 42l-5 8h10z M30.5 55h3v11h-3z M37.5 55h3v11h-3z M44.5 55h3v11h-3z"
+          d={TETE}
         />
       </svg>
       <span

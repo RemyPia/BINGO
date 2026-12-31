@@ -100,28 +100,9 @@ function BeforeRow({ d, showPickers, onOpen }: { d: HofDeath; showPickers: boole
   );
 }
 
-/** Bilan de la saison : morts, cités, points perdus. */
-export function HofSummary({ deaths, className = "" }: { deaths: HofDeath[]; className?: string }) {
-  const items = [
-    { n: String(deaths.length), l: "Morts", c: "" },
-    { n: String(deaths.filter((d) => d.pickers > 0).length), l: "Cités", c: "text-acide" },
-    { n: fmtPts(deaths.filter((d) => d.pickers === 0).reduce((s, d) => s + d.points, 0)), l: "Pts perdus", c: "text-rose" },
-  ];
-  return (
-    <section aria-label="Bilan de la saison" className={`glass grid-cols-3 ${className}`}>
-      {items.map((k, i) => (
-        <div key={k.l} className={`flex flex-col items-center justify-center gap-1 px-1 py-3 text-center ${i ? "border-l border-[rgba(120,140,220,.2)]" : ""}`}>
-          <span className={`font-titre text-[30px] leading-none ${k.c}`}>{k.n}</span>
-          <span className="label">{k.l}</span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 /**
  * 12 mois (un seul affiché à la fois) et, pour le mois choisi, les cités puis ceux que personne n'avait.
- * `before` : morts de décembre, juste avant la saison (mois -1, hors bilan) ; absent = pas de case.
+ * `before` : morts de décembre, juste avant la saison (mois -1) ; absent = pas de case.
  * `showPickers` : faux tant que les listes sont secrètes (le compte serait faux).
  * `lastMonth` : dernier mois ouvert (les suivants sont à venir) ; `initial` : mois affiché d'abord.
  */

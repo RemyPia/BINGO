@@ -75,6 +75,31 @@ body {
     font-size: 16px;
     line-height: 1.1;
   }
+  /* Hall of Fame : titre géant, sur toute la largeur en mobile */
+  .titre-hof {
+    font-family: var(--font-titre);
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+    /* Le titre fait un peu moins de 8,6 em de large */
+    font-size: min(calc((100vw - 40px) / 8.6), 51px);
+    line-height: 1;
+    padding: 16px 20px 12px;
+  }
+  .titre-hof .tete {
+    display: inline-block;
+    height: 0.96em;
+    width: auto;
+    vertical-align: baseline;
+    margin-right: 0.05em;
+  }
+  @media (min-width: 60rem) {
+    .titre-hof {
+      font-size: min(calc((100vw - 372px) / 8.6), 96px);
+      padding: 0;
+    }
+  }
   /* Titre d'écran : 16 px en mobile, 30 px en desktop */
   .titre-ecran {
     font-family: var(--font-titre);

@@ -1,4 +1,5 @@
-import { HallOfFame, HofSummary, type HofDeath } from "@/components/hall-of-fame";
+import { HallOfFame, type HofDeath } from "@/components/hall-of-fame";
+import { TitreHallOfFame } from "@/components/logo";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getPickers, latestRunId } from "@/lib/carton";
 import { ageAt, type PlayerChip } from "@/lib/carton-types";
@@ -12,7 +13,7 @@ import { lireNotorietes, type Notorietes } from "@/lib/notoriete-morts";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 
-/** Première saison : le Hall of Fame commence dès décembre 2026 (demandé par Rémy le 23 déc.). */
+/** Première saison : le Hall of Fame montre décembre 2026 jusqu'au 31 décembre ; la case disparaît seule le 1er janvier (demandé par Rémy). */
 const FIRST_SEASON = 2027;
 
 export default async function HallOfFamePage() {
@@ -30,7 +31,7 @@ export default async function HallOfFamePage() {
   }
   const supabase = await createClient();
   const start = parisDay(season.starts_at);
-  const withDecember = season.year === FIRST_SEASON;
+  const withDecember = season.year === FIRST_SEASON && parisDay() < start;
   const since = withDecember ? `${season.year - 1}-12-01` : start;
   // Les mêmes pour tous : gardées une minute une fois les listes révélées
   const lireCommun = async () => {
@@ -136,9 +137,8 @@ export default async function HallOfFamePage() {
 
   return (
     <Page>
-      <ScreenHeader title="Hall of Fame" right={<HofSummary deaths={deaths} className="hidden w-[420px] d:grid" />} />
+      <TitreHallOfFame />
       <Body className="gap-4 pt-1.5 d:gap-6 d:pt-0">
-        <HofSummary deaths={deaths} className="grid d:hidden" />
         <HallOfFame year={season.year} deaths={deaths} before={before} showPickers={showPickers} lastMonth={Math.max(lastMonth, initial)} initial={initial} />
       </Body>
     </Page>
