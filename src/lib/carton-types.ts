@@ -41,13 +41,24 @@ export interface CandidateView {
   deathIndex: number;
 }
 
-/** Détail d'un décès : circonstances, vote Cheh, points par joueur. */
+/** Détail d'un décès dans la fiche : circonstances, points rapportés, vote Cheh. */
 export interface DeathDetail {
   /** Tranche d'âge et circonstances retenues dans le calcul. */
   tags: { code: string; label: string; x: number }[];
   /** null : pas de vote. `closesAt` null : vote clos. */
   cheh: null | { closesAt: string | null; myVote: boolean | null; yes: number; players: number; threshold: number };
-  lines: { userId: string; pseudo: string; avatar: string | null; points: number; formula: string; me: boolean }[];
+  /** Points rapportés à qui l'avait, sans les bonus propres à un joueur (jokers, En famille…). null : personne n'en a gagné. */
+  earned: number | null;
+}
+
+/** Page du décès : ce que chaque joueur a gagné. */
+export interface DeathLine {
+  userId: string;
+  pseudo: string;
+  avatar: string | null;
+  points: number;
+  formula: string;
+  me: boolean;
 }
 
 export const JOKER_EMOJI: Record<JokerType, string> = { countdown: "⌚", complicite: "🤝", jeando: "¿", creve: "😡" };

@@ -10,7 +10,7 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
   const { eventId } = await props.params;
   const death = await getDeath(eventId);
   if (!death) notFound();
-  const { person, deathDate, pickers, detail } = death;
+  const { person, deathDate, pickers, detail, lines } = death;
 
   const tomb = (
     <section className="flex flex-col items-center gap-3.5 d:gap-6">
@@ -41,8 +41,8 @@ export default async function DecesPage(props: PageProps<"/deces/[eventId]">) {
           <section className="flex flex-col gap-2 d:glass d:gap-0">
             <h2 className="titre d:px-4 d:pb-2 d:pt-[18px] d:text-[22px]">Points par joueur</h2>
             <div className="glass d:border-0 d:bg-transparent">
-              {detail.lines.length === 0 && <p className="px-3 py-3 text-sm text-gris">Les points apparaîtront au prochain calcul.</p>}
-              <DeathLines lines={detail.lines} />
+              {lines.length === 0 && <p className="px-3 py-3 text-sm text-gris">Les points apparaîtront au prochain calcul.</p>}
+              <DeathLines lines={lines} />
             </div>
           </section>
         </div>

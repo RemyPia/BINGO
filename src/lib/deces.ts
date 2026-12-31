@@ -1,6 +1,6 @@
 import "server-only";
 import { getPickers, getProfiles, latestRunId } from "./carton";
-import { ageAt, fmtX, JOKER_LABEL, type DeathDetail, type JokerType, type PlayerChip } from "./carton-types";
+import { ageAt, fmtX, JOKER_LABEL, type DeathDetail, type DeathLine, type JokerType, type PlayerChip } from "./carton-types";
 import { getCurrentProfile, getRuleSet } from "./data";
 import { createClient } from "./supabase/server";
 
@@ -15,6 +15,7 @@ export interface Death {
   deathDate: string;
   pickers: PlayerChip[];
   detail: DeathDetail;
+  lines: DeathLine[];
 }
 
 const isFuture = (d: string | null) => !!d && new Date(d).getTime() > Date.now();
@@ -91,6 +92,9 @@ export async function getDeath(eventId: string): Promise<Death | null> {
     }
     lines.set(r.user_id, cur);
   }
+  // Même nombre de points pour tous ceux qui l'avaient. En famille et Délit d'initié, propres à un joueur, ne font
+  // qu'augmenter : on garde le plus petit. À 0 (Jeand'O, Bernadette qui remplace) : ignoré
+  const won = rows.filter((r) => r.kind === "death" && Number(r.points) > 0).map((r) => Number(r.points));
   const open = isFuture(ev.cheh_closes_at);
   const t = (tally as { yes: number; no: number; players: number }[] | null)?.[0] ?? { yes: 0, no: 0, players: 0 };
 
@@ -104,9 +108,10 @@ export async function getDeath(eventId: string): Promise<Death | null> {
         ev.cheh_closes_at && (open || t.yes + t.no > 0)
           ? { closesAt: open ? (ev.cheh_closes_at as string) : null, myVote: (myVote?.vote as boolean | undefined) ?? null, yes: t.yes, players: t.players, threshold: rules?.chehThreshold ?? 0.5 }
           : null,
-      lines: [...lines.values()]
-        .sort((x, y) => y.points - x.points)
-        .map((l) => ({ ...l, pseudo: name(l.userId), avatar: profiles.get(l.userId)?.avatar_path ?? null, me: l.userId === profile.id })),
+      earned: won.length ? Math.min(...won) : null,
     },
+    lines: [...lines.values()]
+      .sort((x, y) => y.points - x.points)
+      .map((l) => ({ ...l, pseudo: name(l.userId), avatar: profiles.get(l.userId)?.avatar_path ?? null, me: l.userId === profile.id })),
   };
 }

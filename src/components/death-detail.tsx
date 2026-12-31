@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { readDeathDetail } from "@/app/(jeu)/_actions/deces";
-import { fmtPts, fmtX, type DeathDetail } from "@/lib/carton-types";
+import { fmtPts, fmtX, type DeathDetail, type DeathLine } from "@/lib/carton-types";
 import { Avatar } from "./avatar";
 import { ChehVote } from "./cheh-vote";
 
@@ -21,8 +21,8 @@ export function DeathTags({ tags }: { tags: DeathDetail["tags"] }) {
   );
 }
 
-/** Une ligne par joueur : calcul et points gagnés, lien vers son profil. */
-export function DeathLines({ lines }: { lines: DeathDetail["lines"] }) {
+/** Page du décès, une ligne par joueur : calcul et points gagnés, lien vers son profil. */
+export function DeathLines({ lines }: { lines: DeathLine[] }) {
   return lines.map((l) => (
     <Link
       key={l.userId}
@@ -62,15 +62,13 @@ export function DeathDetailBlock({ eventId, name }: { eventId: string; name: str
   return (
     <>
       <DeathTags tags={detail.tags} />
-      {detail.cheh && <ChehVote eventId={eventId} name={name} {...detail.cheh} />}
-      {detail.lines.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="titre">Points par joueur</h2>
-          <div className="glass">
-            <DeathLines lines={detail.lines} />
-          </div>
-        </section>
+      {detail.earned !== null && (
+        <div className="glass flex items-center justify-between gap-3 px-3.5 py-3">
+          <span className="label text-[13px]">Points rapportés</span>
+          <span className="font-titre text-[30px] uppercase leading-none text-acide">+{fmtPts(detail.earned)}</span>
+        </div>
       )}
+      {detail.cheh && <ChehVote eventId={eventId} name={name} {...detail.cheh} />}
     </>
   );
 }
