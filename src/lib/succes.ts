@@ -16,6 +16,8 @@ export const SUCCES = [
       { code: "faux_depart", emoji: "💦", nom: "Précoce", condition: "Un candidat mort avant le 1er janvier, liste déjà validée" },
       { code: "consensuel", emoji: "🐑", nom: "Consensuel", condition: "Tous tes candidats sont aussi cités par d'autres joueurs" },
       { code: "super_normie", emoji: "👍", nom: "Normie fait des vidéos", condition: "5 Normies ou plus dans ta liste" },
+      { code: "copier_coller", emoji: "👯", nom: "Copier-coller", condition: "10 candidats en commun avec un autre joueur" },
+      { code: "club_des_cent", emoji: "💯", nom: "Club des cent", condition: "4 centenaires dans ta liste" },
     ],
   },
   {
@@ -28,6 +30,7 @@ export const SUCCES = [
       { code: "quine", emoji: "➖", nom: "Quine", condition: "Une ligne complète du carton (4 morts)" },
       { code: "double_quine", emoji: "🟰", nom: "Double quine", condition: "Deux lignes complètes" },
       { code: "carton_plein", emoji: "🎱", nom: "Carton plein", condition: "Les 20 sont morts" },
+      { code: "toujours_debout", emoji: "🕊️", nom: "Toujours debout", condition: "Finir la saison sans un seul mort" },
     ],
   },
   {
@@ -46,6 +49,7 @@ export const SUCCES = [
       { code: "sur_le_fil", emoji: "🏁", nom: "Sur le fil", condition: "Un décès le 31 décembre" },
       { code: "tir_groupe", emoji: "🎯", nom: "Tir groupé", condition: "3 morts de la même catégorie" },
       { code: "cocorico", emoji: "🐓", nom: "Cocorico", condition: "5 morts français" },
+      { code: "generation_bingo", emoji: "🪜", nom: "Génération bingo", condition: "Des morts dans 4 tranches d'âge différentes" },
       { code: "jackpot", emoji: "💰", nom: "Jackpot", condition: "50 points ou plus sur un seul décès" },
       { code: "tout_ca_pour_ca", emoji: "🥜", nom: "Tout ça pour ça", condition: "Un décès qui rapporte moins de 2 points" },
     ],

@@ -36,11 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("43 succès, sans code ni emoji en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(43);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(43);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(43);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([9, 7, 15, 8, 4]);
+  it("47 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(47);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(47);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(47);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([11, 8, 16, 8, 4]);
   });
 });
 
@@ -119,6 +119,49 @@ describe("Normie fait des vidéos", () => {
   it("4 Normies, ou 5 candidats sur 9 listes seulement : rien", () => {
     expect(go(4).of("j1").super_normie).toBeUndefined();
     expect(go(5, 9).of("j1").super_normie).toBeUndefined();
+  });
+});
+
+describe("Copier-coller, Club des cent, Toujours debout, Génération bingo", () => {
+  it("Copier-coller : 10 en commun avec un même joueur, daté de la seconde liste, pour les deux", () => {
+    const go = (tonton: number, lea = 0) =>
+      run(
+        {
+          participants: ["zoe", "tonton", "lea"],
+          personalities: twenty,
+          selections: [...zoeList, ...twenty.slice(0, tonton).map((p, i) => sel("tonton", p.id, i + 1)), ...twenty.slice(10, 10 + lea).map((p, i) => sel("lea", p.id, i + 1))],
+        },
+        { submissions: [{ userId: "zoe", submittedAt: "2026-12-20T10:00:00Z", validated: true }, { userId: "tonton", submittedAt: "2026-12-22T10:00:00Z", validated: true }] },
+      );
+    expect(go(10).zoe.copier_coller).toBe("2026-12-22");
+    expect(go(10).tonton.copier_coller).toBe("2026-12-22");
+    expect(go(9).zoe.copier_coller).toBeUndefined();
+    expect(go(5, 5).zoe.copier_coller).toBeUndefined(); // 10 en tout, mais avec deux joueurs
+  });
+
+  it("Club des cent : 4 centenaires au début de la saison, un mort à 99 ans n'en est pas un", () => {
+    const go = (births: string[], events: DeathEvent[] = []) =>
+      run({ personalities: births.map((b, i) => person(`x${i}`, b)), selections: births.map((_, i) => sel("zoe", `x${i}`, i + 1)), events }).zoe.club_des_cent;
+    const old = ["1920-01-01", "1925-01-01", "1926-05-05"];
+    expect(go([...old, "1927-01-01"])).toBe("2027-01-01");
+    expect(go([...old, "1927-01-02"])).toBeUndefined();
+    expect(go(["1920-01-01", "1925-01-01", "1926-05-05", "1924-01-01"], [death("x3", "2023-06-01")])).toBeUndefined();
+  });
+
+  it("Toujours debout : saison finie, liste rendue, aucun mort (un Zombie ne compte pas)", () => {
+    const go = (events: DeathEvent[], today = "2028-01-01") => run({ personalities: twenty, selections: zoeList, events, today });
+    expect(go([]).zoe.toujours_debout).toBe("2027-12-31");
+    expect(go([]).tonton.toujours_debout).toBeUndefined();
+    expect(go([death("p1", "2024-01-01")]).zoe.toujours_debout).toBe("2027-12-31");
+    expect(go([death("p1", "2027-12-31")]).zoe.toujours_debout).toBeUndefined();
+    expect(go([], "2027-12-31").zoe.toujours_debout).toBeUndefined();
+  });
+
+  it("Génération bingo : 4 tranches d'âge du barème, au jour de la 4e", () => {
+    const go = (births: string[]) =>
+      run({ personalities: births.map((b, i) => person(`x${i}`, b)), selections: births.map((_, i) => sel("zoe", `x${i}`, i + 1)), events: births.map((_, i) => death(`x${i}`, `2027-0${i + 1}-10`)) }).zoe.generation_bingo;
+    expect(go(["1990-01-01", "1975-01-01", "1955-01-01", "1940-01-01"])).toBe("2027-04-10");
+    expect(go(["1990-01-01", "1975-01-01", "1955-01-01", "1956-01-01"])).toBeUndefined();
   });
 });
 

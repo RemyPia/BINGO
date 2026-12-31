@@ -5,7 +5,7 @@ import { parisDay } from "../dates";
 import type { SuccesCode } from "../succes";
 import { asListed, distinctNationalities, isFalseStart } from "./criteria";
 import { CELLS, completedLines } from "./lines";
-import { ageAt, chehPassed, NORMIE_MIN, rank } from "./engine";
+import { ageAt, chehPassed, findAgeBracket, NORMIE_MIN, rank } from "./engine";
 import type { ScoringInput, ScoringResult } from "./types";
 
 /** Une liste rendue. `validated` : acceptée par un admin (sinon, encore à valider). */
@@ -115,6 +115,21 @@ export function computeAchievements(
       )
       .sort();
     if (normieOn.length >= 5) unlock(userId, "super_normie", [on, normieOn[4]].sort()[1]);
+    // Copier-coller : 10 candidats en commun avec un même joueur. Daté du jour où la seconde des deux listes a été rendue
+    const myPeople = new Set(mine.map((s) => s.personalityId));
+    for (const other of players) {
+      if (other === userId) continue;
+      const common = selections.filter((s) => s.userId === other && myPeople.has(s.personalityId)).length;
+      if (common >= 10) unlock(userId, "copier_coller", [on, submittedOn.get(other) ?? season.start].sort()[1]);
+    }
+    // Club des cent : âge au début de la saison, ou à sa mort pour un candidat déjà mort
+    const hundreds = mine.filter((s) => {
+      const diedBefore = input.events.find((e) => e.personalityId === s.personalityId && e.deathDate < season.start)?.deathDate;
+      return ageAt(people.get(s.personalityId)!.birthDate, diedBefore ?? season.start) >= 100;
+    });
+    if (hundreds.length >= 4) unlock(userId, "club_des_cent", on);
+    // Toujours debout : une fois la saison finie. Les Zombies ne sont pas des morts de la saison
+    if (input.today > season.end && !mine.some((s) => eventByPerson.has(s.personalityId))) unlock(userId, "toujours_debout", season.end);
   }
 
   // 2. Les décès et le tableau de chasse
@@ -154,6 +169,9 @@ export function computeAchievements(
       if (d.age >= 100) unlock(userId, "vin_de_garde", d.date);
       if (d.age < 40) unlock(userId, "parti_trop_tot", d.date);
       if (soFar.some((o) => Math.abs(o.age - d.age) >= 50)) unlock(userId, "grand_ecart", d.date);
+      // Génération bingo : les tranches d'âge du barème
+      const brackets = new Set(soFar.map((o) => findAgeBracket(input.ruleSet.ageBrackets, o.age)?.code).filter(Boolean));
+      if (brackets.size >= 4) unlock(userId, "generation_bingo", d.date);
       // Double nationalité : une seule retenue par candidat, comme pour Auberge espagnole
       if (distinctNationalities(soFar.map((o) => o.person.nationalities)) >= 5) unlock(userId, "tour_du_monde", d.date);
       if (i >= 2 && daysBetween(dead[i - 2].date, d.date) <= 30) unlock(userId, "loi_des_series", d.date);
