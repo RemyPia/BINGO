@@ -136,7 +136,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 
 ## Succès
 
-47 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
+48 succès, sans aucun point. Page **Succès** du menu (les siens, avec ceux qui restent à débloquer) et bloc « Succès » sur le profil de chaque joueur (seulement ceux débloqués).
 
 - Noms, emojis et conditions affichées : `src/lib/succes.ts`. Règles : `computeAchievements()` (`src/lib/scoring/achievements.ts`), fonction pure testée comme le moteur de points.
 - Enregistrés dans `achievements` (migration `20261217000009_succes.sql`) à chaque recalcul des points et à chaque validation ou refus de liste. Un décès corrigé ou supprimé retire donc les succès qui en dépendaient.
@@ -159,6 +159,7 @@ Admin › **Base de personnalités** › Importer la base. Compter 15 à 30 minu
 | Normie fait des vidéos (code `super_normie`) | 5 Normies ou plus dans la liste, Zombies compris. Même seuil que le barème : un Normie est sur 10 listes validées ou plus, celle du joueur comprise. Daté du jour où le 5e est devenu Normie. Demandé et nommé par Rémy le 30 déc. |
 | Copier-coller | 10 candidats ou plus en commun avec un même joueur. Les deux joueurs le gagnent, daté du jour où la seconde liste a été rendue. Demandé par Rémy le 31 déc. |
 | Club des cent | 4 candidats de 100 ans ou plus au début de la saison (pour un candidat déjà mort : à sa mort). Demandé par Rémy le 31 déc. |
+| Soldat inconnu | Plus de 15 (donc 16 ou plus) candidats de sa liste dont le joueur a lui-même créé la fiche (`personalities.created_by`). Une fiche créée puis retirée de la liste, créée par un autre joueur, ou fusionnée avec une fiche de la base ne compte pas. Demandé par Rémy le 31 déc. |
 | Toujours debout | Aucun mort de la saison sur sa liste, attribué après la fin de la saison. Un Zombie ou un Précoce ne compte pas comme un mort. Demandé par Rémy le 31 déc. |
 | Génération bingo | Des morts dans 4 des 7 tranches d'âge du barème (âge au décès). Demandé par Rémy le 31 déc. |
 | Bon anniversaire | Le candidat meurt le jour de son propre anniversaire (à ne pas confondre avec l'événement Envoie KDO, l'anniversaire du joueur) |

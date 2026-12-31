@@ -36,11 +36,11 @@ const withDeaths = (slots: number[], gap = 1) =>
   run({ personalities: twenty, selections: zoeList, events: slots.map((s, i) => death(`p${s}`, new Date(Date.UTC(2027, 0, 5 + i * gap)).toISOString().slice(0, 10))) }).zoe;
 
 describe("catalogue", () => {
-  it("47 succès, sans code ni emoji en double", () => {
-    expect(TOUS_LES_SUCCES).toHaveLength(47);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(47);
-    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(47);
-    expect(SUCCES.map((g) => g.succes.length)).toEqual([11, 8, 16, 8, 4]);
+  it("48 succès, sans code ni emoji en double", () => {
+    expect(TOUS_LES_SUCCES).toHaveLength(48);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.code)).size).toBe(48);
+    expect(new Set(TOUS_LES_SUCCES.map((s) => s.emoji)).size).toBe(48);
+    expect(SUCCES.map((g) => g.succes.length)).toEqual([12, 8, 16, 8, 4]);
   });
 });
 
@@ -146,6 +146,17 @@ describe("Copier-coller, Club des cent, Toujours debout, Génération bingo", ()
     expect(go([...old, "1927-01-01"])).toBe("2027-01-01");
     expect(go([...old, "1927-01-02"])).toBeUndefined();
     expect(go(["1920-01-01", "1925-01-01", "1926-05-05", "1924-01-01"], [death("x3", "2023-06-01")])).toBeUndefined();
+  });
+
+  it("Soldat inconnu : plus de 15 candidats de sa liste créés par lui, pas par un autre", () => {
+    const go = (byZoe: number, byTonton = 0) =>
+      run({
+        personalities: twenty.map((p, i) => ({ ...p, createdBy: i < byZoe ? "zoe" : i < byZoe + byTonton ? "tonton" : null })),
+        selections: [...zoeList, ...twenty.map((p, i) => sel("tonton", p.id, i + 1))],
+      });
+    expect(go(16).zoe.soldat_inconnu).toBe("2027-01-01");
+    expect(go(16).tonton.soldat_inconnu).toBeUndefined();
+    expect(go(15, 5).zoe.soldat_inconnu).toBeUndefined();
   });
 
   it("Toujours debout : saison finie, liste rendue, aucun mort (un Zombie ne compte pas)", () => {

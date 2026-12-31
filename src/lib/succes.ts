@@ -18,6 +18,7 @@ export const SUCCES = [
       { code: "super_normie", emoji: "👍", nom: "Normie fait des vidéos", condition: "5 Normies ou plus dans ta liste" },
       { code: "copier_coller", emoji: "👯", nom: "Copier-coller", condition: "10 candidats en commun avec un autre joueur" },
       { code: "club_des_cent", emoji: "💯", nom: "Club des cent", condition: "4 centenaires dans ta liste" },
+      { code: "soldat_inconnu", emoji: "🪖", nom: "Soldat inconnu", condition: "Plus de 15 candidats de ta liste créés par toi, absents de la base" },
     ],
   },
   {

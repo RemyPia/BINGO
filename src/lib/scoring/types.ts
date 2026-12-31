@@ -75,6 +75,8 @@ export interface Personality {
   sex: "F" | "M" | "X" | null;
   categoryId: string | null;
   nationalities: string[];
+  /** Joueur qui a créé la fiche (null : elle vient de la base). Succès Soldat inconnu. */
+  createdBy?: string | null;
 }
 
 export interface Selection {

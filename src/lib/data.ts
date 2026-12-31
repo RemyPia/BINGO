@@ -343,7 +343,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
     const { data, error } = await readByIds(personalityIds, (batch) =>
       supabase
         .from("personalities")
-        .select("id, display_name, last_name, birth_date, death_date, sex, category_id, personality_nationalities (country_code)")
+        .select("id, display_name, last_name, birth_date, death_date, sex, category_id, created_by, personality_nationalities (country_code)")
         .in("id", batch),
     );
     if (error) throw new Error(error.message);
@@ -357,6 +357,7 @@ export async function loadScoringInput(season: Season): Promise<{ input: Scoring
         sex: p.sex,
         categoryId: p.category_id,
         nationalities: (p.personality_nationalities ?? []).map((n: { country_code: string }) => n.country_code),
+        createdBy: p.created_by,
       });
     }
   }
