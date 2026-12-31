@@ -206,6 +206,32 @@ describe("décès", () => {
     expect((await vote()).affectedRows).toBe(1);
   });
 
+  it("une fleur par joueur et par décès, visible par tous, modifiable par son auteur seulement", async () => {
+    const poser = (user: string, fleur: string) =>
+      db.query(
+        `insert into event_flowers (event_id, user_id, flower) select id, $1, $2 from events where personality_id = $3
+         on conflict (event_id, user_id) do update set flower = excluded.flower`,
+        [user, fleur, persons[0]],
+      );
+    await asUser(db, ZOE);
+    await poser(ZOE, "rose");
+    await poser(ZOE, "ortie");
+    await expect(poser(ZOE, "cactus")).rejects.toThrow(/check constraint/);
+    await expect(poser(TONTON, "rose")).rejects.toThrow(/row-level security/);
+    await asUser(db, TONTON);
+    await poser(TONTON, "tulipe");
+    const res = await db.query(`update event_flowers set flower = 'rose' where user_id = $1`, [ZOE]);
+    expect(res.affectedRows ?? 0).toBe(0);
+    const rows = (await db.query<{ flower: string }>(`select flower from event_flowers order by flower`)).rows;
+    expect(rows.map((r) => r.flower)).toEqual(["ortie", "tulipe"]);
+    // Décès pas encore confirmé : pas de fleur
+    await asUser(db, ADMIN);
+    await db.query(`update events set status = 'to_verify' where personality_id = $1`, [persons[0]]);
+    const id = await one<{ id: string }>(`select id from events where personality_id = $1`, [persons[0]]);
+    await expect(db.query(`insert into event_flowers (event_id, user_id, flower) values ($1, $2, 'rose')`, [id.id, ADMIN])).rejects.toThrow(/row-level security/);
+    await db.query(`update events set status = 'confirmed' where personality_id = $1`, [persons[0]]);
+  });
+
   it("trace les actions dans le journal d'audit, qui ne se modifie pas", async () => {
     await asSuperuser(db);
     const n = await one<{ n: number }>(`select count(*)::int n from audit_logs where entity = 'events'`);

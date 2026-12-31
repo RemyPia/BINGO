@@ -66,6 +66,8 @@ export interface DernierParti {
   eventId: string;
   name: string;
   photo: string | null;
+  birthDate: string;
+  deathDate: string;
   age: number;
   /** « aujourd'hui », « hier », « il y a 3 jours » */
   ago: string;
@@ -96,6 +98,8 @@ export async function getDernierParti(season: Season): Promise<DernierParti | nu
     eventId: data.id,
     name: p.display_name,
     photo: p.photo_path,
+    birthDate: p.birth_date,
+    deathDate: data.death_date,
     age: ageAt(p.birth_date, data.death_date),
     ago: days === 0 ? "aujourd'hui" : days === 1 ? "hier" : `il y a ${days} jours`,
   };

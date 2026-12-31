@@ -60,6 +60,7 @@ Tusker Grotesk est sous licence payante : ses fichiers ne sont pas dans le dép�
 
 - **Du nouveau** (`src/lib/nouveau.ts`, fonction pure testée) : un seul message sous le rang, la case concernée entourée en rose ; rien à dire, pas de bloc. Ordre : ce qui vient d'arriver (3 jours : Cheh gagné, quine, Jeand'O, décès), Bernadette (3 jours avant), anniversaires (changement de tranche d'âge 2 jours avant, puis anniversaire du jour ; jamais un mineur), Complicité posée chez soi (3 jours), quine à un mort près, Crève (30 derniers jours de la saison). La quine possible passe après les messages datés : elle peut rester vraie des semaines.
 - **Dernier parti** (`src/lib/accueil.ts`) : dernier mort confirmé de la saison présent sur la liste d'au moins un joueur (les morts que personne n'avait n'y passent pas). Caché tant que le joueur n'a pas voté Cheh sur ce mort : il est alors dans le bandeau rose.
+- **Tombe fleurie** (`src/components/tombe-fleurie.tsx`, `src/lib/fleurs.ts`) : toucher « Dernier parti » fait monter la tombe. Chaque joueur dépose une fleur par décès (rose, marguerite, tulipe, chrysanthème, ortie), visible par tous et modifiable. Aucun point. Table `event_flowers`, migration `20261231000002_fleurs.sql` : à appliquer avant la mise en ligne, sinon le panneau affiche « Les fleurs sont indisponibles pour le moment. ».
 - Plus de bascule carton / liste ni de bouton « Ajouter un décès » sur l'accueil (demandé par Rémy le 23 déc.) ; le bouton est dans le menu Administration.
 
 ## Installation sur l'écran d'accueil

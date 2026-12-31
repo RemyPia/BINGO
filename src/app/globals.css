@@ -413,6 +413,35 @@ body {
 .anim-panneau {
   animation: monte 0.2s ease-out;
 }
+/* Tombe du dernier parti : le panneau monte de tout en bas, comme une page */
+@keyframes monte-page {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.anim-panneau.anim-page {
+  animation: monte-page 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fleur-tombe {
+  animation: fleur-tombe 0.55s cubic-bezier(0.3, 0.9, 0.4, 1.15);
+}
+@keyframes fleur-tombe {
+  from { transform: translateY(-190px) rotate(-25deg); opacity: 0; }
+}
+/* Scène de 500 px, réduite sur les écrans courts pour que les fleurs à choisir restent visibles */
+.scene-tombe {
+  --echelle: 1;
+  height: calc(500px * var(--echelle));
+}
+.scene-tombe-cadre {
+  transform: translateX(-50%) scale(var(--echelle));
+  transform-origin: bottom center;
+}
+@media (max-height: 880px) {
+  .scene-tombe { --echelle: 0.86; }
+}
+@media (max-height: 760px) {
+  .scene-tombe { --echelle: 0.68; }
+}
 @keyframes menu {
   from { transform: translateX(-40px); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -421,7 +450,8 @@ body {
   animation: menu 0.22s ease-out;
 }
 @media (min-width: 60rem) {
-  .anim-panneau {
+  .anim-panneau,
+  .anim-panneau.anim-page {
     animation: tiroir 0.22s ease-out;
   }
 }
@@ -440,7 +470,9 @@ body {
   .nuage-d1,
   .nuage-d2,
   .anim-menu,
-  .anim-panneau {
+  .fleur-tombe,
+  .anim-panneau,
+  .anim-panneau.anim-page {
     animation: none;
   }
 }

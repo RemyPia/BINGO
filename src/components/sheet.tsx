@@ -12,6 +12,7 @@ export function Sheet({
   label,
   children,
   centered = false,
+  slide = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -19,6 +20,8 @@ export function Sheet({
   children: ReactNode;
   /** Desktop : fenêtre centrée au lieu du tiroir (ex. changer d'avatar). */
   centered?: boolean;
+  /** Mobile : monte de tout en bas, comme une page (tombe du dernier parti). */
+  slide?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -36,7 +39,7 @@ export function Sheet({
     >
       <button type="button" aria-label="Fermer" className="absolute inset-0 cursor-pointer bg-[rgba(3,4,14,.72)] d:bg-[rgba(3,4,14,.66)]" onClick={onClose} />
       <div
-        className={`anim-panneau relative max-h-[88dvh] w-full max-w-[480px] overflow-y-auto border-t border-[rgba(120,140,220,.35)] bg-[#0B0E26] px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-[18px] ${
+        className={`anim-panneau ${slide ? "anim-page" : ""} relative max-h-[88dvh] w-full max-w-[480px] overflow-y-auto border-t border-[rgba(120,140,220,.35)] bg-[#0B0E26] px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-[18px] ${
           centered
             ? "d:max-h-[90dvh] d:w-[480px] d:border d:px-8 d:pb-8 d:pt-7 d:shadow-[0_24px_60px_rgba(0,0,0,.55)]"
             : "d:h-full d:max-h-none d:w-[440px] d:max-w-none d:border-l d:border-t-0 d:px-8 d:pb-8 d:pt-7 d:shadow-[-24px_0_60px_rgba(0,0,0,.55)]"

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { DernierParti } from "@/lib/accueil";
 import type { CandidateView } from "@/lib/carton-types";
@@ -8,6 +7,7 @@ import type { Nouveau } from "@/lib/nouveau";
 import { CandidatePanelContent } from "./candidate-panel";
 import { Sheet } from "./sheet";
 import { Stele } from "./stele";
+import { TombeFleurie } from "./tombe-fleurie";
 
 const TONE: Record<Nouveau["tone"], string> = { neutre: "text-os", gain: "text-acide", perte: "text-[#FF7CC0]" };
 
@@ -37,18 +37,24 @@ export function NouveauCard({ news, candidate }: { news: Nouveau; candidate: Can
   );
 }
 
-/** « Dernier parti » : le dernier mort de la saison. Mène à la page du décès. */
+/** « Dernier parti » : le dernier mort des listes. Le toucher fait monter sa tombe, où déposer une fleur. */
 export function DernierPartiCard({ last }: { last: DernierParti }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Link href={`/deces/${last.eventId}`} className="glass ligne-lien flex items-center gap-3.5 px-3.5 py-3 d:px-6 d:py-4">
-      <Stele photo={last.photo} name={last.name} dead w={66} h={78} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-label text-[13px] uppercase tracking-[.06em] text-gris">Dernier parti</span>
-        <span className="text-balance font-titre text-xl uppercase leading-[1.05]">{last.name}</span>
-        <span className="text-[13px] text-gris">
-          {last.age} ans · {last.ago}
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="glass ligne-lien flex w-full cursor-pointer items-center gap-3.5 px-3.5 py-3 text-left d:px-6 d:py-4">
+        <Stele photo={last.photo} name={last.name} dead w={66} h={78} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-label text-[13px] uppercase tracking-[.06em] text-gris">Dernier parti</span>
+          <span className="text-balance font-titre text-xl uppercase leading-[1.05]">{last.name}</span>
+          <span className="text-[13px] text-gris">
+            {last.age} ans · {last.ago}
+          </span>
         </span>
-      </span>
-    </Link>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} label={`Tombe de ${last.name}`} slide>
+        <TombeFleurie last={last} />
+      </Sheet>
+    </>
   );
 }
