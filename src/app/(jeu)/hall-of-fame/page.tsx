@@ -1,5 +1,4 @@
 import { HallOfFame, type HofDeath } from "@/components/hall-of-fame";
-import { TitreHallOfFame } from "@/components/logo";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getPickers, latestRunId } from "@/lib/carton";
 import { ageAt, type PlayerChip } from "@/lib/carton-types";
@@ -137,7 +136,7 @@ export default async function HallOfFamePage() {
 
   return (
     <Page>
-      <TitreHallOfFame />
+      <h1 className="titre-hof">Hall of Fame</h1>
       <Body className="gap-4 pt-1.5 d:gap-6 d:pt-0">
         <HallOfFame year={season.year} deaths={deaths} before={before} showPickers={showPickers} lastMonth={Math.max(lastMonth, initial)} initial={initial} />
       </Body>
