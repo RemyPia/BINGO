@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { JokerBadge } from "@/components/carton";
+import { JokerPoints, JokersTotal } from "@/components/joker-points";
 import { Stele } from "@/components/stele";
 import type { PlayerJoker } from "@/lib/carton";
 import { fmtPts, JOKER_LABEL, type JokerType } from "@/lib/carton-types";
@@ -128,6 +129,7 @@ export function JokerCards({
         <span className="block text-[15px] font-bold">{j.name}</span>
         <span className="text-[13px] text-gris">{detail(j)}</span>
       </span>
+      {j.points !== null && <JokerPoints points={j.points} className="text-2xl" />}
       {canEdit(j) && (
         <button type="button" className="min-h-11 shrink-0 border border-rose bg-[rgba(255,63,164,.12)] px-3 font-titre text-base uppercase tracking-[.04em] text-rose" disabled={pending} onClick={() => edit(j)}>
           Modifier
@@ -237,6 +239,7 @@ export function JokerCards({
 
   return (
     <div className="flex flex-col gap-2.5 d:grid d:grid-cols-2 d:items-start d:gap-7">
+      <JokersTotal jokers={played} className="d:col-span-2" />
       {card("countdown", 1)}
       {card("creve", 1)}
       {card("complicite", rules.complicites)}

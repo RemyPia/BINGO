@@ -6,6 +6,7 @@ import type { PlayerJoker } from "@/lib/carton";
 import { JOKER_LABEL } from "@/lib/carton-types";
 import { JokerBadge } from "./carton";
 import { Icon } from "./icons";
+import { JokerPoints, JokersTotal } from "./joker-points";
 import { Sheet } from "./sheet";
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -62,29 +63,31 @@ export function PlayerJokersButton({
         ) : jokers.length === 0 ? (
           <p className="glass px-4 py-3 text-sm text-gris">Aucun joker posé.</p>
         ) : (
-          <ul className="flex flex-col border-t border-[rgba(120,140,220,.2)]">
-            {jokers.map((j) => {
-              const toMe = !me && j.targetPlayerId === viewerId;
-              return (
-                <li key={j.id} className="flex min-h-14 items-center gap-3.5 border-b border-[rgba(120,140,220,.2)] py-2">
-                  <span className="w-[26px] shrink-0 text-center">
-                    <JokerBadge type={j.type} size={20} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="label">{JOKER_LABEL[j.type]}</span>
-                    <span className={`truncate text-sm font-bold ${j.deathDate ? "text-gris" : ""}`}>
-                      {j.name}
-                      {j.deathDate && <span className="font-label text-[11px] font-normal uppercase tracking-[.08em]"> · mort le {fmtDate(j.deathDate)}</span>}
+          <>
+            <JokersTotal jokers={jokers} className="mb-4" />
+            <ul className="flex flex-col border-t border-[rgba(120,140,220,.2)]">
+              {jokers.map((j) => {
+                const toMe = !me && j.targetPlayerId === viewerId;
+                return (
+                  <li key={j.id} className="flex min-h-14 items-center gap-3.5 border-b border-[rgba(120,140,220,.2)] py-2">
+                    <span className="w-[26px] shrink-0 text-center">
+                      <JokerBadge type={j.type} size={20} />
                     </span>
-                  </span>
-                  <span className={`shrink-0 text-right text-[13px] ${toMe ? "text-rose" : "text-gris"}`}>
-                    {j.type === "countdown" && j.predictedDate ? fmtDate(j.predictedDate) : null}
-                    {j.targetPlayer ? (toMe ? "Chez toi" : `Chez ${j.targetPlayer}`) : null}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="label">{JOKER_LABEL[j.type]}</span>
+                      <span className={`truncate text-sm font-bold ${j.deathDate ? "text-gris" : ""}`}>{j.name}</span>
+                      {j.deathDate && <span className="font-label text-[11px] uppercase tracking-[.08em] text-gris">Mort le {fmtDate(j.deathDate)}</span>}
+                    </span>
+                    <span className={`flex shrink-0 flex-col items-end gap-1 text-right text-[13px] ${toMe ? "text-rose" : "text-gris"}`}>
+                      {j.points !== null && <JokerPoints points={j.points} />}
+                      {j.type === "countdown" && j.predictedDate ? fmtDate(j.predictedDate) : null}
+                      {j.targetPlayer ? (toMe ? "Chez toi" : `Chez ${j.targetPlayer}`) : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
 
         {me && (
