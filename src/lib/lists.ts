@@ -1,6 +1,8 @@
 import "server-only";
 import { createClient } from "./supabase/server";
+import { cache } from "react";
 import { getRuleSet, type Season } from "./data";
+import { gardeCourte } from "./garde-courte";
 import { ageAt, findAgeBracket } from "./scoring/engine";
 import { asListed, CROSS_LIST_CRITERIA, evaluateCriteria, isFalseStart, selectionTotal, type ListEntry } from "./scoring/criteria";
 import { bonusDetail } from "./bonus-detail";
@@ -63,11 +65,13 @@ export function potential(rules: RuleSet | null, birthDate: string, refDate: str
   return { age, multiplier, points: Math.round(rules.basePoints * (multiplier ?? 1) * 10) / 10 };
 }
 
-export async function getCategories(): Promise<Category[]> {
+/** Les mêmes pour tous : gardées une minute. */
+const categories = gardeCourte(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order");
-  return (data ?? []) as Category[];
-}
+  const { data, error } = await supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order");
+  return { valeur: (data ?? []) as Category[], complet: !error && !!data?.length };
+});
+export const getCategories = cache((): Promise<Category[]> => categories("actives"));
 
 const PERSON_FIELDS =
   "id, display_name, last_name, birth_date, death_date, sex, category_id, photo_path, description, is_private, created_by, personality_nationalities (country_code)";

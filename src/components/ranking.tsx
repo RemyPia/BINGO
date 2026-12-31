@@ -37,6 +37,8 @@ export function RankRow({ r, me, sub, right }: { r: RankRowData; me: boolean; su
   return (
     <Link
       href={`/joueur/${r.user_id}`}
+      // Plus de 100 lignes : les précharger au défilement ferait autant de visites au serveur
+      prefetch={false}
       className={`ligne ligne-lien flex min-h-12 items-center gap-3 px-3 d:px-3.5 ${me ? "bg-[rgba(255,63,164,.32)] shadow-[inset_4px_0_0_#FF3FA4] hover:bg-[rgba(255,63,164,.4)]" : ""}`}
     >
       <RankStone rank={r.rank} />

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { gardeCourte } from "./garde-courte";
 import { redirect } from "next/navigation";
 import { parisDay } from "./dates";
 import { readAll, readByIds } from "./supabase/read-all";
@@ -131,7 +132,11 @@ export async function seasonFromParam(value: unknown, fallback: Season | null) {
   return (await getOpenSeasons()).find((s) => String(s.year) === value) ?? fallback;
 }
 
-export async function getRuleSet(ruleSetId: string) {
+/**
+ * Barème lu dans la base. Pour afficher une page, passer par getRuleSet ; le calcul des points, lui, lit toujours
+ * la base : un barème d'il y a une minute donnerait un classement faux.
+ */
+async function readRuleSet(ruleSetId: string) {
   const supabase = await createClient();
   const [rs, brackets, modifiers, criteria, specials] = await Promise.all([
     supabase.from("rule_sets").select("*").eq("id", ruleSetId).single(),
@@ -140,7 +145,8 @@ export async function getRuleSet(ruleSetId: string) {
     supabase.from("selection_criteria").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
     supabase.from("special_events").select("*").eq("rule_set_id", ruleSetId).order("sort_order"),
   ]);
-  if (!rs.data) return null;
+  const complet = ![rs, brackets, modifiers, criteria, specials].some((r) => r.error);
+  if (!rs.data) return { valeur: null, complet: false };
   const row = rs.data as RuleSetRow;
   const rules: RuleSet = {
     basePoints: Number(row.base_points),
@@ -202,8 +208,12 @@ export async function getRuleSet(ruleSetId: string) {
       }),
     ),
   };
-  return { row, rules };
+  return { valeur: { row, rules }, complet };
 }
+
+/** Barème de la saison, pour l'affichage : le même pour tous, gardé une minute (lu par presque chaque page). */
+const ruleSets = gardeCourte(readRuleSet);
+export const getRuleSet = cache((ruleSetId: string) => ruleSets(ruleSetId));
 
 export interface ListItem {
   slot: number;
@@ -291,8 +301,10 @@ export async function getRanking(seasonId: string): Promise<RankingEntry[]> {
 export async function loadScoringInput(season: Season): Promise<{ input: ScoringInput; ruleSetId: string; submissions: ListSubmission[] } | null> {
   if (!season.rule_set_id) return null;
   const supabase = await createClient();
-  const ruleSet = await getRuleSet(season.rule_set_id);
+  const { valeur: ruleSet, complet } = await readRuleSet(season.rule_set_id);
   if (!ruleSet) return null;
+  // Un barème lu à moitié fausserait tous les points
+  if (!complet) throw new Error("barème incomplet");
 
   const start = parisDay(season.starts_at);
   const [participants, selections, jokers, events, awards, specialAwards, categories, birthdays, earlier] = await Promise.all([

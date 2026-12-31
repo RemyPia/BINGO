@@ -197,6 +197,12 @@ Pas de maximum dans l'appli. Supabase renvoie 1 000 lignes au plus par lecture, 
 
 Une fois les listes révélées, les données communes de ces deux pages passent par `lecturePartagee` (`src/lib/lecture-partagee.ts`) : une minute en mémoire, et dans Netlify Blobs (`lectures-partagees`) pour les partager entre serveurs. C'est une visite qui déclenche la lecture ; sans visiteur, la base n'est pas lue. Un décès confirmé peut donc apparaître avec une minute de retard sur ces deux pages. Avant la révélation (et 30 s après), jamais de partage : les droits de chacun s'appliquent. Si le stockage ne répond pas en 0,6 s, la page lit la base directement. Ne jamais y mettre une donnée propre au joueur connecté. Forme des données changée : augmenter `VERSION`. Test : `tests/lecture-partagee.test.ts`.
 
+### Barème et catégories : gardés une minute par serveur
+
+Presque chaque page lit le barème (5 requêtes) et les catégories : `gardeCourte` (`src/lib/garde-courte.ts`) les garde une minute dans la mémoire du serveur. Le calcul des points lit toujours la base. Après une migration de barème, l'affichage peut avoir une minute de retard, jamais les points. Les liens vers les profils (Classement, Stats, fiches) ne sont pas préchargés : plus de 100 liens par page.
+
+Migration `20261231000001_lecture_listes.sql` : mêmes droits de lecture sur `selections`, `scores` et `achievements`, mais « admin ? » et « révélé ? » sont vérifiés une fois par requête au lieu d'une fois par ligne. Test : `tests/db/lecture-listes.test.ts`.
+
 ## Barème : il se change par migration SQL
 
 Le barème est une donnée de saison (`rule_sets`, `age_brackets`, `modifiers`, `selection_criteria`, `special_events`). La saison 2027 suit la feuille « Grand Bingo de la Mort 2027 », **en brouillon**. Il n'y a pas d'écran Barème dans l'appli : chaque changement est une nouvelle migration dans `supabase/migrations` (des `update` sur ces tables), poussée dans git puis appliquée à Supabase. Le moteur de calcul n'est pas touché.

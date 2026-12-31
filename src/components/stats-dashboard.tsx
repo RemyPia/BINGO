@@ -203,6 +203,7 @@ export function ProjectionRow({
   return (
     <Link
       href={`/joueur/${r.userId}`}
+      prefetch={false}
       className={`proj-ligne grid min-h-[38px] items-center gap-x-2.5 border-b border-[rgba(120,140,220,.14)] px-3.5 font-mono text-[13px] last:border-b-0 ${me ? "bg-[rgba(255,63,164,.16)]" : "hover:bg-[rgba(120,140,220,.1)]"}`}
     >
       <span className="text-[#8B90B8]">{pad(r.projectedRank)}</span>

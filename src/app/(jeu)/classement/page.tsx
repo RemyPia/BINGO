@@ -56,7 +56,7 @@ export default async function ClassementPage() {
                           <RankStone rank={r.rank} size="lg" />
                         </td>
                         <td className="px-4">
-                          <Link href={`/joueur/${r.user_id}`} className="flex items-center gap-3 font-bold hover:underline">
+                          <Link href={`/joueur/${r.user_id}`} prefetch={false} className="flex items-center gap-3 font-bold hover:underline">
                             <Avatar pseudo={r.pseudo} url={r.avatar_path} size={32} />
                             {r.pseudo}
                             {me && " · toi"}

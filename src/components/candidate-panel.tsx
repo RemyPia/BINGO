@@ -24,7 +24,7 @@ export function PickerChips({ pickers, count, links = true }: { pickers: PlayerC
             </>
           );
           return links ? (
-            <Link key={p.id} href={`/joueur/${p.id}`} className="puce">
+            <Link key={p.id} href={`/joueur/${p.id}`} prefetch={false} className="puce">
               {chip}
             </Link>
           ) : (
