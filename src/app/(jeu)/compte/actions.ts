@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isAvatarDataUrl } from "@/lib/avatar-image";
 import { getCurrentProfile } from "@/lib/data";
 import { lockedMessage, pinSchema, type PinResult } from "@/lib/pin";
 import { createClient } from "@/lib/supabase/server";
@@ -49,10 +50,10 @@ export async function changePin(_: CompteState, form: FormData): Promise<CompteS
   return { ok: "Code changé." };
 }
 
-/** Avatar : photo déjà recadrée et convertie en WebP par le navigateur (data URL), ou null pour les initiales. */
+/** Avatar : photo déjà recadrée et convertie en WebP ou JPEG par le navigateur (data URL), ou null pour les initiales. */
 export async function saveAvatar(dataUrl: string | null) {
   const profile = await getCurrentProfile();
-  if (dataUrl && (!dataUrl.startsWith("data:image/webp;base64,") || dataUrl.length > 120_000)) return { error: "Image non valide." };
+  if (dataUrl && !isAvatarDataUrl(dataUrl)) return { error: "Image non valide." };
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ avatar_path: dataUrl }).eq("id", profile.id);
   if (error) return { error: "Enregistrement impossible." };

@@ -5,10 +5,11 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { PinInput } from "@/components/pin-input";
 import { Sheet } from "@/components/sheet";
+import { exportAvatar } from "@/lib/avatar-image";
 import { changePin, deleteAccount, saveAvatar, saveIdentity } from "./actions";
 
-/** Recadre en carré et convertit en WebP (192 px) dans le navigateur. */
-async function toWebp(file: File): Promise<string> {
+/** Recadre en carré et convertit en WebP, ou en JPEG sur iPhone (192 px), dans le navigateur. */
+async function toAvatar(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
   const side = Math.min(bmp.width, bmp.height);
   const size = 192;
@@ -16,7 +17,7 @@ async function toWebp(file: File): Promise<string> {
   canvas.width = size;
   canvas.height = size;
   canvas.getContext("2d")!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
-  return canvas.toDataURL("image/webp", 0.82);
+  return exportAvatar(canvas);
 }
 
 const field = "flex flex-col gap-1.5 font-label text-sm uppercase tracking-[.08em]";
@@ -54,7 +55,7 @@ export function CompteForm({
   const pick = async (f: File | undefined) => {
     if (!f) return;
     try {
-      setPreview(await toWebp(f));
+      setPreview(await toAvatar(f));
       setErr(null);
     } catch {
       setErr("Image illisible.");
@@ -205,7 +206,10 @@ export function CompteForm({
               <button type="button" className="btn btn-contour min-h-11 px-2" onClick={() => setPreview(null)}>
                 Mes initiales
               </button>
-              <input ref={file} type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+              <input ref={file} type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                  pick(e.target.files?.[0]);
+                  e.target.value = ""; // permet de reprendre la même photo
+                }} />
             </div>
           </div>
           {err && <p className="text-sm text-rose">{err}</p>}
