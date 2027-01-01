@@ -2,7 +2,7 @@ import { CountdownCard } from "@/components/countdown";
 import { RulesButton } from "@/components/rules-button";
 import { Body, Page, ScreenHeader } from "@/components/screen-header";
 import { getBaremeData } from "@/lib/bareme";
-import { listEditable, nextCountdown } from "@/lib/calendar";
+import { isLateDraft, lateCountdown, listEditable, MALUS_RETARD, nextCountdown } from "@/lib/calendar";
 import { getCarton } from "@/lib/carton";
 import { getCurrentProfile, getListSeason, getNextSeason } from "@/lib/data";
 import { getListMessage, seasonRefDate, selectionPoints, selectionProgress } from "@/lib/lists";
@@ -27,7 +27,8 @@ export default async function MaListePage() {
     getListMessage(season, profile.id),
   ]);
   // Clôture puis révélation des listes (les jokers ont leur propre compte à rebours)
-  const countdown = nextCountdown(season, { countdown: 0, creve: 0, complicite: 0, jeando: 0 });
+  const countdown = lateCountdown(participant.status, season) ?? nextCountdown(season, { countdown: 0, creve: 0, complicite: 0, jeando: 0 });
+  const late = isLateDraft(participant.status, season) ? MALUS_RETARD : 0;
   const points = selectionPoints(rules, candidates, categories.length, seasonRefDate(season));
   const bonuses = selectionProgress(rules, candidates, categories, seasonRefDate(season));
   const bareme = season.rule_set_id ? await getBaremeData(season.rule_set_id) : null;
@@ -44,7 +45,8 @@ export default async function MaListePage() {
         rejectionReason={participant.rejectionReason}
         message={message}
         categories={categories}
-        selectionPoints={points.total}
+        selectionPoints={points.total - late}
+        late={late}
         bonuses={bonuses}
         editable={listEditable(participant.status, season)}
         countdown={countdown && <CountdownCard countdown={{ ...countdown, href: undefined }} />}

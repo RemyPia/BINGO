@@ -8,6 +8,7 @@ import { asListed, CROSS_LIST_CRITERIA, evaluateCriteria, isFalseStart, selectio
 import { bonusDetail } from "./bonus-detail";
 import { explain } from "./explications";
 import { criteriaProgress, type CriterionProgress } from "./scoring/progress";
+import { isLateDraft, MALUS_RETARD } from "./calendar";
 import { parisDay, parisLabel } from "./dates";
 import type { AdminAward, RuleSet } from "./scoring/types";
 
@@ -223,7 +224,7 @@ export async function getListSummary(season: Season, userId: string) {
   const { status, count } = await getListProgress(season, userId);
   if (status === "submitted") return "Soumise, en attente de validation";
   if (isRevealed(status)) return "Validée";
-  const limit = season.submission_deadline ? ` · à rendre avant le ${parisLabel(season.submission_deadline)}` : "";
+  const limit = isLateDraft(status, season) ? ` · en retard, −${MALUS_RETARD} points` : season.submission_deadline ? ` · à rendre avant le ${parisLabel(season.submission_deadline)}` : "";
   return `${status === "refused" ? "Refusée, à corriger" : `${count} / 20`}${limit}`;
 }
 

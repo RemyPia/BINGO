@@ -6,11 +6,11 @@ import { Stele } from "@/components/stele";
 import { getCurrentProfile, getListSeason } from "@/lib/data";
 import { birthLong, countries, countryName } from "@/lib/identity";
 import { formatPts, getFullList, getListMessage, seasonRefDate, selectionPoints } from "@/lib/lists";
-import { CROSS_LIST_CRITERIA, REBOOT } from "@/lib/scoring/criteria";
+import { CROSS_LIST_CRITERIA, LIST_MALUS, REBOOT } from "@/lib/scoring/criteria";
 import { shortName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDay, getQueue, Queue, STATUS } from "../queue";
-import { AwardToggle, DecisionForm, RebootCheck } from "./decision";
+import { AwardToggle, DecisionForm, MalusCheck } from "./decision";
 
 function Check({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   return (
@@ -50,8 +50,8 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
   const zombies = dead.filter((c) => !c.falseStart);
   const insider = candidates.filter((c) => c.isInsider);
   const toCheck = candidates.filter((c) => c.createdByPlayer || c.deathDate || c.isInsider || c.isPrivate || !c.photo);
-  const adminCriteria = (rules?.criteria ?? []).filter((c) => c.evaluation === "admin" && c.code !== REBOOT);
-  const reboot = rules?.criteria.find((c) => c.code === REBOOT);
+  const adminCriteria = (rules?.criteria ?? []).filter((c) => c.evaluation === "admin" && !LIST_MALUS.includes(c.code));
+  const malus = (rules?.criteria ?? []).filter((c) => LIST_MALUS.includes(c.code));
   const later = (rules?.criteria ?? []).filter((c) => CROSS_LIST_CRITERIA.includes(c.code)).map((c) => c.label);
   const decided = participant.status !== "submitted";
   const st = STATUS[participant.status];
@@ -171,7 +171,17 @@ export default async function ValiderListePage(props: PageProps<"/admin/listes/[
               </ul>
             </section>
 
-            {reboot && <RebootCheck userId={userId} points={reboot.points} checked={awards.some((a) => a.criterionCode === REBOOT && a.awarded)} />}
+            {malus.map((m) => (
+              <MalusCheck
+                key={m.code}
+                userId={userId}
+                code={m.code}
+                label={m.label}
+                hint={m.code === REBOOT ? "Avait déjà une liste validée et a recréé un compte" : "Soumise après la clôture, coché tout seul"}
+                points={m.points}
+                checked={awards.some((a) => a.criterionCode === m.code && a.awarded)}
+              />
+            ))}
 
             {decided ? (
               <p className="glass px-3.5 py-3 text-sm">

@@ -339,9 +339,10 @@ describe("classement", () => {
 const only = (...codes: string[]): RuleSet => ({ ...DEFAULT_RULE_SET, criteria: [], specialEvents: DEFAULT_RULE_SET.specialEvents.filter((e) => codes.includes(e.code)) });
 describe("Reboot", () => {
   const reboot = DEFAULT_RULE_SET.criteria.find((c) => c.code === "reboot")!;
+  const retard = DEFAULT_RULE_SET.criteria.find((c) => c.code === "retard")!;
   const bonus = DEFAULT_RULE_SET.criteria.find((c) => c.code === "grosses_tetes")!;
   const total = (awarded: string[], cap: number | null) => {
-    const rules = { ...DEFAULT_RULE_SET, selectionCap: cap, criteria: [reboot, bonus] };
+    const rules = { ...DEFAULT_RULE_SET, selectionCap: cap, criteria: [reboot, retard, bonus] };
     return selectionTotal(rules, evaluateCriteria(rules, [], { categoriesCount: 10 }, awarded.map((c) => ({ userId: "zoe", criterionCode: c, awarded: true }))).awarded).total;
   };
   it("démarre à -5, plafond ou non", () => {
@@ -349,6 +350,11 @@ describe("Reboot", () => {
     expect(total(["reboot"], 39)).toBe(-5);
     expect(total(["reboot", "grosses_tetes"], 39)).toBe(5);
     expect(total(["reboot", "grosses_tetes"], 8)).toBe(3);
+  });
+  it("Liste en retard : -2, après le plafond, cumulable avec Reboot", () => {
+    expect(total(["retard"], 39)).toBe(-2);
+    expect(total(["retard", "grosses_tetes"], 8)).toBe(6);
+    expect(total(["retard", "reboot"], 39)).toBe(-7);
   });
 });
 

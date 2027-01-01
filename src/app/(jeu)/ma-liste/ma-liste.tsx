@@ -158,6 +158,7 @@ export function MaListe({
   categories,
   selectionPoints,
   bonuses,
+  late,
   editable,
   countdown,
 }: {
@@ -171,8 +172,10 @@ export function MaListe({
   message: string | null;
   categories: Category[];
   selectionPoints: number;
+  /** Points perdus si la liste est soumise maintenant (après la clôture), 0 sinon. */
+  late: number;
   bonuses: CriterionProgress[];
-  /** Encore modifiable : brouillon avant la clôture des listes, liste refusée avant la révélation (toujours en démo). */
+  /** Encore modifiable : brouillon ou liste refusée, avant la révélation (toujours en démo). */
   editable: boolean;
   /** Compte à rebours de la clôture (ou de la révélation) des listes. */
   countdown: ReactNode;
@@ -237,6 +240,11 @@ export function MaListe({
       <div className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2.5 text-sm">
         <b className="font-label uppercase tracking-[.06em] text-rose">Listes clôturées</b>
         <p className="mt-1">Ta liste n&apos;a pas été soumise à temps.</p>
+      </div>
+    ) : late > 0 ? (
+      <div className="border border-rose bg-[rgba(255,63,164,.12)] px-3 py-2.5 text-sm">
+        <b className="font-label uppercase tracking-[.06em] text-rose">Liste en retard : −{late} points</b>
+        <p className="mt-1">Tu peux encore la soumettre jusqu&apos;à la révélation des listes.</p>
       </div>
     ) : status === "validated" || status === "locked" ? (
       <p className="border border-acide bg-[rgba(108,255,79,.1)] px-3 py-2.5 text-sm">
@@ -362,6 +370,7 @@ export function MaListe({
       <Sheet open={submitting && editable} onClose={() => setSubmitting(false)} label="Soumettre ma liste" centered>
         <SubmitPanel
           value={draft}
+          late={late}
           onChange={setDraft}
           bonuses={bonuses.filter((b) => b.state === "admin").map((b) => b.label)}
           error={error}

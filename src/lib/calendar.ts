@@ -13,14 +13,22 @@ export interface SeasonDates {
 const future = (iso: string | null, now: number) => !!iso && new Date(iso).getTime() > now;
 
 /**
- * La liste peut-elle encore bouger ? Brouillon : jusqu'à la clôture des listes.
- * Refusée : jusqu'à la révélation, le temps de la corriger.
+ * La liste peut-elle encore bouger ? Oui jusqu'à la révélation : un brouillon soumis après la clôture prend le malus de retard,
+ * une liste refusée peut être corrigée.
  */
 export function listEditable(status: string | null | undefined, season: SeasonDates, now = Date.now()): boolean {
   const st = status ?? "draft";
   if (st !== "draft" && st !== "refused") return false;
-  const limit = st === "draft" ? season.submission_deadline : season.reveal_at;
-  return !limit || new Date(limit).getTime() > now;
+  if (st === "draft") return !season.submission_deadline || future(season.submission_deadline, now) || future(season.reveal_at, now);
+  return !season.reveal_at || future(season.reveal_at, now);
+}
+
+/** Points perdus par une liste soumise après la clôture (barème : critère « retard »). */
+export const MALUS_RETARD = 2;
+
+/** Brouillon après la clôture, encore modifiable : s'il est soumis, c'est avec le malus de retard. */
+export function isLateDraft(status: string | null | undefined, season: SeasonDates, now = Date.now()): boolean {
+  return (status ?? "draft") === "draft" && !!season.submission_deadline && !future(season.submission_deadline, now) && future(season.reveal_at, now);
 }
 
 /** Échéance de chaque joker. Bernadette, Crève et Complicité : premiers jokers (10 janvier). Jeand'O : ensuite (20 janvier). */
@@ -44,6 +52,12 @@ const JOKERS: [JokerType, string][] = [
 ];
 
 const join = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0]);
+
+/** Compte à rebours d'un joueur qui n'a pas rendu sa liste à temps : il lui reste jusqu'à la révélation. */
+export function lateCountdown(status: string | null | undefined, season: SeasonDates, now = Date.now()): Countdown | null {
+  if (!isLateDraft(status, season, now)) return null;
+  return { label: "Liste en retard", detail: `−${MALUS_RETARD} points, jusqu'au ${parisMoment(season.reveal_at!)}`, until: season.reveal_at!, href: "/ma-liste" };
+}
 
 /**
  * Prochaine échéance à afficher en compte à rebours, dans l'ordre de la saison :

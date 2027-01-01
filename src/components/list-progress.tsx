@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { parisLabel } from "@/lib/dates";
+import { isLateDraft, MALUS_RETARD, type SeasonDates } from "@/lib/calendar";
+import { parisLabel, parisMoment } from "@/lib/dates";
 import type { ListProgress } from "@/lib/lists";
 
 const LIST_SIZE = 20;
@@ -8,7 +9,8 @@ const LIST_SIZE = 20;
  * Accueil pendant la composition de la liste : où en est la sélection, et un bouton vers « Ma liste ».
  * Remplace le carton, qui n'apparaît qu'une fois la liste validée (candidats placés au hasard).
  */
-export function ListProgressCard({ year, progress, deadline }: { year: number; progress: ListProgress; deadline: string | null }) {
+export function ListProgressCard({ year, progress, season }: { year: number; progress: ListProgress; season: SeasonDates }) {
+  const deadline = season.submission_deadline;
   const { status, count, rejectionReason } = progress;
   const n = Math.min(count, LIST_SIZE);
   const full = n >= LIST_SIZE;
@@ -43,7 +45,11 @@ export function ListProgressCard({ year, progress, deadline }: { year: number; p
         <div className="h-full bg-rose transition-[width]" style={{ width: `${(n / LIST_SIZE) * 100}%` }} />
       </div>
       <p className="text-sm leading-snug text-[#C9C3B6]">{state.text}</p>
-      {deadline && status !== "submitted" && <p className="text-[13px] text-gris">À rendre avant le {parisLabel(deadline)}</p>}
+      {isLateDraft(status, season) ? (
+        <p className="text-[13px] text-rose">En retard : −{MALUS_RETARD} points, jusqu&apos;au {parisMoment(season.reveal_at!)}</p>
+      ) : (
+        deadline && status !== "submitted" && <p className="text-[13px] text-gris">À rendre avant le {parisLabel(deadline)}</p>
+      )}
       <Link href="/ma-liste" className="btn btn-rose">
         {cta}
       </Link>

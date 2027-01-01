@@ -121,6 +121,12 @@ export const CROSS_LIST_CRITERIA = ["hipster", "midi_zouzous", "chiffres_lettres
 /** Compte recréé après une liste déjà validée : malus coché par un admin sur « Valider une liste ». */
 export const REBOOT = "reboot";
 
+/** Liste soumise après la clôture : posé par la base à la soumission, un admin peut le retirer. */
+export const RETARD = "retard";
+
+/** Malus qui ne dépendent pas des candidats : cases de « Valider une liste », retirés après le plafond. */
+export const LIST_MALUS: string[] = [REBOOT, RETARD];
+
 export interface AwardedCriterion extends SelectionCriterion {
   /** Total du critère (points × nombre de fois). */
   total: number;
@@ -150,9 +156,9 @@ export function evaluateCriteria(
   return { awarded, warnings };
 }
 
-/** Total des points de sélection, plafond compris. Le malus Reboot se retire après le plafond : il coûte toujours ses points. */
+/** Total des points de sélection, plafond compris. Reboot et Liste en retard se retirent après le plafond : ils coûtent toujours leurs points. */
 export function selectionTotal(rules: RuleSet, awarded: AwardedCriterion[]) {
   const raw = awarded.reduce((acc, c) => acc + c.total, 0);
-  const reboot = awarded.find((c) => c.code === REBOOT)?.total ?? 0;
-  return { raw, total: rules.selectionCap === null ? raw : Math.min(raw - reboot, rules.selectionCap) + reboot };
+  const malus = awarded.filter((c) => LIST_MALUS.includes(c.code)).reduce((acc, c) => acc + c.total, 0);
+  return { raw, total: rules.selectionCap === null ? raw : Math.min(raw - malus, rules.selectionCap) + malus };
 }

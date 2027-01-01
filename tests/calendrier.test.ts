@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { listEditable, nextCountdown, type SeasonDates } from "../src/lib/calendar";
+import { DEFAULT_RULE_SET } from "../src/lib/scoring/defaults";
+import { isLateDraft, lateCountdown, listEditable, MALUS_RETARD, nextCountdown, type SeasonDates } from "../src/lib/calendar";
 import { parisMoment } from "../src/lib/dates";
 
 const season: SeasonDates = {
@@ -36,7 +37,16 @@ describe("calendrier 2027", () => {
 
   it("liste figée à la clôture, corrigeable jusqu'à la révélation si refusée", () => {
     expect(listEditable("draft", season, at("2026-12-31T22:59:00Z"))).toBe(true);
-    expect(listEditable("draft", season, at("2026-12-31T23:00:00Z"))).toBe(false);
+    // En retard : encore possible jusqu'à la révélation, avec le malus
+    expect(listEditable("draft", season, at("2026-12-31T23:00:00Z"))).toBe(true);
+    expect(listEditable("draft", season, at("2027-01-01T17:00:01Z"))).toBe(false);
+    expect(isLateDraft("draft", season, at("2026-12-31T22:59:00Z"))).toBe(false);
+    expect(isLateDraft("draft", season, at("2027-01-01T10:00:00Z"))).toBe(true);
+    expect(isLateDraft("refused", season, at("2027-01-01T10:00:00Z"))).toBe(false);
+    expect(isLateDraft("draft", season, at("2027-01-01T17:00:01Z"))).toBe(false);
+    expect(lateCountdown("draft", season, at("2027-01-01T10:00:00Z"))?.detail).toBe("−2 points, jusqu'au 1er janvier à 18h");
+    expect(lateCountdown("validated", season, at("2027-01-01T10:00:00Z"))).toBeNull();
+    expect(DEFAULT_RULE_SET.criteria.find((c) => c.code === "retard")?.points).toBe(-MALUS_RETARD);
     expect(listEditable("refused", season, at("2027-01-01T12:00:00Z"))).toBe(true);
     expect(listEditable("refused", season, at("2027-01-01T17:00:01Z"))).toBe(false);
     expect(listEditable("submitted", season, at("2026-12-01T00:00:00Z"))).toBe(false);

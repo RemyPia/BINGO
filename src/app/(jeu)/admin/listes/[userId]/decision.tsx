@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useOptimistic, useState, useTransition } from "react";
-import { decideList, setAward, setReboot } from "../actions";
+import { decideList, setAward, setMalus } from "../actions";
 
 export function DecisionForm({ userId }: { userId: string }) {
   const [state, action, pending] = useActionState(decideList, undefined);
@@ -29,23 +29,23 @@ export function DecisionForm({ userId }: { userId: string }) {
   );
 }
 
-/** Case Reboot, enregistrée dès qu'on la touche (liste à valider ou déjà validée). */
-export function RebootCheck({ userId, points, checked }: { userId: string; points: number; checked: boolean }) {
+/** Case d'un malus de liste (Reboot, Liste en retard), enregistrée dès qu'on la touche (liste à valider ou déjà validée). */
+export function MalusCheck({ userId, code, label, hint, points, checked }: { userId: string; code: string; label: string; hint: string; points: number; checked: boolean }) {
   const [pending, start] = useTransition();
   const [on, setOn] = useOptimistic(checked);
   const [error, setError] = useState<string>();
   const toggle = (next: boolean) =>
     start(async () => {
       setOn(next);
-      setError((await setReboot(userId, next)).error);
+      setError((await setMalus(userId, code, next)).error);
     });
   return (
     <div className="flex flex-col gap-2">
       <label className={`flex min-h-14 cursor-pointer items-center gap-3.5 border px-3.5 py-2.5 d:px-6 d:py-4 ${on ? "border-rose bg-rose text-[#160611]" : "border-[rgba(120,140,220,.25)] bg-[rgba(8,11,32,.62)] hover:bg-[rgba(40,50,110,.7)]"}`}>
         <input type="checkbox" checked={on} disabled={pending} onChange={(e) => toggle(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#160611]" />
         <span className="min-w-0 flex-1">
-          <span className="titre block d:text-[22px]">Reboot</span>
-          <span className={`block text-[13px] d:text-sm ${on ? "" : "text-gris"}`}>Avait déjà une liste validée et a recréé un compte</span>
+          <span className="titre block d:text-[22px]">{label}</span>
+          <span className={`block text-[13px] d:text-sm ${on ? "" : "text-gris"}`}>{hint}</span>
         </span>
         <span className="shrink-0 font-titre text-xl d:text-[28px]">{String(points).replace("-", "−").replace(".", ",")} PTS</span>
       </label>

@@ -6,6 +6,7 @@ const MAX = 500;
 export function SubmitPanel({
   value,
   onChange,
+  late,
   bonuses,
   error,
   pending,
@@ -13,6 +14,8 @@ export function SubmitPanel({
 }: {
   value: string;
   onChange: (v: string) => void;
+  /** Points perdus pour une liste soumise après la clôture, 0 sinon. */
+  late: number;
   /** Bonus décidés par un admin (Nepo baby, Méta Grosses Têtes…), rappelés au-dessus du message. */
   bonuses: string[];
   error: string | null;
@@ -28,6 +31,7 @@ export function SubmitPanel({
       }}
     >
       <h2 className="titre pr-10 d:text-[22px]">Soumettre ma liste</h2>
+      {late > 0 && <p className="text-sm text-rose">Liste en retard : −{late} points.</p>}
       {bonuses.length > 0 && (
         <p className="text-sm text-gris">
           Bonus jugés par un admin : {new Intl.ListFormat("fr").format(bonuses)}. Signale ceux que tu vises.

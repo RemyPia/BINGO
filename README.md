@@ -77,8 +77,8 @@ Fiche de l'app : `src/app/manifest.ts`. Icônes (tête de mort du logo) : `publi
 
 | Échéance | Date (heure de Paris) | Effet |
 |---|---|---|
-| Clôture des listes | 31 décembre à 23h59 | Un brouillon ne se modifie plus et ne se soumet plus. Une liste refusée reste corrigeable jusqu'à la révélation |
-| Révélation des listes | 1er janvier à 18h | Listes, classement et stats des autres visibles |
+| Clôture des listes | 31 décembre à 23h59 | Une liste peut encore être composée et soumise jusqu'à la révélation, avec le malus Liste en retard (−2 points). Une liste refusée reste corrigeable jusqu'à la révélation |
+| Révélation des listes | 1er janvier à 18h | Listes, classement et stats des autres visibles. Un brouillon ne se modifie plus et ne se soumet plus |
 | Premiers jokers | 10 janvier à 23h59 | Bernadette, Crève, salaud.e ! et Complicité |
 | Jeand'O | 20 janvier à 23h59 | Ouvre après les premiers jokers |
 
@@ -229,6 +229,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |
 | Zombie | Décès daté d'avant le début de la saison : -1, aucun point de mort. Sauf Précoce (décès enregistré après la validation de la liste) : aucun malus |
 | Reboot (−5 points) | Joueur qui avait une liste validée et a recréé un compte pour corriger ses erreurs. Case « Reboot » sur « Valider une liste », aussi disponible une fois la liste validée (classement recalculé aussitôt). Se retire après le plafond des points de sélection. Demandé par Rémy le 23 déc., migration `20261223000001_reboot.sql` |
+| Liste en retard (−2 points) | Liste soumise après la clôture (31 décembre à 23h59) et avant la révélation (1er janvier à 18h). Posé tout seul par la base à la soumission (`mark_late_list`), case décochable par un admin sur « Valider une liste ». Une liste rendue à temps, refusée puis corrigée n'en a pas. Se retire après le plafond, cumulable avec Reboot. Décidé par Rémy le 1er janv. 2027, migration `20270101000001_listes_en_retard.sql` |
 | En famille | L'admin choisit le décès du proche ; seuls les joueurs qui ont les deux touchent le bonus |
 | Événements spéciaux, ex æquo | Tous gagnent ; au Trick or treat, le leader perd 5 points une seule fois |
 | Lanterne rouge | Classement arrêté au 24 décembre inclus |

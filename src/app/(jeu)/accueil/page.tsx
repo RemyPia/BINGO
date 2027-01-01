@@ -3,6 +3,7 @@ import { DernierPartiCard, NouveauCard } from "@/components/accueil-cards";
 import { CartonView } from "@/components/carton";
 import { ChehBanner } from "@/components/cheh-banner";
 import { CountdownCard } from "@/components/countdown";
+import { lateCountdown } from "@/lib/calendar";
 import { InstallCard } from "@/components/install-app";
 import { PushCard } from "@/components/push-toggle";
 import { PUSH_POUR_TOUS } from "@/lib/options";
@@ -96,7 +97,7 @@ export default async function AccueilPage() {
             {listOpen ? (
               <ListProgressCard
                 year={season.year}
-                deadline={season.submission_deadline}
+                season={season}
                 progress={{ status: participant.status, count: items.length, revealed: false, rejectionReason: participant.rejectionReason }}
               />
             ) : (
@@ -142,7 +143,8 @@ export default async function AccueilPage() {
 async function NewPlayerHome() {
   const profile = await getCurrentProfile();
   const season = (await getListSeason())!;
-  const [progress, countdown] = await Promise.all([getListProgress(season, profile.id), getCountdown(season, profile.id, 2)]);
+  const [progress, upcoming] = await Promise.all([getListProgress(season, profile.id), getCountdown(season, profile.id, 2)]);
+  const countdown = lateCountdown(progress.status, season) ?? upcoming;
   return (
     <main className="d:px-12 d:pt-8">
       <div className="mx-auto flex w-full flex-col d:max-w-[620px] d:gap-6">
@@ -151,7 +153,7 @@ async function NewPlayerHome() {
           <InstallCard />
           {(PUSH_POUR_TOUS || profile.role === "admin") && <PushCard />}
           {countdown && countdown.href !== "/jokers" && <CountdownCard countdown={countdown} />}
-          <ListProgressCard year={season.year} deadline={season.submission_deadline} progress={progress} />
+          <ListProgressCard year={season.year} season={season} progress={progress} />
           <p className="px-1 text-sm leading-snug text-[#C9C3B6]">
             Le classement, les stats et les listes des autres joueurs s&apos;ouvriront quand un admin aura validé ta liste.
           </p>
