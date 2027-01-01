@@ -304,6 +304,26 @@ export function computeScores(input: ScoringInput): ScoringResult {
     }
   }
 
+  // Crève, salaud.e ! sur un Précoce (mort avant la saison, décès enregistré après la validation de la liste) :
+  // le joker est gagné, même si le décès lui-même ne rapporte rien (demandé par Rémy le 1er janv. 2027 pour Jean Jean).
+  for (const j of input.jokers) {
+    const target = selectionById.get(j.targetSelectionId);
+    if (j.type !== "creve" || !target || target.userId !== j.userId) continue;
+    const event = input.events.find((e) => e.personalityId === target.personalityId && isFalseStart(e, input.validatedAt?.[j.userId], season.start));
+    if (!event) continue;
+    scores.push({
+      userId: j.userId,
+      kind: "joker",
+      date: event.deathDate,
+      selectionId: target.id,
+      eventId: event.id,
+      base: rules.creveBonus,
+      multiplier: 1,
+      points: rules.creveBonus,
+      detail: { joker: "creve" },
+    });
+  }
+
   // 3. Événements spéciaux et fin d'année. Les ex æquo gagnent tous.
   const special = (code: string, userId: string, points: number, date: string, extra: Partial<ScoreLine> = {}, detail: Record<string, unknown> = {}) =>
     scores.push({ userId, kind: "special", date, base: points, multiplier: 1, points, detail: { special: code, ...detail }, ...extra });

@@ -512,6 +512,16 @@ describe("jokers 2027", () => {
     expect(total(computeScores(baseInput({ ...base, today: "2028-01-01" })), "zoe")).toBe(-10);
   });
 
+  it("Crève, salaud.e ! : +10 aussi sur un Précoce, rien sur un Zombie", () => {
+    const jokers: Joker[] = [{ userId: "zoe", type: "creve", targetSelectionId: "sz" }];
+    const go = (recordedAt: string, today = "2027-01-01") =>
+      computeScores(baseInput({ ruleSet: { ...DEFAULT_RULE_SET, criteria: [], specialEvents: [] }, personalities: people, selections, jokers, today, validatedAt: { zoe: "2026-12-23T14:49:28Z" }, events: [death("p", "2026-12-28", { recordedAt })] }));
+    expect(total(go("2026-12-28T19:02:10Z"), "zoe")).toBe(10);
+    expect(total(go("2026-12-28T19:02:10Z", "2028-01-01"), "zoe")).toBe(10);
+    expect(go("2026-12-28T19:02:10Z").rankings.find((r) => r.userId === "zoe")!.deathsCount).toBe(0);
+    expect(total(go("2026-12-20T10:00:00Z"), "zoe")).toBe(0);
+  });
+
   it("deux Complicités rapportent chacune les points du titulaire", () => {
     const jokers: Joker[] = [
       { userId: "corbillard", type: "complicite", targetSelectionId: "sz" },

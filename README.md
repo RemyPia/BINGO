@@ -224,6 +224,7 @@ Ce que la feuille ne dit pas, et le choix fait dans le moteur :
 | Jeand'O | Annule les points de mort ; les bonus Bernadette, Crève et événements spéciaux restent |
 | Jeand'O secret | Visible seulement dans « Mes jokers » de son auteur. Au décès confirmé : notification à la victime, ¿ sur son carton, page du décès et export |
 | Jeand'O et Complicité | Le Jeand'O n'ouvre qu'après la clôture des Complicités |
+| Crève, salaud.e ! sur un Précoce | Gagné (+10), même si le décès ne rapporte rien. Demandé par Rémy le 1er janv. 2027 pour Jean Jean |
 | Bernadette et Crève, salaud.e ! | Sur sa propre liste (confirmé par Rémy le 17 déc.), jusqu'au 10 janvier avec la Complicité (premiers jokers, décidé par Rémy le 19 déc.) |
 | Bernadette réussi | Les 101 points s'ajoutent aux points de mort (confirmé par Rémy le 17 déc.) |
 | Cheh | Toujours décidé par le vote des joueurs (plus de la moitié de oui, 24 h). L'admin choisit si un vote a lieu : case « Lancer le vote Cheh » à la saisie du décès, modifiable après coup (décocher annule le vote). Vote gagné : ×2 pour les joueurs qui ont le candidat, +1 pour tous les autres. Décidé par Rémy le 17 déc., migrations `20261217000004`, `20261217000005` et `20261217000007` |
